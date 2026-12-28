@@ -21,6 +21,11 @@ class AutonomyPolicyTest {
         assertEquals(PolicyDecision.REQUIRE_APPROVAL, allowedOverride.decide(ActionCategory.HIGHLY_DESTRUCTIVE, "android.termux", true))
     }
 
+    @Test fun termuxAlwaysRequiresApprovalEvenWithUnknownAutoOverride() {
+        val policy = AutonomyPolicy(AutonomySettings(mode = AutonomyMode.HIGH, categoryOverrides = mapOf(ActionCategory.UNKNOWN to ActionPolicy.ALLOW_AUTOMATICALLY), enabledTools = setOf("android.termux")))
+        assertEquals(PolicyDecision.REQUIRE_APPROVAL, policy.decide(ActionCategory.UNKNOWN, "android.termux", true))
+    }
+
     @Test fun disabledToolIsBlockedRegardlessOfMode() {
         val policy = AutonomyPolicy(AutonomySettings(mode = AutonomyMode.HIGH, enabledTools = emptySet()))
         assertEquals(PolicyDecision.BLOCK, policy.decide(ActionCategory.READ_LOCAL_DATA, "android.notifications", true))
