@@ -6,6 +6,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class ModelClient {
+    @Volatile private var activeConnection: HttpURLConnection? = null
+
+    fun cancelCurrentRequest() { activeConnection?.disconnect() }
+
     fun complete(configuration: ModelConfiguration, systemPrompt: String, userPrompt: String): String =
         if (configuration.provider == ModelProvider.GEMINI) completeGemini(configuration, systemPrompt, userPrompt)
         else completeOpenAiCompatible(configuration, systemPrompt, userPrompt)
@@ -40,6 +44,7 @@ class ModelClient {
 
     private fun request(endpoint: String, body: JSONObject, headers: Map<String, String>): JSONObject {
         val connection = URL(endpoint).openConnection() as HttpURLConnection
+        activeConnection = connection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
@@ -55,6 +60,9 @@ class ModelClient {
                 error("Ошибка API ($status): " + (detail?.takeIf { it.isNotBlank() } ?: payload.take(300)))
             }
             return JSONObject(payload)
-        } finally { connection.disconnect() }
+        } finally {
+            connection.disconnect()
+            if (activeConnection === connection) activeConnection = null
+        }
     }
 }
