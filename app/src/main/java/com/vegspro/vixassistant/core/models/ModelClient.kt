@@ -41,6 +41,7 @@ class ModelClient {
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         activeConnection = connection
         val accumulated = StringBuilder()
+        val rawLines = StringBuilder()
         var lastReply = ""
         try {
             connection.requestMethod = "POST"
@@ -58,6 +59,7 @@ class ModelClient {
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
+                    rawLines.append(line).append("\\n")
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
                     if (data == "[DONE]") break
@@ -74,7 +76,13 @@ class ModelClient {
                     }
                 }
             }
-            check(accumulated.isNotBlank()) { "Модель не вернула потоковый ответ." }
+            if (accumulated.isBlank()) {
+                val fallback = runCatching { JSONObject(rawLines.toString()).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty() }.getOrDefault("")
+                check(fallback.isNotBlank()) { "Модель не вернула потоковый ответ." }
+                val reply = extractPartialReply(fallback)
+                if (reply.isNotBlank()) onReplyUpdate(reply)
+                return fallback
+            }
             return accumulated.toString()
         } finally {
             connection.disconnect()
