@@ -25,27 +25,27 @@ jobs:
         run: npm install --global wrangler@4
       - name: Validate deployment secrets
         env:
-          CLOUDFLARE_INFERENCE_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
           CF_AI_GATEWAY_TOKEN: ${{ secrets.CF_AI_GATEWAY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VIX_CLIENT_TOKEN: ${{ secrets.VIX_CLIENT_TOKEN }}
         run: |
-          test -n "$CLOUDFLARE_INFERENCE_TOKEN"
+          test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CF_AI_GATEWAY_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$VIX_CLIENT_TOKEN"
       - name: Deploy Worker
         env:
-          CLOUDFLARE_INFERENCE_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler deploy --config cloudflare/vix-gateway/wrangler.toml --var "ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"
       - name: Set AI Gateway credential
         env:
-          CLOUDFLARE_INFERENCE_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
           CF_AI_GATEWAY_TOKEN: ${{ secrets.CF_AI_GATEWAY_TOKEN }}
         run: printf '%s' "$CF_AI_GATEWAY_TOKEN" | wrangler secret put CF_AI_GATEWAY_TOKEN --config cloudflare/vix-gateway/wrangler.toml
       - name: Set VIX client credential
         env:
-          CLOUDFLARE_INFERENCE_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFERENCE_TOKEN }}
           VIX_CLIENT_TOKEN: ${{ secrets.VIX_CLIENT_TOKEN }}
         run: printf '%s' "$VIX_CLIENT_TOKEN" | wrangler secret put VIX_CLIENT_TOKEN --config cloudflare/vix-gateway/wrangler.toml
