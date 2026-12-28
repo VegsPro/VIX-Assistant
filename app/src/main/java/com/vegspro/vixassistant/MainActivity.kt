@@ -55,6 +55,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import com.vegspro.vixassistant.core.voice.WakeWordService
+import com.vegspro.vixassistant.core.voice.WakeListenerSettings
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
 private val Night = Color(0xFF070B14)
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var modelConfigStore: ModelConfigStore
     private lateinit var autonomySettingsStore: AutonomySettingsStore
     private lateinit var workspaceManager: WorkspaceManager
+    private lateinit var wakeSettings: WakeListenerSettings
     private lateinit var conversationMemory: ConversationMemory
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
@@ -88,6 +90,7 @@ class MainActivity : ComponentActivity() {
         modelConfigStore = ModelConfigStore(this)
         autonomySettingsStore = AutonomySettingsStore(this)
         workspaceManager = WorkspaceManager(this)
+        wakeSettings = WakeListenerSettings(this)
         conversationMemory = ConversationMemory(this)
         engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval(::requestActionApproval)) { event ->
             runOnUiThread {
@@ -114,7 +117,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval)
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval)
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -134,6 +137,7 @@ class MainActivity : ComponentActivity() {
             }
             try {
                 ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+                wakeSettings.enabled = true
                 statusText = "Фоновое ожидание фразы «Векс» включено"
                 return true
             } catch (_: Exception) {
@@ -141,6 +145,7 @@ class MainActivity : ComponentActivity() {
                 return false
             }
         } else {
+            wakeSettings.enabled = false
             stopService(Intent(this, WakeWordService::class.java))
             statusText = "Фоновое ожидание выключено"
             return true
@@ -332,6 +337,7 @@ private fun AssistantHome(
     onCommand: (String) -> Unit,
     onWakeToggle: (Boolean) -> Boolean,
     onConversationToggle: (Boolean) -> Unit,
+    initialWakeEnabled: Boolean,
     modelConfiguration: ModelConfiguration?,
     onSaveModel: (ModelConfiguration) -> Unit,
     initialAutonomyMode: AutonomyMode,
@@ -347,7 +353,7 @@ private fun AssistantHome(
     var showAutonomySettings by remember { mutableStateOf(false) }
     var showClearMemoryDialog by remember { mutableStateOf(false) }
     var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
-    var wakeEnabled by remember { mutableStateOf(false) }
+    var wakeEnabled by remember { mutableStateOf(initialWakeEnabled) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
     var waitingForConversationPermission by remember { mutableStateOf(false) }
     var conversationEnabled by remember { mutableStateOf(false) }
