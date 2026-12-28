@@ -42,30 +42,21 @@ class MainActivity : ComponentActivity() {
     private lateinit var executor: LocalCommandExecutor
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
+    private var pendingTorchCommand = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         executor = LocalCommandExecutor(this)
-        statusText = if (isOfflineRecognitionAvailable()) {
-            "Офлайн-распознавание доступно"
-        } else {
-            "Нет локального распознавателя речи"
-        }
+        statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(
-                    status = statusText,
-                    response = responseText,
-                    onListen = { startOfflineListening() },
-                    onCommand = { command -> processCommand(command) }
-                )
+                AssistantHome(statusText, responseText, ::startOfflineListening, ::processCommand)
             }
         }
     }
 
     private fun isOfflineRecognitionAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
     private fun startOfflineListening() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -115,16 +106,35 @@ class MainActivity : ComponentActivity() {
     private fun processCommand(utterance: String) {
         val command = WakePhraseParser.extractCommand(utterance)
         if (command == null) {
-            responseText = if (WakePhraseParser.isAddressedToVex(utterance)) {
-                "Я здесь. Что сделать?"
-            } else {
-                "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
-            }
+            responseText = if (WakePhraseParser.isAddressedToVex(utterance)) "Я здесь. Что сделать?"
+                else "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
             statusText = "Готов"
+            return
+        }
+        if ((command.contains("фонар") || command.contains("вспышк")) &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingTorchCommand = true
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
+            statusText = "Нужно разрешение камеры для фонарика"
             return
         }
         responseText = executor.execute(command)
         statusText = "Команда обработана локально"
+    }
+
+    @Deprecated("Handled for the first offline MVP permission flow")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 410 && pendingTorchCommand) {
+            pendingTorchCommand = false
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                responseText = executor.execute("включи фонарик")
+                statusText = "Команда обработана локально"
+            } else {
+                responseText = "Без разрешения камеры я не могу управлять фонариком."
+                statusText = "Доступ не предоставлен"
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -136,10 +146,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun VixTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(primary = Blue, background = Night, surface = Panel),
-        content = content
-    )
+    MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Night, surface = Panel), content = content)
 }
 
 @Composable
@@ -156,9 +163,7 @@ private fun AssistantHome(
     }
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(
-            Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F))))
-                .padding(22.dp),
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F)))).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -181,13 +186,9 @@ private fun AssistantHome(
                 Text(response, Modifier.padding(18.dp), color = Color.White, fontSize = 15.sp)
             }
             Spacer(Modifier.height(18.dp))
-            OutlinedTextField(
-                value = command, onValueChange = { command = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Напиши команду...", color = Muted) },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp)
-            )
+            OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text("Напиши команду...", color = Muted) }, singleLine = true,
+                shape = RoundedCornerShape(18.dp))
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
@@ -195,18 +196,15 @@ private fun AssistantHome(
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
                         else permission.launch(Manifest.permission.RECORD_AUDIO)
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(18.dp)
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp)
                 ) {
                     Icon(Icons.Default.Mic, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Говорить")
                 }
-                Button(
-                    onClick = { onCommand(command); command = "" },
-                    enabled = command.isNotBlank(),
-                    shape = RoundedCornerShape(18.dp)
-                ) { Text("Выполнить") }
+                Button(onClick = { onCommand(command); command = "" }, enabled = command.isNotBlank(), shape = RoundedCornerShape(18.dp)) {
+                    Text("Выполнить")
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text("ОФЛАЙН • БЕЗ ОБЛАЧНОГО ИИ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
