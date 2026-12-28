@@ -15,6 +15,7 @@ import com.vegspro.vixassistant.core.accessibility.ScreenAccessibilityTool
 import com.vegspro.vixassistant.core.net.HttpsFetchTool
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryTool
+import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 
 class AssistantEngine(
     localExecutor: LocalCommandExecutor,
@@ -27,7 +28,7 @@ class AssistantEngine(
     private val approval: ActionApproval,
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), HttpsFetchTool(), NotificationHistoryTool(notificationStore)))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool()))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     @Volatile private var activeCoordinator: TaskCoordinator? = null
