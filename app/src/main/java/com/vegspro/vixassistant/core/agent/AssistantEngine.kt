@@ -45,7 +45,7 @@ class AssistantEngine(
                 ?: return rememberAnswer("Для этой задачи нужна выбранная модель. Пока могу выполнять встроенные офлайн-команды.")
             val context = memory.read().takeLast(12).joinToString("\n") { "${it.role}: ${it.text}" }
             runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() }.map { it.id }, context) }
-                .getOrElse { error -> return rememberAnswer("Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
+                .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
         if (cancelRequested) return rememberAnswer("Задача остановлена пользователем.")
