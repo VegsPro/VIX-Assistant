@@ -60,6 +60,10 @@ class WakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (!WakeListenerSettings(this).enabled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             WakeListenerSettings(this).enabled = false
