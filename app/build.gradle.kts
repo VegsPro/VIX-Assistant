@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "com.vegspro.vixassistant"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
