@@ -2,6 +2,7 @@ package com.vegspro.vixassistant.core.agent
 
 import com.vegspro.vixassistant.core.policy.ActionCategory
 import org.json.JSONObject
+import java.util.Locale
 
 /** Offline fallback planner for supported local commands and simple workspace operations. */
 class RuleBasedPlanner {
