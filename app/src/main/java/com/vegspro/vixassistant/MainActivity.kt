@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var modelConfigStore: ModelConfigStore
     private lateinit var autonomySettingsStore: AutonomySettingsStore
     private lateinit var workspaceManager: WorkspaceManager
+    private lateinit var conversationMemory: ConversationMemory
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
@@ -82,7 +83,8 @@ class MainActivity : ComponentActivity() {
         modelConfigStore = ModelConfigStore(this)
         autonomySettingsStore = AutonomySettingsStore(this)
         workspaceManager = WorkspaceManager(this)
-        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval { action ->
+        conversationMemory = ConversationMemory(this)
+        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval { action ->
             action.category in setOf(
                 com.vegspro.vixassistant.core.policy.ActionCategory.READ_LOCAL_DATA,
                 com.vegspro.vixassistant.core.policy.ActionCategory.NAVIGATE_OR_OPEN_APP,
@@ -114,7 +116,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" })
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" })
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -322,11 +324,13 @@ private fun AssistantHome(
     initialAutonomyMode: AutonomyMode,
     onSaveAutonomy: (AutonomyMode) -> Unit,
     workspaceConfigured: Boolean,
-    onWorkspaceSelected: (Uri) -> Unit
+    onWorkspaceSelected: (Uri) -> Unit,
+    onClearMemory: () -> Unit
 ) {
     var command by remember { mutableStateOf("") }
     var showModelSettings by remember { mutableStateOf(false) }
     var showAutonomySettings by remember { mutableStateOf(false) }
+    var showClearMemoryDialog by remember { mutableStateOf(false) }
     var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
     var wakeEnabled by remember { mutableStateOf(false) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
@@ -460,6 +464,10 @@ private fun AssistantHome(
             OutlinedButton(onClick = { showAutonomySettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text("Автономность: " + autonomyMode.name)
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { showClearMemoryDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                Text("Очистить локальную память")
+            }
             Spacer(Modifier.height(14.dp))
             Text(if (modelConfiguration == null) "ЛОКАЛЬНЫЙ РЕЖИМ • МОДЕЛЬ НЕ НАСТРОЕНА" else "МОДЕЛЬ: ${modelConfiguration.provider.displayName} • ${modelConfiguration.model}", color = Muted, fontSize = 10.sp, letterSpacing = 1.0.sp)
         }
@@ -476,6 +484,15 @@ private fun AssistantHome(
             initial = autonomyMode,
             onDismiss = { showAutonomySettings = false },
             onSave = { mode -> autonomyMode = mode; onSaveAutonomy(mode); showAutonomySettings = false }
+        )
+    }
+    if (showClearMemoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearMemoryDialog = false },
+            title = { Text("Очистить память?") },
+            text = { Text("Удалится сохранённая локальная история диалога на этом устройстве.") },
+            confirmButton = { Button(onClick = { onClearMemory(); showClearMemoryDialog = false }) { Text("Очистить") } },
+            dismissButton = { Button(onClick = { showClearMemoryDialog = false }) { Text("Отмена") } }
         )
     }
 }
