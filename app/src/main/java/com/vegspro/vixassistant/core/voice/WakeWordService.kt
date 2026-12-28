@@ -17,6 +17,9 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import com.vegspro.vixassistant.MainActivity
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 
@@ -33,10 +36,17 @@ class WakeWordService : Service() {
     private var listening = false
     private var restarting = false
     private var stopped = false
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        textToSpeech = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS &&
+                textToSpeech?.setLanguage(Locale("ru", "RU")) != TextToSpeech.LANG_MISSING_DATA &&
+                textToSpeech?.setLanguage(Locale("ru", "RU")) != TextToSpeech.LANG_NOT_SUPPORTED
+        }
         startForeground(NOTIFICATION_ID, buildNotification("Ожидаю обращение «Векс»"))
     }
 
@@ -96,12 +106,21 @@ class WakeWordService : Service() {
                                 val result = runCatching { LocalCommandExecutor(applicationContext).execute(command) }.getOrNull()
                                 if (result != null && !result.startsWith("Пока не умею")) {
                                     showWakeNotification(phrase, result, alreadyExecuted = true)
-                                } else showWakeNotification(phrase)
-                            } else showWakeNotification(phrase)
+                                    speakAndResume(result)
+                                } else {
+                                    showWakeNotification(phrase)
+                                    speakAndResume("Для этой задачи открой уведомление VIX Assistant.")
+                                }
+                            } else {
+                                showWakeNotification(phrase)
+                                speakAndResume("Открой уведомление VIX Assistant, чтобы продолжить.")
+                            }
                         } else if (WakePhraseParser.isAddressedToVex(phrase)) {
                             showWakeNotification(phrase)
+                            speakAndResume("Я слушаю. Что сделать?")
+                        } else {
+                            scheduleRestart(500)
                         }
-                        scheduleRestart(if (command != null) 1400 else 500)
                     }
 
                     override fun onPartialResults(partialResults: android.os.Bundle?) {}
@@ -120,6 +139,20 @@ class WakeWordService : Service() {
             listening = false
             scheduleRestart(1800)
         }
+    }
+
+    private fun speakAndResume(message: String) {
+        if (!ttsReady || textToSpeech == null || stopped) {
+            scheduleRestart(700)
+            return
+        }
+        textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) { scheduleRestart(450) }
+            @Deprecated("Deprecated in Android")
+            override fun onError(utteranceId: String?) { scheduleRestart(700) }
+        })
+        textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-background-response")
     }
 
     private fun scheduleRestart(delay: Long) {
@@ -188,6 +221,9 @@ class WakeWordService : Service() {
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         super.onDestroy()
     }
 
