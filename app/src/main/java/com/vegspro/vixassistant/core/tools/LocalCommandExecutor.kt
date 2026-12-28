@@ -1,0 +1,138 @@
+package com.vegspro.vixassistant.core.tools
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.hardware.camera2.CameraManager
+import android.provider.AlarmClock
+import android.provider.MediaStore
+import android.provider.Settings
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Offline, deterministic Android actions. No network or cloud model is used. */
+class LocalCommandExecutor(private val context: Context) {
+    private var torchEnabled = false
+
+    fun execute(rawCommand: String): String {
+        val command = rawCommand.lowercase(Locale("ru")).trim()
+            .replace(Regex("""[!?.,]+$"""), "")
+        if (command.isBlank()) return "Я слушаю. Что сделать?"
+
+        return when {
+            command in listOf("привет", "здравствуй", "доброе утро", "добрый день") ->
+                "Привет! Я Векс. Работаю локально."
+            command.contains("который час") || command == "время" || command.contains("сколько времени") ->
+                "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
+            command.contains("какое сегодня число") || command.contains("какая сегодня дата") || command == "дата" ->
+                "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date())}."
+            command.contains("фонар") || command.contains("вспышк") -> toggleTorch()
+            command.contains("громче") || command.contains("увеличь громкость") -> changeVolume(AudioManager.ADJUST_RAISE)
+            command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
+            command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
+            command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
+            command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
+            command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
+            command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
+            command.contains("открой камеру") || command == "камера" -> openSystem(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, "Открываю камеру.")
+            command.contains("включи музыку") || command.contains("запусти музыку") || command.contains("открой музыку") -> openMusic()
+            command.startsWith("открой ") || command.startsWith("запусти ") -> openApp(command.substringAfter(' ').trim())
+            else -> "Пока не умею выполнять эту команду офлайн. Попробуй: «открой настройки», «включи фонарик», «громче» или «поставь таймер на 5 минут»."
+        }
+    }
+
+    private fun toggleTorch(): String = try {
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val cameraId = cameraManager.cameraIdList.firstOrNull { id ->
+            cameraManager.getCameraCharacteristics(id)
+                .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return "На этом телефоне не нашёл доступную вспышку."
+        torchEnabled = !torchEnabled
+        cameraManager.setTorchMode(cameraId, torchEnabled)
+        if (torchEnabled) "Фонарик включён." else "Фонарик выключен."
+    } catch (e: Exception) {
+        "Не удалось переключить фонарик: проверь доступность вспышки."
+    }
+
+    private fun changeVolume(direction: Int): String = try {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        when (direction) {
+            AudioManager.ADJUST_RAISE -> "Делаю громче."
+            AudioManager.ADJUST_LOWER -> "Делаю тише."
+            else -> "Выключаю звук мультимедиа."
+        }
+    } catch (e: Exception) { "Не удалось изменить громкость." }
+
+    private fun setTimer(command: String): String {
+        val minutes = Regex("""(\\d+)\\s*(?:минут|мин|минута|минуты)""")
+            .find(command)?.groupValues?.get(1)?.toIntOrNull()
+            ?: return "Скажи длительность, например: «Векс, поставь таймер на 10 минут»."
+        if (minutes !in 1..1440) return "Для первой версии таймер поддерживает от 1 до 1440 минут."
+        return try {
+            val intent = Intent(AlarmClock.ACTION_SET_TIMER)
+                .putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "Таймер от Векс")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            "Открываю системный таймер на $minutes мин."
+        } catch (e: Exception) { "Не удалось открыть системный таймер." }
+    }
+
+    private fun openSystem(action: String, success: String): String = try {
+        context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        success
+    } catch (e: Exception) { "Не удалось открыть нужный экран настроек." }
+
+    private fun openMusic(): String {
+        val packages = listOf(
+            "com.spotify.music",
+            "com.google.android.apps.youtube.music",
+            "com.google.android.music",
+            "com.sec.android.app.music"
+        )
+        for (pkg in packages) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) {
+                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "Открываю музыкальное приложение."
+            }
+        }
+        return try {
+            context.startActivity(
+                Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            "Открываю музыкальный проигрыватель."
+        } catch (e: Exception) {
+            "Не нашёл установленный музыкальный проигрыватель. Установи музыкальное приложение."
+        }
+    }
+
+    private fun openApp(name: String): String {
+        val apps = mapOf(
+            "telegram" to "org.telegram.messenger",
+            "телеграм" to "org.telegram.messenger",
+            "телеграмм" to "org.telegram.messenger",
+            "youtube" to "com.google.android.youtube",
+            "ютуб" to "com.google.android.youtube",
+            "хром" to "com.android.chrome",
+            "chrome" to "com.android.chrome",
+            "spotify" to "com.spotify.music",
+            "спотифай" to "com.spotify.music",
+            "whatsapp" to "com.whatsapp",
+            "вотсап" to "com.whatsapp",
+            "камера" to "com.android.camera"
+        )
+        val packageName = apps[name]
+            ?: return "Для первой версии добавлены Telegram, YouTube, Chrome, Spotify и WhatsApp. Это приложение пока не сопоставлено."
+        val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+            ?: return "Приложение «$name» не установлено или недоступно."
+        return try {
+            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открываю $name."
+        } catch (e: Exception) { "Не получилось открыть $name." }
+    }
+}
