@@ -3,7 +3,7 @@ package com.vegspro.vixassistant.core.voice
 /** Removes a spoken VEX address while preserving a command said in the same utterance. */
 object WakePhraseParser {
     private val prefix = Regex(
-        pattern = """(?iu)^(?:эй\\s+|слушай\\s+)?(?:привет\\s+)?векс(?:\\s*[,!.?]\\s*|\\s+|$)"""
+        pattern = """(?iu)^(?:эй[,!?.]?\\s+|слушай[,!?.]?\\s+)?(?:привет[,!?.]?\\s+)?векс(?:\\s*[,!.?]\\s*|\\s+|$)"""
     )
 
     fun extractCommand(utterance: String): String? {
