@@ -14,6 +14,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,13 +56,15 @@ fun AutonomySettingsDialog(
     initial: AutonomyMode,
     initialTools: Map<String, Boolean>,
     initialOverrides: Map<ActionCategory, ActionPolicy>,
+    initialMaxRetries: Int,
     onDismiss: () -> Unit,
-    onSave: (AutonomyMode, Map<String, Boolean>, Map<ActionCategory, ActionPolicy>) -> Unit
+    onSave: (AutonomyMode, Map<String, Boolean>, Map<ActionCategory, ActionPolicy>, Int) -> Unit
 ) {
     var selected by remember { mutableStateOf(initial) }
     var tools by remember { mutableStateOf(initialTools) }
     var overrides by remember { mutableStateOf(initialOverrides) }
     var expandedCategory by remember { mutableStateOf<ActionCategory?>(null) }
+    var maxRetries by remember { mutableStateOf(initialMaxRetries.toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Автономность Векс") },
@@ -80,6 +83,8 @@ fun AutonomySettingsDialog(
                         Text(label)
                     }
                 }
+                Text("Повторы безопасных операций: ${maxRetries.toInt()}", modifier = Modifier.padding(top = 12.dp))
+                Slider(value = maxRetries, onValueChange = { maxRetries = it }, valueRange = 0f..5f, steps = 4)
                 Text("Правила для категорий", modifier = Modifier.padding(top = 12.dp))
                 categoryNames.forEach { (category, label) ->
                     Box(Modifier.fillMaxWidth()) {
@@ -103,7 +108,7 @@ fun AutonomySettingsDialog(
                 Text("Опасные и необратимые действия требуют отдельного подтверждения, если не заблокированы. Android-разрешения нельзя обойти настройками Векс.")
             }
         },
-        confirmButton = { Button(onClick = { onSave(selected, tools, overrides) }) { Text("Сохранить") } },
+        confirmButton = { Button(onClick = { onSave(selected, tools, overrides, maxRetries.toInt()) }) { Text("Сохранить") } },
         dismissButton = { Button(onClick = onDismiss) { Text("Отмена") } }
     )
 }
