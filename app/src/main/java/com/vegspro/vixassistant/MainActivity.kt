@@ -64,6 +64,7 @@ import java.util.concurrent.TimeUnit
 import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
+import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 
 private val Night = Color(0xFF070B14)
 private val Panel = Color(0xFF101A2B)
