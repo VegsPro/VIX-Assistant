@@ -13,7 +13,10 @@ import java.util.Locale
 
 /** Deterministic Android actions processed on-device. No internet permission or cloud model. */
 class LocalCommandExecutor(private val context: Context) {
-    private var torchEnabled = false
+    private val preferences = context.getSharedPreferences("vix_local_commands", Context.MODE_PRIVATE)
+    private var torchEnabled: Boolean
+        get() = preferences.getBoolean("torch_enabled", false)
+        set(value) { preferences.edit().putBoolean("torch_enabled", value).apply() }
 
     fun execute(rawCommand: String): String {
         val command = rawCommand.lowercase(Locale("ru")).trim().replace(Regex("""[!?.,]+$"""), "")
@@ -44,9 +47,10 @@ class LocalCommandExecutor(private val context: Context) {
         val id = manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         } ?: return "На этом телефоне нет доступной вспышки."
-        torchEnabled = !torchEnabled
-        manager.setTorchMode(id, torchEnabled)
-        if (torchEnabled) "Фонарик включён." else "Фонарик выключен."
+        val nextState = !torchEnabled
+        manager.setTorchMode(id, nextState)
+        torchEnabled = nextState
+        if (nextState) "Фонарик включён." else "Фонарик выключен."
     } catch (e: Exception) { "Не удалось переключить фонарик. Возможно, нет разрешения камеры." }
 
     private fun changeVolume(direction: Int): String = try {
