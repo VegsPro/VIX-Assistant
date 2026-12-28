@@ -10,8 +10,8 @@ android {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
     }
     signingConfigs {
         create("release") {
@@ -47,6 +47,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("com.github.slaviboy:SiriAnimation:1.0.0")
+    implementation("com.github.skydoves:cloudy:0.5.0")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
