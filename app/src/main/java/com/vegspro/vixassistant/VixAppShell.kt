@@ -202,6 +202,7 @@ fun AssistantHome(
                         else -> SiriAnimationState.IDLE
                     }
                     val orbActive = orbState != SiriAnimationState.IDLE
+                    val micScale by animateFloatAsState(if (isListening) 1.06f else 1f, spring(stiffness = 420f), label = "mic-button-scale")
                     val orbMotion = rememberInfiniteTransition(label = "vix-orb-motion")
                     val orbPulse by orbMotion.animateFloat(
                         initialValue = 0f,
@@ -295,7 +296,8 @@ fun AssistantHome(
                         Box(
                             Modifier.size(62.dp).clip(CircleShape)
                                 .background(Brush.linearGradient(listOf(Color(0xFF1264D8), Color(0xFF319DFF))))
-                                .border(1.dp, Color(0x667CCBFF), CircleShape)
+                                .border(1.dp, if (isListening) Color(0xFF9AD5FF) else Color(0x667CCBFF), CircleShape)
+                                .graphicsLayer { scaleX = micScale; scaleY = micScale }
                                 .clickable {
                                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                         onListen()
