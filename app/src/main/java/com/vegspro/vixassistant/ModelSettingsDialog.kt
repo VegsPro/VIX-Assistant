@@ -52,7 +52,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
                 OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Модель") }, singleLine = true)
                 OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), label = { Text("API URL") }, singleLine = true)
                 OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Text("Ключ хранится в Android Keystore. Для Ollama на этом телефоне API key обычно не нужен.", modifier = Modifier.padding(top = 8.dp))
+                Text("Ключ хранится в Android Keystore. Для Ollama на этом телефоне API key обычно не нужен. При выборе облачной модели текст запроса и недавний контекст отправляются её провайдеру.", modifier = Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = {
