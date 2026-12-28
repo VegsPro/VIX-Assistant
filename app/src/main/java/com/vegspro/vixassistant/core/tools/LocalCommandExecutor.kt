@@ -48,16 +48,20 @@ class LocalCommandExecutor(private val context: Context) {
         }
     }
 
-    private fun setTorch(enabled: Boolean): String = try {
-        val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val id = manager.cameraIdList.firstOrNull {
-            manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return "На этом телефоне нет доступной вспышки."
-        if (torchEnabled == enabled) return if (enabled) "Фонарик уже включён." else "Фонарик уже выключен."
-        manager.setTorchMode(id, enabled)
-        torchEnabled = enabled
-        if (enabled) "Фонарик включён." else "Фонарик выключен."
-    } catch (e: Exception) { "Не удалось переключить фонарик. Возможно, нет разрешения камеры." }
+    private fun setTorch(enabled: Boolean): String {
+        return try {
+            val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = manager.cameraIdList.firstOrNull {
+                manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return "На этом телефоне нет доступной вспышки."
+            if (torchEnabled == enabled) return if (enabled) "Фонарик уже включён." else "Фонарик уже выключен."
+            manager.setTorchMode(id, enabled)
+            torchEnabled = enabled
+            if (enabled) "Фонарик включён." else "Фонарик выключен."
+        } catch (e: Exception) {
+            "Не удалось переключить фонарик. Возможно, нет разрешения камеры."
+        }
+    }
 
     private fun changeVolume(direction: Int): String = try {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
