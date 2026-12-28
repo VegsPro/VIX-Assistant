@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
     private var agentLog by mutableStateOf(listOf<String>())
+    private var taskRunning by mutableStateOf(false)
     private var pendingTorchCommand: String? = null
     private var pendingApproval by mutableStateOf<PlannedAction?>(null)
     private var approvalFuture: CompletableFuture<Boolean>? = null
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval)
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -162,6 +163,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
     }
+
+    private fun cancelCurrentTask() { engine.cancelCurrentTask(); statusText = "Останавливаю задачу..." }
 
     private fun requestActionApproval(action: PlannedAction): Boolean {
         val future = CompletableFuture<Boolean>()
@@ -265,10 +268,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         statusText = "Планирую задачу..."
+        taskRunning = true
         taskExecutor.execute {
             val answer = engine.run(command)
             runOnUiThread {
                 responseText = answer
+                taskRunning = false
                 statusText = "Готов"
                 speak(answer)
             }
@@ -347,7 +352,9 @@ private fun AssistantHome(
     onWorkspaceSelected: (Uri) -> Unit,
     onClearMemory: () -> Unit,
     pendingApproval: PlannedAction?,
-    onApprovalDecision: (Boolean) -> Unit
+    onApprovalDecision: (Boolean) -> Unit,
+    taskRunning: Boolean,
+    onCancelTask: () -> Unit
 ) {
     var command by remember { mutableStateOf("") }
     var showModelSettings by remember { mutableStateOf(false) }
@@ -417,6 +424,10 @@ private fun AssistantHome(
                         agentLog.forEach { line -> Text(line, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp)) }
                     }
                 }
+            }
+            if (taskRunning) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onCancelTask, modifier = Modifier.fillMaxWidth()) { Text("Остановить выполнение") }
             }
             Spacer(Modifier.height(18.dp))
             OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(),
