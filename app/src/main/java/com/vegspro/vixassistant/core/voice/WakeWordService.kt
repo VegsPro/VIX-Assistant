@@ -23,6 +23,7 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import com.vegspro.vixassistant.MainActivity
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
+import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
 /**
  * User-started foreground wake listener.
@@ -115,11 +116,26 @@ class WakeWordService : Service() {
                         val phrase = results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty().trim()
-                        // Hands-free mode is now phrase-agnostic: never require the user
-                        // to say "Векс" and never speak a wake-word prompt.
                         if (phrase.isNotBlank()) {
-                            awaitingFollowUpCommand = false
-                            showWakeNotification(phrase)
+                            val awaitingCommand = awaitingFollowUpCommand &&
+                                SystemClock.elapsedRealtime() <= followUpExpiresAt
+                            if (awaitingCommand) {
+                                awaitingFollowUpCommand = false
+                                showWakeNotification(phrase)
+                            } else if (WakePhraseParser.isAddressedToVex(phrase)) {
+                                val command = WakePhraseParser.extractCommand(phrase)
+                                if (command.isNullOrBlank()) {
+                                    awaitingFollowUpCommand = true
+                                    followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+                                    speakAndResume("Да, слушаю.")
+                                    return
+                                } else {
+                                    awaitingFollowUpCommand = false
+                                    showWakeNotification(phrase)
+                                }
+                            } else {
+                                awaitingFollowUpCommand = false
+                            }
                         }
                         scheduleRestart(350)
                     }
