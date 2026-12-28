@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
     }
 
-    private fun cancelCurrentTask() { engine.cancelCurrentTask(); statusText = "Останавливаю задачу..." }
+    private fun cancelCurrentTask() { engine.cancelCurrentTask(); resolveActionApproval(false); statusText = "Останавливаю задачу..." }
 
     private fun requestActionApproval(action: PlannedAction): Boolean {
         val future = CompletableFuture<Boolean>()
@@ -324,6 +324,7 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        resolveActionApproval(false)
         taskExecutor.shutdownNow()
         super.onDestroy()
     }
