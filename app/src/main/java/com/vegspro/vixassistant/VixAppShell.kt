@@ -441,6 +441,70 @@ fun AssistantHome(
     }
 }
 
+@Composable
+private fun InfoBanner(message: String, modifier: Modifier = Modifier, containerColor: Color = Color(0xFF102947), contentColor: Color = Color(0xFFDCEBFF)) {
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(containerColor)
+            .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF76B8FF), modifier = Modifier.size(18.dp))
+        Text(message, color = contentColor, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 9.dp))
+    }
+}
+
+@Composable
+private fun GlassmorphismCard(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xCC14243B))
+            .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(20.dp))
+            .then(rememberVixGlass(20.dp)).padding(15.dp)
+    ) {
+        Text(title, color = Color(0xFF83BDFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(subtitle, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
+    Row(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (actionLabel != null && onActionClick != null) {
+            TextButton(onClick = onActionClick) { Text(actionLabel, color = Color(0xFF82BCFF), fontSize = 12.sp) }
+        }
+    }
+}
+
+@Composable
+private fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF1263D8), Color(0xFF319DFF))))
+            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xCC14243B))
+            .border(1.dp, Color(0x444D9FFF), RoundedCornerShape(18.dp))
+            .then(rememberVixGlass(18.dp)).padding(horizontal = 14.dp, vertical = 13.dp)
+    ) {
+        Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = UiMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).then(rememberVixGlass(16.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
