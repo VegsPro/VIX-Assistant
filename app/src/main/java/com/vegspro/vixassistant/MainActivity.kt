@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake)
             }
         }
+        intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
     }
 
 
