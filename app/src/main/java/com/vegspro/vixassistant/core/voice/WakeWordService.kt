@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -39,6 +40,7 @@ class WakeWordService : Service() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var awaitingFollowUpCommand = false
+    private var followUpExpiresAt = 0L
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
@@ -102,7 +104,8 @@ class WakeWordService : Service() {
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty()
                         val addressedCommand = WakePhraseParser.extractCommand(phrase)
-                        val wasFollowUp = addressedCommand == null && awaitingFollowUpCommand
+                        val wasFollowUp = addressedCommand == null && awaitingFollowUpCommand && SystemClock.elapsedRealtime() <= followUpExpiresAt
+                        if (awaitingFollowUpCommand && !wasFollowUp) awaitingFollowUpCommand = false
                         val command = addressedCommand ?: if (wasFollowUp) phrase.trim().takeIf { it.isNotBlank() } else null
                         val notificationUtterance = if (wasFollowUp) "Векс, $phrase" else phrase
                         if (command != null) {
@@ -130,6 +133,7 @@ class WakeWordService : Service() {
                             }
                         } else if (WakePhraseParser.isAddressedToVex(phrase)) {
                             awaitingFollowUpCommand = true
+                            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                             showWakeNotification(phrase)
                             speakAndResume("Я слушаю. Что сделать?")
                         } else {
@@ -247,5 +251,6 @@ class WakeWordService : Service() {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
         private const val CHANNEL_ID = "vix_wake_listener"
         private const val NOTIFICATION_ID = 4102
+        private const val FOLLOW_UP_WINDOW_MS = 8_000L
     }
 }
