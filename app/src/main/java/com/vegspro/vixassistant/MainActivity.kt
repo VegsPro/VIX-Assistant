@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
         approvalFuture = null
     }
 
-    private fun setContinuousConversation(enabled: Boolean) {
+    private fun toggleContinuousConversation(enabled: Boolean) {
         continuousConversation = enabled
         if (enabled) {
             startOfflineListening()
