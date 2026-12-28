@@ -54,7 +54,7 @@ class WakeWordService : Service() {
                     languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
             }
         }
-        startForeground(NOTIFICATION_ID, buildNotification("Ожидаю обращение «Векс»"))
+        startForeground(NOTIFICATION_ID, buildNotification("Фоновое распознавание речи включено"))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -114,43 +114,14 @@ class WakeWordService : Service() {
                         listening = false
                         val phrase = results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty()
-                        val addressedCommand = WakePhraseParser.extractCommand(phrase)
-                        val wasFollowUp = addressedCommand == null && awaitingFollowUpCommand && SystemClock.elapsedRealtime() <= followUpExpiresAt
-                        if (awaitingFollowUpCommand && !wasFollowUp) awaitingFollowUpCommand = false
-                        val command = addressedCommand ?: if (wasFollowUp) phrase.trim().takeIf { it.isNotBlank() } else null
-                        val notificationUtterance = if (wasFollowUp) "Векс, $phrase" else phrase
-                        if (command != null) {
+                            ?.firstOrNull().orEmpty().trim()
+                        // Hands-free mode is now phrase-agnostic: never require the user
+                        // to say "Векс" and never speak a wake-word prompt.
+                        if (phrase.isNotBlank()) {
                             awaitingFollowUpCommand = false
-                            val needsForegroundUi = command.startsWith("открой ") ||
-                                command.startsWith("запусти ") || command.contains("таймер") ||
-                                command.contains("музык") || command.contains("настройки") ||
-                                command.contains("wi-fi") || command.contains("вайфай") ||
-                                command.contains("bluetooth") || command.contains("блютуз") ||
-                                command.contains("камер")
-                            val needsCameraPermission = (command.contains("фонар") || command.contains("вспышк")) &&
-                                ContextCompat.checkSelfPermission(this@WakeWordService, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-                            if (!needsForegroundUi && !needsCameraPermission) {
-                                val result = runCatching { localExecutor.execute(command) }.getOrNull()
-                                if (result != null && !result.startsWith("Пока не умею")) {
-                                    showWakeNotification(notificationUtterance, result, alreadyExecuted = true)
-                                    speakAndResume(result)
-                                } else {
-                                    showWakeNotification(notificationUtterance)
-                                    speakAndResume("Для этой задачи открой уведомление VIX Assistant.")
-                                }
-                            } else {
-                                showWakeNotification(notificationUtterance)
-                                speakAndResume("Открой уведомление VIX Assistant, чтобы продолжить.")
-                            }
-                        } else if (WakePhraseParser.isAddressedToVex(phrase)) {
-                            awaitingFollowUpCommand = true
-                            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                             showWakeNotification(phrase)
-                            speakAndResume("Я слушаю. Что сделать?")
-                        } else {
-                            scheduleRestart(500)
                         }
+                        scheduleRestart(350)
                     }
 
                     override fun onPartialResults(partialResults: android.os.Bundle?) {}
@@ -237,9 +208,9 @@ class WakeWordService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID, "Фоновое пробуждение Векс", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "Фоновое распознавание речи", NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Постоянное уведомление при включённом ожидании фразы Векс"
+                description = "Постоянное уведомление при включённом фоновом распознавании речи"
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
