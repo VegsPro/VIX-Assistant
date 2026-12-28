@@ -2,6 +2,7 @@ package com.vegspro.vixassistant
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -47,6 +48,7 @@ import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
+import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
 import com.vegspro.vixassistant.core.voice.WakeWordService
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var engine: AssistantEngine
     private lateinit var modelConfigStore: ModelConfigStore
     private lateinit var autonomySettingsStore: AutonomySettingsStore
+    private lateinit var workspaceManager: WorkspaceManager
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
@@ -78,7 +81,8 @@ class MainActivity : ComponentActivity() {
         executor = LocalCommandExecutor(this)
         modelConfigStore = ModelConfigStore(this)
         autonomySettingsStore = AutonomySettingsStore(this)
-        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore, autonomySettingsStore, ActionApproval { action ->
+        workspaceManager = WorkspaceManager(this)
+        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval { action ->
             action.category in setOf(
                 com.vegspro.vixassistant.core.policy.ActionCategory.READ_LOCAL_DATA,
                 com.vegspro.vixassistant.core.policy.ActionCategory.NAVIGATE_OR_OPEN_APP,
@@ -110,7 +114,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" })
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" })
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -315,7 +319,9 @@ private fun AssistantHome(
     modelConfiguration: ModelConfiguration?,
     onSaveModel: (ModelConfiguration) -> Unit,
     initialAutonomyMode: AutonomyMode,
-    onSaveAutonomy: (AutonomyMode) -> Unit
+    onSaveAutonomy: (AutonomyMode) -> Unit,
+    workspaceConfigured: Boolean,
+    onWorkspaceSelected: (Uri) -> Unit
 ) {
     var command by remember { mutableStateOf("") }
     var showModelSettings by remember { mutableStateOf(false) }
@@ -326,6 +332,7 @@ private fun AssistantHome(
     var waitingForConversationPermission by remember { mutableStateOf(false) }
     var conversationEnabled by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val workspacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) onWorkspaceSelected(uri) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) wakeEnabled = onWakeToggle(true)
     }
@@ -443,6 +450,10 @@ private fun AssistantHome(
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = { showModelSettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text(if (modelConfiguration == null) "Настроить ИИ-модель" else "Изменить ИИ-модель")
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { workspacePicker.launch(null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                Text(if (workspaceConfigured) "Изменить рабочую папку" else "Выбрать рабочую папку")
             }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = { showAutonomySettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
