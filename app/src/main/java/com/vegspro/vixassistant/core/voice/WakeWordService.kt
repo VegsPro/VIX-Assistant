@@ -102,7 +102,9 @@ class WakeWordService : Service() {
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty()
                         val addressedCommand = WakePhraseParser.extractCommand(phrase)
-                        val command = addressedCommand ?: if (awaitingFollowUpCommand) phrase.trim().takeIf { it.isNotBlank() } else null
+                        val wasFollowUp = addressedCommand == null && awaitingFollowUpCommand
+                        val command = addressedCommand ?: if (wasFollowUp) phrase.trim().takeIf { it.isNotBlank() } else null
+                        val notificationUtterance = if (wasFollowUp) "Векс, $phrase" else phrase
                         if (command != null) {
                             awaitingFollowUpCommand = false
                             val needsForegroundUi = command.startsWith("открой ") ||
@@ -116,14 +118,14 @@ class WakeWordService : Service() {
                             if (!needsForegroundUi && !needsCameraPermission) {
                                 val result = runCatching { localExecutor.execute(command) }.getOrNull()
                                 if (result != null && !result.startsWith("Пока не умею")) {
-                                    showWakeNotification(phrase, result, alreadyExecuted = true)
+                                    showWakeNotification(notificationUtterance, result, alreadyExecuted = true)
                                     speakAndResume(result)
                                 } else {
-                                    showWakeNotification(phrase)
+                                    showWakeNotification(notificationUtterance)
                                     speakAndResume("Для этой задачи открой уведомление VIX Assistant.")
                                 }
                             } else {
-                                showWakeNotification(phrase)
+                                showWakeNotification(notificationUtterance)
                                 speakAndResume("Открой уведомление VIX Assistant, чтобы продолжить.")
                             }
                         } else if (WakePhraseParser.isAddressedToVex(phrase)) {
