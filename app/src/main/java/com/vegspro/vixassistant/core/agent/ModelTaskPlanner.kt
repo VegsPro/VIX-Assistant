@@ -6,6 +6,8 @@ import com.vegspro.vixassistant.core.policy.ActionCategory
 import org.json.JSONObject
 
 class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
+    fun cancel() = client.cancelCurrentRequest()
+
     fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = ""): TaskPlan {
         val system = """
             Ты планировщик задач Android-ассистента Векс. Верни только JSON-объект без Markdown.
