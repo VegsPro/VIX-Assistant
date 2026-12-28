@@ -205,7 +205,7 @@ fun AssistantHome(
                         } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(messages) { m ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
-                                    Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(18.dp)).background(if (m.role == "user") Color(0xFF153C70) else UiCard).padding(12.dp)) {
+                                    Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(18.dp)).background(if (m.role == "user") Color(0xFF153C70) else UiCard).then(rememberVixGlass(18.dp)).padding(12.dp)) {
                                         Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 20.sp)
                                         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
                                     }
@@ -213,7 +213,7 @@ fun AssistantHome(
                             }
                             if (taskRunning) item { Text("VIX выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
                         }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(22.dp)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(22.dp)).then(rememberVixGlass(22.dp)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted) }
                             BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение VIX…", color = muted); inner() })
                             IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
@@ -242,7 +242,7 @@ fun AssistantHome(
                         if (settingsPage == "root") {
                             listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.Info, Icons.Default.Memory)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(17.dp)).background(UiCard).clickable { settingsPage = label }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icons[index], null, tint = UiBlue); Text(label, color = fg, modifier = Modifier.weight(1f).padding(start = 12.dp)); Icon(Icons.Default.ChevronRight, null, tint = muted) }
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(17.dp)).background(UiCard).then(rememberVixGlass(17.dp)).clickable { settingsPage = label }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icons[index], null, tint = UiBlue); Text(label, color = fg, modifier = Modifier.weight(1f).padding(start = 12.dp)); Icon(Icons.Default.ChevronRight, null, tint = muted) }
                             }
                         } else when(settingsPage) {
                             "Голос" -> {
@@ -318,7 +318,7 @@ fun AssistantHome(
 }
 
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).then(rememberVixGlass(16.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
 @Composable
 private fun rememberVixGlass(cornerRadius: Dp): Modifier {
