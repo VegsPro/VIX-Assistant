@@ -5,12 +5,6 @@ import com.slaviboy.sirianimation.SiriAnimation
 import com.slaviboy.sirianimation.SiriAnimationState
 import com.slaviboy.sirianimation.SiriAnimationStyle
 import com.skydoves.cloudy.liquidGlass
-import com.composecraft.ui.cards.variants.GlassmorphismCard
-import com.composecraft.ui.buttons.PrimaryGradientButton
-import com.composecraft.ui.layout.SectionHeader
-import com.composecraft.ui.feedback.InfoBanner
-import com.composecraft.ui.chat.ChatBubble
-import com.composecraft.ui.cards.MetricCard
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
@@ -281,12 +275,16 @@ fun AssistantHome(
                         } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(messages) { m ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
-                                    ChatBubble(
-                                        message = m.text,
-                                        isSent = m.role == "user",
-                                        timestamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)),
-                                        modifier = Modifier.widthIn(max = 330.dp).animateContentSize(spring(stiffness = 420f))
-                                    )
+                                    Column(
+                                        Modifier.widthIn(max = 330.dp).animateContentSize(spring(stiffness = 420f))
+                                            .clip(RoundedCornerShape(19.dp))
+                                            .background(if (m.role == "user") Color(0xFF17477D) else Color(0xCC14243B))
+                                            .border(1.dp, if (m.role == "user") Color(0x665DAAFF) else Color(0x334D9FFF), RoundedCornerShape(19.dp))
+                                            .then(rememberVixGlass(19.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
+                                    ) {
+                                        Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 20.sp)
+                                        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
+                                    }
                                 }
                             }
                             if (taskRunning) item { Text("${assistantName} выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
