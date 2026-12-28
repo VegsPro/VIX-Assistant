@@ -10,6 +10,19 @@ class RuleBasedPlanner {
         if (text.isEmpty()) return TaskPlan(emptyList())
         val normalized = text.lowercase()
 
+        if (normalized in listOf("прочитай экран", "что на экране", "посмотри на экран")) {
+            return screenAction(JSONObject().put("operation", "inspect"), ActionCategory.READ_LOCAL_DATA, "Прочитать видимый текст экрана")
+        }
+        if (normalized.startsWith("нажми на ")) {
+            val target = text.substringAfter("нажми на ").trim()
+            if (target.isNotBlank()) return screenAction(JSONObject().put("operation", "tap_text").put("text", target), ActionCategory.UNKNOWN, "Нажать элемент интерфейса: $target")
+        }
+        if (normalized in listOf("назад", "вернись назад")) {
+            return screenAction(JSONObject().put("operation", "back"), ActionCategory.NAVIGATE_OR_OPEN_APP, "Вернуться назад")
+        }
+        if (normalized in listOf("домой", "на главный экран")) {
+            return screenAction(JSONObject().put("operation", "home"), ActionCategory.NAVIGATE_OR_OPEN_APP, "Перейти на главный экран")
+        }
         if (normalized.startsWith("выполни в termux ")) {
             val shellCommand = text.substringAfter("выполни в termux ").trim()
             if (shellCommand.isNotBlank()) return TaskPlan(listOf(PlannedAction("android.termux", JSONObject().put("command", shellCommand).toString(), ActionCategory.UNKNOWN, "Выполнить команду в Termux")))
@@ -44,6 +57,9 @@ class RuleBasedPlanner {
         }
         return TaskPlan(emptyList(), requiresModelReasoning = true)
     }
+
+    private fun screenAction(json: JSONObject, category: ActionCategory, description: String) =
+        TaskPlan(listOf(PlannedAction("android.screen_accessibility", json.toString(), category, description)))
 
     private fun workspaceAction(json: JSONObject, category: ActionCategory, description: String) =
         TaskPlan(listOf(PlannedAction("android.workspace", json.toString(), category, description)))
