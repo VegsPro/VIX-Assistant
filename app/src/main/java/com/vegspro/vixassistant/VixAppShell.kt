@@ -5,6 +5,11 @@ import com.slaviboy.sirianimation.SiriAnimation
 import com.slaviboy.sirianimation.SiriAnimationState
 import com.slaviboy.sirianimation.SiriAnimationStyle
 import com.skydoves.cloudy.liquidGlass
+import com.composecraft.ui.cards.variants.GlassmorphismCard
+import com.composecraft.ui.buttons.PrimaryGradientButton
+import com.composecraft.ui.layout.SectionHeader
+import com.composecraft.ui.feedback.InfoBanner
+import com.composecraft.ui.chat.ChatBubble
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
@@ -168,7 +173,7 @@ fun AssistantHome(
     }
     val fg = if (theme == "light") Color(0xFF101A2B) else Color.White
     val muted = if (theme == "light") Color(0xFF526783) else UiMuted
-    MaterialTheme(colorScheme = if (theme == "light") lightColorScheme(primary = UiBlue) else darkColorScheme(primary = UiBlue, background = UiBg, surface = UiCard)) {
+    MaterialTheme(colorScheme = if (theme == "light") lightColorScheme(primary = UiBlue, secondary = Color(0xFF168DFF)) else darkColorScheme(primary = UiBlue, secondary = Color(0xFF54C8FF), background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (theme == "light") Color(0xFFDCE8F8) else Color(0xFF0A1930), if (theme == "light") Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -191,13 +196,13 @@ fun AssistantHome(
             ) { currentPage ->
                 when (currentPage) {
                 "voice" -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) { Text(assistantName.uppercase(Locale.getDefault()), color = fg, fontSize = 27.sp, fontWeight = FontWeight.Bold); Text("VOICE ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 2.sp) }
                             IconButton(onClick = { page = "profile" }) { Icon(Icons.Default.AccountCircle, "Профиль", tint = fg) }
                             IconButton(onClick = { page = "settings"; settingsPage = "root" }) { Icon(Icons.Default.Settings, "Настройки", tint = fg) }
                         }
-                        Spacer(Modifier.weight(.45f))
+                        Spacer(Modifier.height(22.dp))
                         Text("ПРИВЕТ. Я ${assistantName.uppercase(Locale.getDefault())}.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
                         Text("Чем могу помочь?", color = fg, fontSize = 25.sp, fontWeight = FontWeight.Medium)
                         val orbState = when {
@@ -214,11 +219,11 @@ fun AssistantHome(
                             animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
                             label = "vix-orb-pulse"
                         )
-                        Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().height(252.dp), contentAlignment = Alignment.Center) {
                             SiriAnimation(
                                 style = SiriAnimationStyle.ORB,
                                 state = orbState,
-                                modifier = Modifier.size(280.dp).graphicsLayer {
+                                modifier = Modifier.size(236.dp).graphicsLayer {
                                     val scale = if (orbActive) 1f + orbPulse * 0.035f else 1f
                                     scaleX = scale
                                     scaleY = scale
@@ -228,22 +233,31 @@ fun AssistantHome(
                         androidx.compose.animation.AnimatedContent(
                             targetState = transcript.ifBlank { status },
                             label = "live-transcript",
-                            transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
+                            transitionSpec = { androidx.compose.animation.fadeIn(tween(180)) togetherWith androidx.compose.animation.fadeOut(tween(120)) }
                         ) { liveText ->
-                            Text(liveText, color = if (transcript.isNotBlank()) fg else UiBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+                            InfoBanner(
+                                message = liveText,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                containerColor = Color(0xFF102947),
+                                contentColor = Color(0xFFDCEBFF)
+                            )
                         }
-                        androidx.compose.animation.AnimatedVisibility(visible = response.isNotBlank(), enter = androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(220)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(120))) {
-                            Text(response, color = fg, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
+                        androidx.compose.animation.AnimatedVisibility(visible = response.isNotBlank(), enter = androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.expandVertically(tween(240)), exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(140))) {
+                            GlassmorphismCard(
+                                title = "ОТВЕТ VIX",
+                                subtitle = response,
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                            )
                         }
                         if (agentLog.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(UiCard).padding(12.dp)) {
                             Text("АКТИВНОСТЬ VIX", color = UiBlue, fontSize = 10.sp, letterSpacing = 1.2.sp)
                             agentLog.takeLast(3).forEach { Text(it, color = muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
                         }
                         if (taskRunning) TextButton(onClick = onCancelTask) { Text("Остановить задачу") }
-                        Spacer(Modifier.weight(.7f))
-                        Box(Modifier.size(76.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF69C9FF)))).clickable {
+                        Spacer(Modifier.height(18.dp))
+                        Box(Modifier.size(82.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF0756C9), Color(0xFF48B8FF)))).border(2.dp, Color(0x667CCBFF), CircleShape).clickable {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                        }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(34.dp)) }
+                        }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(36.dp)) }
                         Text(if (status.contains("слуш", true) || status.contains("распозна", true)) "Слушаю…" else "Нажмите, чтобы говорить", color = muted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp, bottom = 14.dp))
                         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             TextButton(onClick = { page = "chat" }) { Icon(Icons.Default.Chat, null); Text("Чат") }
@@ -266,10 +280,12 @@ fun AssistantHome(
                         } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(messages) { m ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
-                                    Column(Modifier.widthIn(max = 310.dp).animateContentSize(spring(stiffness = 420f)).clip(RoundedCornerShape(18.dp)).background(if (m.role == "user") Color(0xFF153C70) else UiCard).then(rememberVixGlass(18.dp)).padding(12.dp)) {
-                                        Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 20.sp)
-                                        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
-                                    }
+                                    ChatBubble(
+                                        message = m.text,
+                                        isSent = m.role == "user",
+                                        timestamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)),
+                                        modifier = Modifier.widthIn(max = 330.dp).animateContentSize(spring(stiffness = 420f))
+                                    )
                                 }
                             }
                             if (taskRunning) item { Text("${assistantName} выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
@@ -301,9 +317,17 @@ fun AssistantHome(
                 "settings" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState())) {
                         if (settingsPage == "root") {
+                            SectionHeader(title = "Персонализация")
                             listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "Ассистент", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.SmartToy, Icons.Default.Info, Icons.Default.Memory)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(17.dp)).background(UiCard).then(rememberVixGlass(17.dp)).clickable { settingsPage = label }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icons[index], null, tint = UiBlue); Text(label, color = fg, modifier = Modifier.weight(1f).padding(start = 12.dp)); Icon(Icons.Default.ChevronRight, null, tint = muted) }
+                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB8142742)).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 16.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF153D6C)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = Color(0xFF8FC5FF)) }
+                                    Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                                        Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text("Настроить параметры раздела", color = muted, fontSize = 10.sp)
+                                    }
+                                    Icon(Icons.Default.ChevronRight, null, tint = muted)
+                                }
                             }
                         } else when(settingsPage) {
                             "Голос" -> {
@@ -348,7 +372,7 @@ fun AssistantHome(
                             "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.7.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
-                                OutlinedButton(onClick = { showModel = true }, modifier = Modifier.fillMaxWidth()) { Text("Настройки ИИ-модели") }
+                                PrimaryGradientButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
                                 OutlinedButton(onClick = { showAutonomy = true }, modifier = Modifier.fillMaxWidth()) { Text("Автономность и разрешения") }
                                 OutlinedButton(onClick = { workspacePicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(if (workspaceConfigured) "Изменить рабочую папку" else "Выбрать рабочую папку") }
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к уведомлениям") }
@@ -363,7 +387,7 @@ fun AssistantHome(
                     Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(20.dp))
                         Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(48.dp)) }
-                        Text("Пользователь VIX", color = fg, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                        Text("Профиль VIX", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
                         Text("Локальный профиль", color = muted, fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ProfileStat("Диалоги", count.toString(), Modifier.weight(1f), fg, muted)
