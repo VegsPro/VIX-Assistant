@@ -49,10 +49,11 @@ class WakeWordService : Service() {
         createNotificationChannel()
         textToSpeech = TextToSpeech(this) { status ->
             handler.post {
-                val languageStatus = textToSpeech?.setLanguage(Locale("ru", "RU"))
-                ttsReady = status == TextToSpeech.SUCCESS &&
-                    languageStatus != TextToSpeech.LANG_MISSING_DATA &&
-                    languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+                val tts = textToSpeech
+                var languageStatus = if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("ru", "RU")) ?: TextToSpeech.ERROR else TextToSpeech.ERROR
+                if (languageStatus < 0) languageStatus = tts?.setLanguage(Locale.getDefault()) ?: TextToSpeech.ERROR
+                if (languageStatus < 0) languageStatus = tts?.setLanguage(Locale.US) ?: TextToSpeech.ERROR
+                ttsReady = status == TextToSpeech.SUCCESS && languageStatus >= 0
             }
         }
         startForeground(NOTIFICATION_ID, buildNotification("Фоновое распознавание речи включено"))
