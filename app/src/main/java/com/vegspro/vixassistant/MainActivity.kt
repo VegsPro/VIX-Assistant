@@ -245,15 +245,25 @@ class MainActivity : ComponentActivity() {
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { statusText = "Слушаю..." }
-                    override fun onBeginningOfSpeech() { statusText = "Распознаю речь..." }
+                    override fun onReadyForSpeech(params: Bundle?) { statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
+                    override fun onBeginningOfSpeech() { statusText = "Распознаю речь..."; playVoiceCue(ToneGenerator.TONE_PROP_BEEP) }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { statusText = "Обрабатываю..." }
+                    override fun onEndOfSpeech() { statusText = "Обрабатываю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onError(error: Int) {
-                        statusText = "Не удалось распознать речь (код $error)"
-                        responseText = "Попробуй ещё раз или введи команду текстом."
-                        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 900)
+                        recognizer?.destroy()
+                        recognizer = null
+                        val (message, delay) = when (error) {
+                            SpeechRecognizer.ERROR_CLIENT -> "Сбой аудиосессии. Перезапускаю микрофон..." to 700L
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Распознаватель занят. Перезапускаю..." to 1400L
+                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Служба распознавания отключилась. Переподключаю..." to 1800L
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал. Можешь повторить." to 450L
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на микрофон." to 0L
+                            else -> "Ошибка распознавания ($error). Повтори команду." to 1100L
+                        }
+                        statusText = message
+                        responseText = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Разреши VIX доступ к микрофону в настройках Android." else "Я восстановлю прослушивание автоматически."
+                        if (continuousConversation && delay > 0) mainHandler.postDelayed({ startOfflineListening() }, delay)
                     }
                     override fun onResults(results: Bundle?) {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
