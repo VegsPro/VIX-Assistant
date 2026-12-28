@@ -13,7 +13,7 @@ data class PlannedAction(
     val description: String
 )
 
-data class TaskPlan(val actions: List<PlannedAction>, val requiresModelReasoning: Boolean = false)
+data class TaskPlan(val actions: List<PlannedAction>, val requiresModelReasoning: Boolean = false, val assistantReply: String? = null)
 
 data class ToolResult(
     val success: Boolean,
