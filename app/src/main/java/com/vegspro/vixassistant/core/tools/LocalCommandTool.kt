@@ -9,8 +9,11 @@ class LocalCommandTool(private val executor: LocalCommandExecutor) : AssistantTo
 
     override fun execute(input: String): ToolResult {
         val message = executor.execute(input)
-        val unsupported = message.startsWith("Пока не умею")
-        return ToolResult(success = !unsupported, message = message)
+        val failed = listOf(
+            "Пока не умею", "Пока знаю", "Не удалось", "Не получилось",
+            "Не нашёл", "На этом телефоне нет", "Нужна длительность"
+        ).any { message.startsWith(it, ignoreCase = true) }
+        return ToolResult(success = !failed, message = message)
     }
 
     override fun verify(input: String, result: ToolResult): Boolean = result.success
