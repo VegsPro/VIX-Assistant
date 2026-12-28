@@ -443,7 +443,7 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.9.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.9.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -586,7 +586,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
             .border(1.dp, Color(0x444D9FFF), RoundedCornerShape(14.dp))
             .then(rememberVixGlass(14.dp)).padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
-        Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(label, color = UiMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
     }
 }
