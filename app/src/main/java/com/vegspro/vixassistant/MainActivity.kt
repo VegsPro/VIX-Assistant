@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     }
 
 
-    private fun setBackgroundWake(enabled: Boolean) {
+    private fun setBackgroundWake(enabled: Boolean): Boolean {
         if (enabled) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 statusText = "Сначала разреши доступ к микрофону"
@@ -88,12 +88,15 @@ class MainActivity : ComponentActivity() {
             try {
                 ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
                 statusText = "Фоновое ожидание фразы «Векс» включено"
+                return true
             } catch (_: Exception) {
                 statusText = "Android не разрешил запустить фоновый микрофон"
+                return false
             }
         } else {
             stopService(Intent(this, WakeWordService::class.java))
             statusText = "Фоновое ожидание выключено"
+            return true
         }
     }
 
@@ -228,7 +231,7 @@ private fun AssistantHome(
     response: String,
     onListen: () -> Unit,
     onCommand: (String) -> Unit,
-    onWakeToggle: (Boolean) -> Unit
+    onWakeToggle: (Boolean) -> Boolean
 ) {
     var command by remember { mutableStateOf("") }
     var wakeEnabled by remember { mutableStateOf(false) }
@@ -237,8 +240,7 @@ private fun AssistantHome(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             if (waitingForWakePermission) {
-                onWakeToggle(true)
-                wakeEnabled = true
+                wakeEnabled = onWakeToggle(true)
                 waitingForWakePermission = false
             } else onListen()
         } else {
@@ -297,8 +299,7 @@ private fun AssistantHome(
                         onWakeToggle(false)
                         wakeEnabled = false
                     } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        onWakeToggle(true)
-                        wakeEnabled = true
+                        wakeEnabled = onWakeToggle(true)
                     } else {
                         waitingForWakePermission = true
                         permission.launch(Manifest.permission.RECORD_AUDIO)
