@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
             responseText = if (WakePhraseParser.isAddressedToVex(utterance)) "Я здесь. Что сделать?"
                 else "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
             statusText = "Готов"
+            speak(responseText)
             return
         }
         executeLocalCommand(command)
