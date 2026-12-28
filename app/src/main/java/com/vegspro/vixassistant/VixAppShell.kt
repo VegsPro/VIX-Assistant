@@ -25,6 +25,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -152,7 +155,7 @@ fun AssistantHome(
     val fg = if (theme == "light") Color(0xFF101A2B) else Color.White
     val muted = if (theme == "light") Color(0xFF526783) else UiMuted
     MaterialTheme(colorScheme = if (theme == "light") lightColorScheme(primary = UiBlue) else darkColorScheme(primary = UiBlue, background = UiBg, surface = UiCard)) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (theme == "light") Color(0xFFDCE8F8) else Color(0xFF0A1930), if (theme == "light") Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (theme == "light") Color(0xFFDCE8F8) else Color(0xFF0A1930), if (theme == "light") Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
@@ -200,8 +203,16 @@ fun AssistantHome(
                                 }
                             )
                         }
-                        Text(if (transcript.isNotBlank()) transcript else status, color = if (transcript.isNotBlank()) fg else UiBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
-                        Text(response, color = fg, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = transcript.ifBlank { status },
+                            label = "live-transcript",
+                            transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
+                        ) { liveText ->
+                            Text(liveText, color = if (transcript.isNotBlank()) fg else UiBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+                        }
+                        androidx.compose.animation.AnimatedVisibility(visible = response.isNotBlank(), enter = androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(220)), exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(120))) {
+                            Text(response, color = fg, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
+                        }
                         if (agentLog.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(UiCard).padding(12.dp)) {
                             Text("АКТИВНОСТЬ VIX", color = UiBlue, fontSize = 10.sp, letterSpacing = 1.2.sp)
                             agentLog.takeLast(3).forEach { Text(it, color = muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
@@ -346,7 +357,10 @@ fun AssistantHome(
             }
             if (page != "settings") NavigationBar(modifier = rememberVixGlass(22.dp), containerColor = Color(0xCC0B1424)) {
                 listOf(Triple("voice", Icons.Default.Mic, "Голос"), Triple("chat", Icons.Default.Chat, "Чат"), Triple("history", Icons.Default.History, "История"), Triple("profile", Icons.Default.Person, "Профиль")).forEach { (route, icon, label) ->
-                    NavigationBarItem(selected = page == route, onClick = { page = route }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) })
+                    NavigationBarItem(selected = page == route, onClick = { page = route }, icon = {
+                        val navScale by animateFloatAsState(if (page == route) 1.12f else 1f, spring(stiffness = 420f), label = "nav-icon-scale")
+                        Icon(icon, null, modifier = Modifier.graphicsLayer { scaleX = navScale; scaleY = navScale })
+                    }, label = { Text(label, fontSize = 9.sp) })
                 }
             }
         }
