@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.vegspro.vixassistant.core.agent.AssistantEngine
 import com.vegspro.vixassistant.core.agent.ActionApproval
+import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.agent.AgentEvent
 import com.vegspro.vixassistant.core.memory.ConversationMemory
 import com.vegspro.vixassistant.core.models.ModelConfigStore
@@ -51,6 +52,8 @@ import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
@@ -76,6 +79,8 @@ class MainActivity : ComponentActivity() {
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
     private var agentLog by mutableStateOf(listOf<String>())
     private var pendingTorchCommand: String? = null
+    private var pendingApproval by mutableStateOf<PlannedAction?>(null)
+    private var approvalFuture: CompletableFuture<Boolean>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,14 +89,7 @@ class MainActivity : ComponentActivity() {
         autonomySettingsStore = AutonomySettingsStore(this)
         workspaceManager = WorkspaceManager(this)
         conversationMemory = ConversationMemory(this)
-        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval { action ->
-            action.category in setOf(
-                com.vegspro.vixassistant.core.policy.ActionCategory.READ_LOCAL_DATA,
-                com.vegspro.vixassistant.core.policy.ActionCategory.NAVIGATE_OR_OPEN_APP,
-                com.vegspro.vixassistant.core.policy.ActionCategory.CREATE_OR_EDIT_LOCAL,
-                com.vegspro.vixassistant.core.policy.ActionCategory.REVERSIBLE_SETTING
-            )
-        }) { event ->
+        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval(::requestActionApproval)) { event ->
             runOnUiThread {
                 agentLog = (agentLog + (event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: ""))).takeLast(12)
                 statusText = when (event.state) {
@@ -116,7 +114,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" })
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval)
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -157,6 +155,21 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
+    }
+
+    private fun requestActionApproval(action: PlannedAction): Boolean {
+        val future = CompletableFuture<Boolean>()
+        runOnUiThread {
+            approvalFuture = future
+            pendingApproval = action
+        }
+        return runCatching { future.get(90, TimeUnit.SECONDS) }.getOrDefault(false)
+    }
+
+    private fun resolveActionApproval(approved: Boolean) {
+        pendingApproval = null
+        approvalFuture?.complete(approved)
+        approvalFuture = null
     }
 
     private fun setContinuousConversation(enabled: Boolean) {
@@ -325,7 +338,9 @@ private fun AssistantHome(
     onSaveAutonomy: (AutonomyMode) -> Unit,
     workspaceConfigured: Boolean,
     onWorkspaceSelected: (Uri) -> Unit,
-    onClearMemory: () -> Unit
+    onClearMemory: () -> Unit,
+    pendingApproval: PlannedAction?,
+    onApprovalDecision: (Boolean) -> Unit
 ) {
     var command by remember { mutableStateOf("") }
     var showModelSettings by remember { mutableStateOf(false) }
@@ -484,6 +499,15 @@ private fun AssistantHome(
             initial = autonomyMode,
             onDismiss = { showAutonomySettings = false },
             onSave = { mode -> autonomyMode = mode; onSaveAutonomy(mode); showAutonomySettings = false }
+        )
+    }
+    if (pendingApproval != null) {
+        AlertDialog(
+            onDismissRequest = { onApprovalDecision(false) },
+            title = { Text("Подтвердить действие?") },
+            text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) },
+            confirmButton = { Button(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } },
+            dismissButton = { Button(onClick = { onApprovalDecision(false) }) { Text("Отмена") } }
         )
     }
     if (showClearMemoryDialog) {
