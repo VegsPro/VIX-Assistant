@@ -97,6 +97,7 @@ fun AssistantHome(
     var showAutonomy by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
     var showElevenLabs by remember { mutableStateOf(false) }
+    var elevenLabsSettings by remember { mutableStateOf(initialElevenLabsSettings) }
     var assistantName by remember { mutableStateOf(initialAssistantName) }
     var profanityEnabled by remember { mutableStateOf(initialProfanityEnabled) }
     var contextMessages by remember { mutableIntStateOf(initialContextMessages) }
@@ -262,7 +263,7 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
-                                OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialElevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
+                                OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Фоновое пробуждение «Векс»", color = fg, modifier = Modifier.weight(1f)); Switch(wake, { enabled -> if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else wake = onWakeToggle(enabled) }) }
                             }
                             "Внешний вид" -> {
@@ -333,7 +334,7 @@ fun AssistantHome(
                 }
             }
         }
-        if (showElevenLabs) ElevenLabsSettingsDialog(initialElevenLabsSettings, onDismiss = { showElevenLabs = false }, onSave = { onElevenLabsSettingsChange(it); showElevenLabs = false })
+        if (showElevenLabs) ElevenLabsSettingsDialog(elevenLabsSettings, onDismiss = { showElevenLabs = false }, onSave = { elevenLabsSettings = it; onElevenLabsSettingsChange(it); showElevenLabs = false })
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
         if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
