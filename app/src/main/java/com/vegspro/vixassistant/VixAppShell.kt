@@ -4,6 +4,12 @@ import android.Manifest
 import com.slaviboy.sirianimation.SiriAnimation
 import com.slaviboy.sirianimation.SiriAnimationState
 import com.slaviboy.sirianimation.SiriAnimationStyle
+import com.skydoves.cloudy.liquidGlass
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 import com.vegspro.vixassistant.core.policy.ActionCategory
@@ -265,7 +271,7 @@ fun AssistantHome(
                                 Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
                                 Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.5.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.6.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 OutlinedButton(onClick = { showModel = true }, modifier = Modifier.fillMaxWidth()) { Text("Настройки ИИ-модели") }
@@ -293,11 +299,11 @@ fun AssistantHome(
                         OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
                         OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth()) { Text("История") }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
-                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.5.0", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.6.0", color = muted, fontSize = 10.sp)
                     }
                 }
             }
-            if (page != "settings") NavigationBar(containerColor = Color(0xEE0B1424)) {
+            if (page != "settings") NavigationBar(modifier = rememberVixGlass(22.dp), containerColor = Color(0xCC0B1424)) {
                 listOf(Triple("voice", Icons.Default.Mic, "Голос"), Triple("chat", Icons.Default.Chat, "Чат"), Triple("history", Icons.Default.History, "История"), Triple("profile", Icons.Default.Person, "Профиль")).forEach { (route, icon, label) ->
                     NavigationBarItem(selected = page == route, onClick = { page = route }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) })
                 }
@@ -314,6 +320,27 @@ fun AssistantHome(
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
+@Composable
+private fun rememberVixGlass(cornerRadius: Dp): Modifier {
+    var measured by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalContext.current.resources.displayMetrics.density
+    val glass = if (measured.width > 0 && measured.height > 0) {
+        Modifier.liquidGlass(
+            lensCenter = Offset(measured.width / 2f, measured.height / 2f),
+            lensSize = Size(measured.width.toFloat(), measured.height.toFloat()),
+            cornerRadius = cornerRadius.value * density,
+            refraction = 0.16f,
+            curve = 0.22f,
+            dispersion = 0.015f,
+            saturation = 1.08f,
+            contrast = 1.04f,
+            tint = Color(0x331A3B66),
+            edge = 0.24f
+        )
+    } else Modifier
+    return Modifier.onSizeChanged { measured = it }.then(glass)
+}
+
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
     val root = JSONArray(prefs.getString("history_json", "[]"))
     (0 until root.length()).map { i ->
