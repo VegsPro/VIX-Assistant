@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.vegspro.vixassistant.core.agent.AssistantEngine
+import com.vegspro.vixassistant.core.agent.ActionApproval
 import com.vegspro.vixassistant.core.agent.AgentEvent
 import com.vegspro.vixassistant.core.memory.ConversationMemory
 import com.vegspro.vixassistant.core.models.ModelConfigStore
@@ -76,7 +77,14 @@ class MainActivity : ComponentActivity() {
         executor = LocalCommandExecutor(this)
         modelConfigStore = ModelConfigStore(this)
         autonomySettingsStore = AutonomySettingsStore(this)
-        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore, autonomySettingsStore) { event ->
+        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore, autonomySettingsStore, ActionApproval { action ->
+            action.category in setOf(
+                com.vegspro.vixassistant.core.policy.ActionCategory.READ_LOCAL_DATA,
+                com.vegspro.vixassistant.core.policy.ActionCategory.NAVIGATE_OR_OPEN_APP,
+                com.vegspro.vixassistant.core.policy.ActionCategory.CREATE_OR_EDIT_LOCAL,
+                com.vegspro.vixassistant.core.policy.ActionCategory.REVERSIBLE_SETTING
+            )
+        }) { event ->
             runOnUiThread {
                 statusText = when (event.state) {
                     AgentEvent.State.PLANNING -> "Планирую задачу..."
