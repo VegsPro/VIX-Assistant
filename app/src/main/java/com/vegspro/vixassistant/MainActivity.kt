@@ -177,7 +177,7 @@ private fun AssistantHome(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("VEX", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("VIX", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     Text("LOCAL ASSISTANT", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
                 Icon(Icons.Default.WifiOff, contentDescription = "Offline", tint = Blue)
