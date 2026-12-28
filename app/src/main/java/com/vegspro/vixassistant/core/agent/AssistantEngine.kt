@@ -27,11 +27,12 @@ class AssistantEngine(
         val plan = if (localPlan.requiresModelReasoning) {
             val configuration = modelConfig.load()
                 ?: return rememberAnswer("Для этой задачи нужна выбранная модель. Пока могу выполнять встроенные офлайн-команды.")
-            runCatching { modelPlanner.plan(request, configuration, registry.all().map { it.id }) }
+            val context = memory.read().takeLast(12).joinToString("\n") { "${it.role}: ${it.text}" }
+            runCatching { modelPlanner.plan(request, configuration, registry.all().map { it.id }, context) }
                 .getOrElse { error -> return rememberAnswer("Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
-        if (plan.actions.isEmpty()) return rememberAnswer("Не нашёл безопасный способ выполнить эту задачу доступными инструментами.")
+        if (plan.actions.isEmpty()) return rememberAnswer(plan.assistantReply ?: "Не нашёл безопасный способ выполнить эту задачу доступными инструментами.")
         val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }.toSet()
         val settings = AutonomySettings(mode = autonomyStore.mode, enabledTools = enabled, requireVerification = true)
         val coordinator = TaskCoordinator(
