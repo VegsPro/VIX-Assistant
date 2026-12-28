@@ -27,7 +27,13 @@ class LocalCommandExecutor(private val context: Context) {
                 "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
             command.contains("какое сегодня число") || command.contains("какая сегодня дата") || command == "дата" ->
                 "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date())}."
-            command.contains("фонар") || command.contains("вспышк") -> toggleTorch()
+            command.contains("фонар") || command.contains("вспышк") -> setTorch(
+                when {
+                    command.startsWith("выключи") -> false
+                    command.startsWith("включи") -> true
+                    else -> !torchEnabled
+                }
+            )
             command.contains("громче") || command.contains("увеличь громкость") -> changeVolume(AudioManager.ADJUST_RAISE)
             command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
             command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
@@ -42,15 +48,15 @@ class LocalCommandExecutor(private val context: Context) {
         }
     }
 
-    private fun toggleTorch(): String = try {
+    private fun setTorch(enabled: Boolean): String = try {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val id = manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         } ?: return "На этом телефоне нет доступной вспышки."
-        val nextState = !torchEnabled
-        manager.setTorchMode(id, nextState)
-        torchEnabled = nextState
-        if (nextState) "Фонарик включён." else "Фонарик выключен."
+        if (torchEnabled == enabled) return if (enabled) "Фонарик уже включён." else "Фонарик уже выключен."
+        manager.setTorchMode(id, enabled)
+        torchEnabled = enabled
+        if (enabled) "Фонарик включён." else "Фонарик выключен."
     } catch (e: Exception) { "Не удалось переключить фонарик. Возможно, нет разрешения камеры." }
 
     private fun changeVolume(direction: Int): String = try {
