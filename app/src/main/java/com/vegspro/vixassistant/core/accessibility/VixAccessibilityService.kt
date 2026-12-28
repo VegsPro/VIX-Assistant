@@ -14,7 +14,7 @@ class VixAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     fun readVisibleText(): String {
-        val root = rootInActiveWindow ?: return "Нет доступного активного экрана."
+        val root = rootInActiveWindow ?: error("Нет доступного активного экрана.")
         val values = mutableListOf<String>()
         collectText(root, values)
         return values.distinct().take(80).joinToString("\n").ifBlank { "На экране не найден текст." }
