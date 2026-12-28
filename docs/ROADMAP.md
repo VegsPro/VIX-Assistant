@@ -14,6 +14,7 @@
 - [x] API credentials encrypted with Android Keystore
 - [x] Model-backed JSON task planning with strict registered-tool allow-list
 - [x] User-selectable Low / Balanced / High / Custom autonomy mode
+- [x] Per-tool allow switches and per-category Allow / Ask / Block overrides
 - [x] CI validation without producing APK artifacts during development
 - [x] Unit tests for wake phrase parsing and offline planner routing
 
@@ -22,9 +23,12 @@
 - [ ] True barge-in while TTS is speaking
 - [ ] Streaming model output, request cancellation and configurable retry/timeout policy
 - [x] Interactive approval UI for sensitive actions
-- [ ] Custom per-category autonomy rules and per-tool permission UI
+- [x] Custom per-category autonomy rules and per-tool permission UI
 - [x] Android Storage Access Framework workspace: list/read/write text files with explicit user-granted URI access
-- [ ] More Android tools: notifications, media controls, supported settings, screen/Accessibility integration with explicit consent
+- [x] Notification history reader behind Android Notification Access consent
+- [x] Screen text inspection and text-target click tool behind explicit Accessibility consent
+- [x] Read-only public HTTPS GET tool with URL, port, redirect, response-size and private-network restrictions
+- [ ] Media playback/transport controls and additional system settings
 - [x] Termux RUN_COMMAND bridge with execution result callback and per-command approval (requires user-granted Termux permission and allow-external-apps setting)
 - [ ] Stronger tool-level verification against actual Android state
 - [x] Conversation memory clear control (search and selective deletion remain)
