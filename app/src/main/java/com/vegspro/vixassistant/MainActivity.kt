@@ -322,10 +322,8 @@ class MainActivity : ComponentActivity() {
         val command = WakePhraseParser.extractCommand(utterance)
             ?: utterance.trim().takeIf { it.isNotBlank() }
         if (command == null) {
-            responseText = if (WakePhraseParser.isAddressedToVex(utterance)) "Я здесь. Что сделать?"
-                else "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
+            responseText = "Я слушаю. Скажи, что нужно сделать."
             statusText = "Готов"
-            speak(responseText)
             return
         }
         executeLocalCommand(command)
@@ -352,7 +350,7 @@ class MainActivity : ComponentActivity() {
                 responseText = answer
                 taskRunning = false
                 statusText = "Готов"
-                speak(answer)
+                if (!isErrorMessage(answer)) speak(answer)
             }
         }
     }
@@ -430,8 +428,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isErrorMessage(message: String): Boolean {
+        val value = message.trim().lowercase(Locale.ROOT)
+        return value.startsWith("ошибка") ||
+            value.startsWith("не удалось") ||
+            value.startsWith("не могу связаться") ||
+            value.startsWith("не удалось связаться") ||
+            value.startsWith("нет разрешения") ||
+            value.startsWith("доступ не предоставлен") ||
+            value.startsWith("не найдено") && value.contains("ошиб")
+    }
+
     private fun speak(message: String) {
-        if (message.isBlank()) return
+        if (message.isBlank() || isErrorMessage(message)) return
         recognitionRequested = false
         recognizer?.cancel()
         recognizer?.destroy()
@@ -458,7 +467,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }.onFailure { ttsSpeaking = false; speakWithSystemTts(message) }
                     } else {
-                        responseText = message + "\n\n[ElevenLabs: " + (audio.exceptionOrNull()?.message ?: "ошибка") + "]"
+                        // Keep provider diagnostics out of the spoken and user-facing reply.
                         ttsSpeaking = false
                         speakWithSystemTts(message)
                     }
