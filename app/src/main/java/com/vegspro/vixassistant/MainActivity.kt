@@ -44,6 +44,8 @@ import com.vegspro.vixassistant.core.agent.AgentEvent
 import com.vegspro.vixassistant.core.memory.ConversationMemory
 import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.models.ModelConfiguration
+import com.vegspro.vixassistant.core.policy.AutonomyMode
+import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
 import com.vegspro.vixassistant.core.voice.WakeWordService
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var executor: LocalCommandExecutor
     private lateinit var engine: AssistantEngine
     private lateinit var modelConfigStore: ModelConfigStore
+    private lateinit var autonomySettingsStore: AutonomySettingsStore
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
@@ -72,7 +75,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         executor = LocalCommandExecutor(this)
         modelConfigStore = ModelConfigStore(this)
-        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore) { event ->
+        autonomySettingsStore = AutonomySettingsStore(this)
+        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore, autonomySettingsStore) { event ->
             runOnUiThread {
                 statusText = when (event.state) {
                     AgentEvent.State.PLANNING -> "Планирую задачу..."
@@ -96,7 +100,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" })
+                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" })
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -298,10 +302,14 @@ private fun AssistantHome(
     onWakeToggle: (Boolean) -> Boolean,
     onConversationToggle: (Boolean) -> Unit,
     modelConfiguration: ModelConfiguration?,
-    onSaveModel: (ModelConfiguration) -> Unit
+    onSaveModel: (ModelConfiguration) -> Unit,
+    initialAutonomyMode: AutonomyMode,
+    onSaveAutonomy: (AutonomyMode) -> Unit
 ) {
     var command by remember { mutableStateOf("") }
     var showModelSettings by remember { mutableStateOf(false) }
+    var showAutonomySettings by remember { mutableStateOf(false) }
+    var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
     var wakeEnabled by remember { mutableStateOf(false) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
     var waitingForConversationPermission by remember { mutableStateOf(false) }
@@ -416,6 +424,10 @@ private fun AssistantHome(
             OutlinedButton(onClick = { showModelSettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text(if (modelConfiguration == null) "Настроить ИИ-модель" else "Изменить ИИ-модель")
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { showAutonomySettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                Text("Автономность: " + autonomyMode.name)
+            }
             Spacer(Modifier.height(14.dp))
             Text(if (modelConfiguration == null) "ЛОКАЛЬНЫЙ РЕЖИМ • МОДЕЛЬ НЕ НАСТРОЕНА" else "МОДЕЛЬ: ${modelConfiguration.provider.displayName} • ${modelConfiguration.model}", color = Muted, fontSize = 10.sp, letterSpacing = 1.0.sp)
         }
@@ -425,6 +437,13 @@ private fun AssistantHome(
             initial = modelConfiguration,
             onDismiss = { showModelSettings = false },
             onSave = { configuration -> onSaveModel(configuration); showModelSettings = false }
+        )
+    }
+    if (showAutonomySettings) {
+        AutonomySettingsDialog(
+            initial = autonomyMode,
+            onDismiss = { showAutonomySettings = false },
+            onSave = { mode -> autonomyMode = mode; onSaveAutonomy(mode); showAutonomySettings = false }
         )
     }
 }
