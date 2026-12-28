@@ -43,6 +43,12 @@ The implementation should:
 - Keep microphone processing local for wake-word detection when the selected engine supports it. Do not send ambient audio to a cloud model just to detect the wake word.
 - Allow the user to disable hands-free listening and use push-to-talk instead.
 
+## Current prototype (0.4.0)
+
+The app includes an optional, user-started microphone foreground service. It repeatedly runs Android on-device Russian speech recognition and checks the recognized utterance for «Векс». When detected, it posts a notification containing the full utterance; tapping the notification opens VIX and passes that utterance to the local command handler. The user can stop the listener from the in-app control or the notification action.
+
+This is an experimental compatibility bridge, not the final wake-word architecture. It is not a dedicated low-power keyword spotter, may consume noticeable battery, requires Android 12+ with an available on-device recognizer, and Android/OEM power policies may interrupt it. Background recognition currently requires tapping the notification before the command is processed. Continuous hands-free follow-up dialogue, barge-in, and true low-power keyword spotting remain future work.
+
 ## Android platform constraints
 
 Hands-free listening must be implemented within Android's microphone, foreground-service, notification, permission, and background-start restrictions. Request microphone permission clearly and explain why it is needed. Do not attempt to bypass Android permission or background-execution restrictions. If uninterrupted background wake-word listening is unavailable in a particular device or OS state, show the limitation and provide a supported fallback such as a foreground notification, push-to-talk, or supported assistant integration.
