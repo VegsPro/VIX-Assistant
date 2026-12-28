@@ -11,4 +11,18 @@ class AutonomySettingsStore(context: Context) {
 
     fun isToolEnabled(toolId: String): Boolean = preferences.getBoolean("tool:$toolId", true)
     fun setToolEnabled(toolId: String, enabled: Boolean) { preferences.edit().putBoolean("tool:$toolId", enabled).apply() }
+
+    fun categoryOverrides(): Map<ActionCategory, ActionPolicy> =
+        ActionCategory.entries.mapNotNull { category ->
+            val policy = preferences.getString("category:${category.name}", null)
+                ?.let { runCatching { ActionPolicy.valueOf(it) }.getOrNull() }
+            policy?.let { category to it }
+        }.toMap()
+
+    fun setCategoryOverrides(overrides: Map<ActionCategory, ActionPolicy>) {
+        val editor = preferences.edit()
+        preferences.all.keys.filter { it.startsWith("category:") }.forEach(editor::remove)
+        overrides.forEach { (category, policy) -> editor.putString("category:${category.name}", policy.name) }
+        editor.apply()
+    }
 }
