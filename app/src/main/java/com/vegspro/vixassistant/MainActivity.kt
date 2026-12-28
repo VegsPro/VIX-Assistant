@@ -293,7 +293,14 @@ class MainActivity : ComponentActivity() {
                         if (recognitionRequested && !ttsSpeaking && delay > 0 && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) mainHandler.postDelayed({ startOfflineListening() }, delay)
                     }
                     override fun onResults(results: Bundle?) {
-                        val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        partialTranscript = heard
+                        if (heard.isBlank()) {
+                            statusText = "Не расслышал. Нажми на микрофон и попробуй ещё раз."
+                            return
+                        }
+                        responseText = ""
+                        statusText = "Обрабатываю: $heard"
                         processCommand(heard)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
