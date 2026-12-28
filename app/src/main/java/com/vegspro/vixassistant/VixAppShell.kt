@@ -25,6 +25,12 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,11 +181,23 @@ fun AssistantHome(
                             status.contains("говор", true) -> SiriAnimationState.SPEAKING
                             else -> SiriAnimationState.IDLE
                         }
+                        val orbActive = orbState != SiriAnimationState.IDLE
+                        val orbMotion = rememberInfiniteTransition(label = "vix-orb-motion")
+                        val orbPulse by orbMotion.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 1f,
+                            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+                            label = "vix-orb-pulse"
+                        )
                         Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
                             SiriAnimation(
                                 style = SiriAnimationStyle.ORB,
                                 state = orbState,
-                                modifier = Modifier.size(280.dp)
+                                modifier = Modifier.size(280.dp).graphicsLayer {
+                                    val scale = if (orbActive) 1f + orbPulse * 0.035f else 1f
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
                             )
                         }
                         Text(if (transcript.isNotBlank()) transcript else status, color = if (transcript.isNotBlank()) fg else UiBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
@@ -257,8 +275,7 @@ fun AssistantHome(
                         } else when(settingsPage) {
                             "Голос" -> {
                                 Text("Голос ассистента", color = fg, fontWeight = FontWeight.SemiBold)
-                                listOf("Системный", "Мужской", "Женский", "Нейтральный").forEach { v -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(voice == v, { voice = v; prefs.edit().putString("voice", v).apply() }); Text(v, color = fg) } }
-                                Text("Скорость речи", color = fg); Slider(speed, { speed = it; prefs.edit().putFloat("speed", it).apply() }, valueRange = .6f..1.6f)
+                                Text("Используется системный русский голос Android. Дополнительный голос можно подключить через ElevenLabs ниже.", color = muted, fontSize = 12.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Озвучивать ответы", color = fg, modifier = Modifier.weight(1f)); Switch(speech, { speech = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SPEECH, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
@@ -274,7 +291,6 @@ fun AssistantHome(
                             }
                             "Уведомления" -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
-                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Вибрация", color = fg, modifier = Modifier.weight(1f)); Switch(vibration, { vibration = it; prefs.edit().putBoolean("vibration", it).apply() }) }
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Системные уведомления Android") }
                             }
                             "Приватность" -> {
