@@ -16,7 +16,7 @@ class MediaControlsTool : AssistantTool {
         val operation = runCatching { JSONObject(input).optString("operation") }.getOrDefault("")
         if (operation !in setOf("play", "pause")) return true
         val expectedPlaying = operation == "play"
-        val targetPackage = result.message.substringAfter("приложению ", "").trim().trimEnd(' .').takeIf { it.isNotBlank() }
+        val targetPackage = result.message.substringAfter("приложению ", "").trim().trimEnd(' ', '.').takeIf { it.isNotBlank() }
         repeat(8) { attempt ->
             val states = VixNotificationListenerService.instanceOrNull()?.activeMediaControllers().orEmpty()
                 .filter { targetPackage == null || it.packageName == targetPackage }
