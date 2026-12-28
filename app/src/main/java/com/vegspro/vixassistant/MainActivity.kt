@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private var ttsSpeaking = false
     private var lastSpokenText = ""
     private var interruptRecognizerActive = false
+    private var interruptMonitorRetries = 0
     private var toneGenerator: ToneGenerator? = null
     private var continuousConversation by mutableStateOf(false)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -368,7 +369,10 @@ class MainActivity : ComponentActivity() {
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
                         interruptRecognizerActive = false
-                        if (ttsSpeaking) mainHandler.postDelayed({ startInterruptionMonitor() }, 500)
+                        interruptMonitorRetries += 1
+                        if (ttsSpeaking && interruptMonitorRetries <= 3) {
+                            mainHandler.postDelayed({ startInterruptionMonitor() }, 650L * interruptMonitorRetries)
+                        }
                     }
                     override fun onResults(results: Bundle?) {
                         interruptRecognizerActive = false
@@ -405,7 +409,10 @@ class MainActivity : ComponentActivity() {
     private fun speak(message: String) {
         if (message.isBlank()) return
         recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
         interruptRecognizerActive = false
+        interruptMonitorRetries = 0
         lastSpokenText = message
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
