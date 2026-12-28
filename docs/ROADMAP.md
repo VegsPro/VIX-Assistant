@@ -19,9 +19,10 @@
 - [x] Unit tests for wake phrase parsing, offline planner routing, autonomy policy and agent execution
 
 ## Remaining before the first full release build
-- [ ] Dedicated low-power wake-word detector for «Векс» (current background bridge uses repeated speech-recognition sessions)
+- [ ] Dedicated low-power wake-word detector for «Векс» (current background bridge uses repeated on-device speech-recognition sessions; this is experimental and may use significant battery)
 - [ ] True barge-in while TTS is speaking
-- [ ] Streaming model output to the UI/TTS
+- [x] Streaming planner reply text to the UI for OpenAI-compatible providers (Gemini currently uses non-streaming generation)
+- [ ] Streaming speech output / true barge-in while TTS is speaking
 - [x] Cancellation of in-flight model HTTP requests
 - [x] Configurable retries for idempotent tools (network timeouts are currently fixed)
 - [x] Interactive approval UI for sensitive actions
