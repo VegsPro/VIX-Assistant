@@ -10,7 +10,8 @@ The offline Android assistant is addressed as **«Векс»**.
 - Optional experimental background wake listener using Android's on-device recognizer and a microphone foreground service. Enable or disable it from the main screen.
 - Free-form text commands: the input field accepts the command directly. You do not need to type «Векс» into it.
 - Local Russian text-to-speech responses when the device has a compatible installed Russian voice.
-- Continuous in-app voice turns: after speaking, VIX starts listening again until the user stops the session. Pressing the microphone stops current TTS output.
+- Independent voice controls below the command field: continuous dialogue, background wake phrase, user interruption of VIX speech, sound cues, and spoken responses. Their enabled/disabled states are persisted.
+- Foreground spoken responses can be interrupted by a new recognized utterance; when VIX starts speaking, it cancels any current listening session so its response takes priority.
 - Agent execution core with registered tools, step progress, bounded plans, cancellation between tool steps, approval prompts and post-action checks.
 - Local conversation memory with a clear-memory control. When a cloud model is selected, recent context is sent to that provider.
 - Model providers: OpenRouter, OpenAI, Grok, Gemini and OpenAI-compatible Ollama. API keys are encrypted with Android Keystore.
@@ -28,9 +29,10 @@ The offline Android assistant is addressed as **«Векс»**.
 
 ### Limitations
 - Background wake listening is experimental, not a dedicated low-power keyword spotter. When it hears a supported safe local command, the service can execute it directly; app launches, timers, unsupported tasks and permission-dependent actions are handed to a notification that opens VIX when tapped. It repeatedly opens short on-device speech-recognition sessions, can use noticeable battery, and depends on Android 12+ on-device Russian recognition.
-- When the background listener hears «Векс», it can execute supported safe local commands and speak a short response. Tasks requiring app UI, model reasoning, or additional permission are handed to a notification that opens VIX. Background listening does not yet support full hands-free multi-turn dialogue or interruption while TTS is speaking.
+- Background wake listening remains separate from the in-app voice controls. It does not yet support hands-free multi-turn dialogue or interruption while its background TTS is speaking.
+- Voice interruption uses Android's on-device recognizer while foreground TTS is active. Echo filtering is heuristic and behavior depends on the phone's audio routing, microphone, and recognition service; it still needs real-device validation.
 - Offline speech recognition requires Android's on-device recognition service and downloaded Russian offline language data. The app does not fall back to a cloud recognizer.
-- Spoken responses depend on an installed local Russian TTS voice. If absent, text responses still work.
+- Spoken responses depend on an installed local Russian TTS voice. If absent or disabled, text responses still work. Sound cues are generated locally and can be disabled independently.
 - «Включи музыку» opens an installed music app; playback itself depends on that app.
 - The offline planner only handles known local commands and simple workspace operations. General reasoning requires a configured model provider.
 - Termux 0.109 or newer must be installed, the `com.termux.permission.RUN_COMMAND` permission must be granted to VIX, and `allow-external-apps=true` must be enabled in Termux. These are explicit security gates.
