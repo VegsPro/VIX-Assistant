@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Deprecated("Handled for the first offline MVP permission flow")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val pending = pendingTorchCommand
         if (requestCode == 410 && pending != null) {
