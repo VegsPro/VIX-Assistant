@@ -95,7 +95,19 @@ class WakeWordService : Service() {
 
                     override fun onError(error: Int) {
                         listening = false
-                        scheduleRestart(900)
+                        val delay = when (error) {
+                            SpeechRecognizer.ERROR_CLIENT -> 900L
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1600L
+                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> 2200L
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> 0L
+                            else -> 1100L
+                        }
+                        if (delay > 0) scheduleRestart(delay)
+                        else {
+                            WakeListenerSettings(this@WakeWordService).enabled = false
+                            updateNotification("Нет разрешения на микрофон")
+                            stopSelf()
+                        }
                     }
 
                     override fun onResults(results: android.os.Bundle?) {
