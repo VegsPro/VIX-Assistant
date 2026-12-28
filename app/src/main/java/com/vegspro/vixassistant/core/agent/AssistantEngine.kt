@@ -26,10 +26,12 @@ class AssistantEngine(
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     @Volatile private var activeCoordinator: TaskCoordinator? = null
+    @Volatile private var cancelRequested = false
 
-    fun cancelCurrentTask() { activeCoordinator?.cancel() }
+    fun cancelCurrentTask() { cancelRequested = true; activeCoordinator?.cancel() }
 
     fun run(request: String): String {
+        cancelRequested = false
         memory.append("user", request)
         val localPlan = offlinePlanner.plan(request)
         val plan = if (localPlan.requiresModelReasoning) {
@@ -40,6 +42,7 @@ class AssistantEngine(
                 .getOrElse { error -> return rememberAnswer("Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
+        if (cancelRequested) return rememberAnswer("Задача остановлена пользователем.")
         if (plan.actions.isEmpty()) return rememberAnswer(plan.assistantReply ?: "Не нашёл безопасный способ выполнить эту задачу доступными инструментами.")
         val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }.toSet()
         val settings = AutonomySettings(mode = autonomyStore.mode, enabledTools = enabled, requireVerification = true)
