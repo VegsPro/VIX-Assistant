@@ -13,6 +13,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import androidx.activity.ComponentActivity
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var toneGenerator: ToneGenerator? = null
     private var continuousConversation by mutableStateOf(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var executor: LocalCommandExecutor
@@ -80,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var autonomySettingsStore: AutonomySettingsStore
     private lateinit var workspaceManager: WorkspaceManager
     private lateinit var wakeSettings: WakeListenerSettings
+    private lateinit var voiceSettings: VoiceInteractionSettings
     private lateinit var conversationMemory: ConversationMemory
     private lateinit var notificationHistoryStore: NotificationHistoryStore
     private val taskExecutor = Executors.newSingleThreadExecutor()
@@ -98,11 +102,15 @@ class MainActivity : ComponentActivity() {
         autonomySettingsStore = AutonomySettingsStore(this)
         workspaceManager = WorkspaceManager(this)
         wakeSettings = WakeListenerSettings(this)
+        voiceSettings = VoiceInteractionSettings(this)
+        continuousConversation = voiceSettings.continuousConversation
+        toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65) }.getOrNull()
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
         engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
             runOnUiThread {
-                agentLog = (agentLog + (event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: ""))).takeLast(12)
+                val line = event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: "")
+                if (agentLog.lastOrNull() != line) agentLog = (agentLog + line).takeLast(8)
                 statusText = when (event.state) {
                     AgentEvent.State.PLANNING -> "Планирую задачу..."
                     AgentEvent.State.WAITING_FOR_APPROVAL -> "Ожидается подтверждение"
@@ -125,7 +133,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
             }
         }
         handleWakeIntent(intent)
@@ -210,6 +218,7 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleContinuousConversation(enabled: Boolean) {
         continuousConversation = enabled
+        voiceSettings.continuousConversation = enabled
         if (enabled) {
             startOfflineListening()
         } else {
@@ -295,6 +304,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         statusText = "Планирую задачу..."
+        agentLog = emptyList()
         taskRunning = true
         taskExecutor.execute {
             val answer = runCatching { engine.run(command) }.getOrElse { "Ошибка агента: " + (it.message ?: "неизвестная ошибка") }
@@ -351,6 +361,8 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        toneGenerator?.release()
+        toneGenerator = null
         resolveActionApproval(false)
         taskExecutor.shutdownNow()
         super.onDestroy()
