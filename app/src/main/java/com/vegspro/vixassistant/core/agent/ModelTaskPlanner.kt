@@ -8,11 +8,11 @@ import org.json.JSONObject
 class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
     fun cancel() = client.cancelCurrentRequest()
 
-    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = "", onReplyUpdate: (String) -> Unit = {}): TaskPlan {
+    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = "", assistantName: String = "VIX", profanityEnabled: Boolean = false, onReplyUpdate: (String) -> Unit = {}): TaskPlan {
         val system = """
-            Ты планировщик задач Android-ассистента Векс. Верни только JSON-объект без Markdown.
+            Ты планировщик и собеседник Android-ассистента $assistantName. Отвечай по-русски, не игнорируй запрос, если можешь дать полезный ответ или объяснить ограничение. Верни только JSON-объект без Markdown. Мат и грубая речь ${if (profanityEnabled) "разрешены в умеренной разговорной манере, если это естественно и уместно" else "запрещены, используй нейтральную лексику"}.
             Формат: {"reply":"краткий ответ пользователю или пустая строка","actions":[{"toolId":"...","input":"...","category":"...","description":"..."}]}.
-            Доступные toolId: ${availableToolIds.joinToString()}.
+            Доступные toolId: ${availableToolIds.joinToString()}. android.assistant_settings принимает JSON: {"operation":"set_profanity","enabled":true|false}, {"operation":"set_name","name":"имя"}, {"operation":"set_context","messages":2..40}, {"operation":"set_memory","enabled":true|false}. Меняй эти настройки только по прямой просьбе пользователя.
             android.local_command принимает обычную строку команды на русском. android.termux принимает JSON {"command":"shell command"} и всегда требует отдельного подтверждения пользователя. android.workspace принимает JSON: {"operation":"list"}, {"operation":"read","name":"file.txt"} или {"operation":"write","name":"file.txt","content":"текст"}. Рабочая папка доступна только после явного выбора пользователем.\n            android.screen_accessibility принимает JSON {"operation":"inspect"}, {"operation":"tap_text","text":"..."}, {"operation":"back"} или {"operation":"home"}; нажатия всегда требуют подтверждения. internet.https_get принимает JSON {"url":"https://public.example/path"} только для публичного HTTPS GET. android.notifications принимает JSON {"limit":20} только при включённом Notification Access. android.media_controls принимает JSON {"operation":"play|pause|next|previous"} только при активной медиасессии и Notification Access.\n            Не придумывай инструменты. Если задачу нельзя выполнить доступными инструментами, верни {"actions":[]}.
             Категории: READ_LOCAL_DATA, NAVIGATE_OR_OPEN_APP, CREATE_OR_EDIT_LOCAL, REVERSIBLE_SETTING,
             DELETE_OR_BULK_MODIFY, SEND_OR_PUBLISH_EXTERNALLY, PAYMENT_OR_PURCHASE,
@@ -57,7 +57,7 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
                 }
             }.getOrDefault(ActionCategory.UNKNOWN)
             "internet.https_get", "android.notifications" -> ActionCategory.READ_LOCAL_DATA
-            "android.media_controls" -> ActionCategory.REVERSIBLE_SETTING
+            "android.media_controls", "android.assistant_settings" -> ActionCategory.REVERSIBLE_SETTING
             "android.local_command" -> {
                 val command = input.trim().lowercase()
                 if (command.startsWith("открой ") || command.startsWith("запусти ")) ActionCategory.NAVIGATE_OR_OPEN_APP

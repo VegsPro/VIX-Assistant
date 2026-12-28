@@ -14,6 +14,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
@@ -65,6 +66,9 @@ import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
+import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
+import com.vegspro.vixassistant.core.voice.ElevenLabsSettingsStore
+import com.vegspro.vixassistant.core.voice.ElevenLabsTtsClient
 
 private val Night = Color(0xFF070B14)
 private val Panel = Color(0xFF101A2B)
@@ -90,6 +94,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var workspaceManager: WorkspaceManager
     private lateinit var wakeSettings: WakeListenerSettings
     private lateinit var voiceSettings: VoiceInteractionSettings
+    private lateinit var assistantPreferencesStore: AssistantPreferencesStore
+    private lateinit var elevenLabsSettingsStore: ElevenLabsSettingsStore
+    private val elevenLabsClient = ElevenLabsTtsClient()
+    private val speechExecutor = Executors.newSingleThreadExecutor()
+    private var elevenPlayer: MediaPlayer? = null
     private lateinit var conversationMemory: ConversationMemory
     private lateinit var notificationHistoryStore: NotificationHistoryStore
     private val taskExecutor = Executors.newSingleThreadExecutor()
@@ -110,11 +119,13 @@ class MainActivity : ComponentActivity() {
         workspaceManager = WorkspaceManager(this)
         wakeSettings = WakeListenerSettings(this)
         voiceSettings = VoiceInteractionSettings(this)
+        assistantPreferencesStore = AssistantPreferencesStore(this)
+        elevenLabsSettingsStore = ElevenLabsSettingsStore(this)
         continuousConversation = voiceSettings.continuousConversation
         toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65) }.getOrNull()
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
-        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
+        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
             runOnUiThread {
                 val line = event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: "")
                 if (agentLog.lastOrNull() != line) agentLog = (agentLog + line).takeLast(8)
@@ -140,10 +151,11 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
+                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" })
             }
         }
         handleWakeIntent(intent)
+        if (intent?.action == ACTION_OPEN_VOICE_FROM_TILE) mainHandler.postDelayed({ startOfflineListening() }, 500)
     }
 
 
@@ -191,12 +203,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWakeIntent(intent)
+        if (intent.action == ACTION_OPEN_VOICE_FROM_TILE) mainHandler.postDelayed({ startOfflineListening() }, 300)
     }
 
     companion object {
         const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
         const val EXTRA_WAKE_ALREADY_EXECUTED = "com.vegspro.vixassistant.extra.WAKE_ALREADY_EXECUTED"
         const val EXTRA_WAKE_RESULT = "com.vegspro.vixassistant.extra.WAKE_RESULT"
+        const val ACTION_OPEN_VOICE_FROM_TILE = "com.vix.assistant.ms.OPEN_VOICE_FROM_TILE"
     }
 
     private fun cancelCurrentTask() { engine.cancelCurrentTask(); resolveActionApproval(false); statusText = "Останавливаю задачу..." }
@@ -425,37 +439,57 @@ class MainActivity : ComponentActivity() {
         interruptRecognizerActive = false
         interruptMonitorRetries = 0
         lastSpokenText = message
+        val eleven = elevenLabsSettingsStore.load()
+        if (voiceSettings.spokenResponses && eleven.enabled && eleven.apiKey.isNotBlank() && eleven.voiceId.isNotBlank()) {
+            ttsSpeaking = true
+            statusText = "Готовлю голос ElevenLabs..."
+            speechExecutor.execute {
+                val audio = runCatching { elevenLabsClient.synthesize(this, message, eleven) }
+                runOnUiThread {
+                    if (audio.isSuccess) {
+                        runCatching {
+                            elevenPlayer?.release()
+                            elevenPlayer = MediaPlayer().apply {
+                                setDataSource(audio.getOrThrow().absolutePath)
+                                setOnPreparedListener { player -> statusText = "Говорю (ElevenLabs)..."; player.start() }
+                                setOnCompletionListener { player -> player.release(); elevenPlayer = null; finishSpeech() }
+                                setOnErrorListener { player, _, _ -> player.release(); elevenPlayer = null; ttsSpeaking = false; speakWithSystemTts(message); true }
+                                prepareAsync()
+                            }
+                        }.onFailure { ttsSpeaking = false; speakWithSystemTts(message) }
+                    } else {
+                        responseText = message + "\n\n[ElevenLabs: " + (audio.exceptionOrNull()?.message ?: "ошибка") + "]"
+                        ttsSpeaking = false
+                        speakWithSystemTts(message)
+                    }
+                }
+            }
+            return
+        }
+        speakWithSystemTts(message)
+    }
+
+    private fun speakWithSystemTts(message: String) {
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
             playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    runOnUiThread {
-                        statusText = "Говорю..."
-                        startInterruptionMonitor()
-                    }
-                }
-                override fun onDone(utteranceId: String?) {
-                    ttsSpeaking = false
-                    runOnUiThread {
-                        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
-                        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 300)
-                        else statusText = "Готов"
-                    }
-                }
+                override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; startInterruptionMonitor() } }
+                override fun onDone(utteranceId: String?) { runOnUiThread { finishSpeech() } }
                 @Deprecated("Deprecated in Android")
-                override fun onError(utteranceId: String?) {
-                    ttsSpeaking = false
-                    runOnUiThread {
-                        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 450)
-                    }
-                }
+                override fun onError(utteranceId: String?) { runOnUiThread { finishSpeech() } }
             })
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
         } else {
             ttsSpeaking = false
             if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 250)
         }
+    }
+
+    private fun finishSpeech() {
+        ttsSpeaking = false
+        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
     }
 
     override fun onDestroy() {
@@ -468,6 +502,9 @@ class MainActivity : ComponentActivity() {
         textToSpeech = null
         toneGenerator?.release()
         toneGenerator = null
+        elevenPlayer?.release()
+        elevenPlayer = null
+        speechExecutor.shutdownNow()
         resolveActionApproval(false)
         taskExecutor.shutdownNow()
         super.onDestroy()

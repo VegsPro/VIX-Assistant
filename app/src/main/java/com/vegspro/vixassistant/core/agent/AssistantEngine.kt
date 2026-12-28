@@ -16,6 +16,7 @@ import com.vegspro.vixassistant.core.net.HttpsFetchTool
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryTool
 import com.vegspro.vixassistant.core.notifications.MediaControlsTool
+import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 
 class AssistantEngine(
     localExecutor: LocalCommandExecutor,
@@ -25,11 +26,12 @@ class AssistantEngine(
     workspaceManager: WorkspaceManager,
     termuxTool: TermuxTool,
     notificationStore: NotificationHistoryStore,
+    private val assistantSettings: AssistantPreferencesStore,
     private val approval: ActionApproval,
     private val onModelReply: (String) -> Unit = {},
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool()))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     @Volatile private var activeCoordinator: TaskCoordinator? = null
@@ -39,13 +41,13 @@ class AssistantEngine(
 
     fun run(request: String): String {
         cancelRequested = false
-        memory.append("user", request)
+        if (assistantSettings.memoryEnabled) memory.append("user", request)
         val localPlan = offlinePlanner.plan(request)
         val plan = if (localPlan.requiresModelReasoning) {
             val configuration = modelConfig.load()
                 ?: return rememberAnswer("Для этой задачи нужна выбранная модель. Пока могу выполнять встроенные офлайн-команды.")
-            val context = memory.read().dropLast(1).takeLast(12).joinToString("\n") { "${it.role}: ${it.text}" }
-            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, onModelReply) }
+            val context = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
@@ -66,5 +68,5 @@ class AssistantEngine(
         return rememberAnswer(results.lastOrNull()?.message ?: "Задача не выполнена.")
     }
 
-    private fun rememberAnswer(answer: String): String { memory.append("assistant", answer); return answer }
+    private fun rememberAnswer(answer: String): String { if (assistantSettings.memoryEnabled) memory.append("assistant", answer); return answer }
 }

@@ -16,6 +16,7 @@ import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
+import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -77,7 +78,10 @@ fun AssistantHome(
     workspaceConfigured: Boolean, onWorkspaceSelected: (Uri) -> Unit,
     onClearMemory: () -> Unit, onClearNotifications: () -> Unit,
     pendingApproval: PlannedAction?, onApprovalDecision: (Boolean) -> Unit,
-    taskRunning: Boolean, onCancelTask: () -> Unit
+    taskRunning: Boolean, onCancelTask: () -> Unit,
+    initialAssistantName: String, initialProfanityEnabled: Boolean, initialContextMessages: Int, initialMemoryEnabled: Boolean,
+    onAssistantSettingsChange: (String, Boolean, Int, Boolean) -> Unit,
+    initialElevenLabsSettings: ElevenLabsSettings, onElevenLabsSettingsChange: (ElevenLabsSettings) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -92,6 +96,11 @@ fun AssistantHome(
     var showModel by remember { mutableStateOf(false) }
     var showAutonomy by remember { mutableStateOf(false) }
     var showClear by remember { mutableStateOf(false) }
+    var showElevenLabs by remember { mutableStateOf(false) }
+    var assistantName by remember { mutableStateOf(initialAssistantName) }
+    var profanityEnabled by remember { mutableStateOf(initialProfanityEnabled) }
+    var contextMessages by remember { mutableIntStateOf(initialContextMessages) }
+    var memoryEnabled by remember { mutableStateOf(initialMemoryEnabled) }
     var deleteId by remember { mutableStateOf<Long?>(null) }
     var lastResponse by remember { mutableStateOf(response) }
     var theme by remember { mutableStateOf(prefs.getString("theme", "dark") ?: "dark") }
@@ -240,8 +249,8 @@ fun AssistantHome(
                 "settings" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState())) {
                         if (settingsPage == "root") {
-                            listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
-                                val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.Info, Icons.Default.Memory)
+                            listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "Ассистент", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
+                                val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.SmartToy, Icons.Default.Info, Icons.Default.Memory)
                                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(17.dp)).background(UiCard).then(rememberVixGlass(17.dp)).clickable { settingsPage = label }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icons[index], null, tint = UiBlue); Text(label, color = fg, modifier = Modifier.weight(1f).padding(start = 12.dp)); Icon(Icons.Default.ChevronRight, null, tint = muted) }
                             }
                         } else when(settingsPage) {
@@ -253,6 +262,7 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
+                                OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialElevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Фоновое пробуждение «Векс»", color = fg, modifier = Modifier.weight(1f)); Switch(wake, { enabled -> if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else wake = onWakeToggle(enabled) }) }
                             }
                             "Внешний вид" -> {
@@ -271,7 +281,21 @@ fun AssistantHome(
                                 Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
                                 Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.6.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "Ассистент" -> {
+                                Text("Имя ассистента", color = fg, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(assistantName, { assistantName = it.take(32); onAssistantSettingsChange(assistantName, profanityEnabled, contextMessages, memoryEnabled) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Как к нему обращаться") })
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Разрешить мат и грубую речь", color = fg, modifier = Modifier.weight(1f)); Switch(profanityEnabled, { profanityEnabled = it; onAssistantSettingsChange(assistantName, it, contextMessages, memoryEnabled) }) }
+                                Text("По умолчанию выключено. Ассистент использует такой стиль только после включения.", color = muted, fontSize = 11.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Запоминать разговоры", color = fg, modifier = Modifier.weight(1f)); Switch(memoryEnabled, { memoryEnabled = it; onAssistantSettingsChange(assistantName, profanityEnabled, contextMessages, it) }) }
+                                Text("Контекст модели: $contextMessages сообщений", color = fg)
+                                Slider(contextMessages.toFloat(), { contextMessages = it.toInt().coerceIn(2, 40); onAssistantSettingsChange(assistantName, profanityEnabled, contextMessages, memoryEnabled) }, valueRange = 2f..40f, steps = 37)
+                                Text("Больше контекста помогает помнить недавний разговор, но расходует больше токенов.", color = muted, fontSize = 11.sp)
+                                Divider(color = Color(0x334D9FFF), modifier = Modifier.padding(vertical = 12.dp))
+                                Text("Экран телефона", color = fg, fontWeight = FontWeight.SemiBold)
+                                Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
+                                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
+                            }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.7.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 OutlinedButton(onClick = { showModel = true }, modifier = Modifier.fillMaxWidth()) { Text("Настройки ИИ-модели") }
@@ -309,6 +333,7 @@ fun AssistantHome(
                 }
             }
         }
+        if (showElevenLabs) ElevenLabsSettingsDialog(initialElevenLabsSettings, onDismiss = { showElevenLabs = false }, onSave = { onElevenLabsSettingsChange(it); showElevenLabs = false })
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
         if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })

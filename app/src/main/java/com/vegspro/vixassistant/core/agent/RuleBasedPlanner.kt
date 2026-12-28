@@ -10,6 +10,12 @@ class RuleBasedPlanner {
         if (text.isEmpty()) return TaskPlan(emptyList())
         val normalized = text.lowercase()
 
+        if (normalized.contains("разрешаю материться") || normalized.contains("можешь материться") || normalized.contains("включи мат") || normalized.contains("разрешаю мат")) {
+            return TaskPlan(listOf(PlannedAction("android.assistant_settings", JSONObject().put("operation", "set_profanity").put("enabled", true).toString(), ActionCategory.REVERSIBLE_SETTING, "Разрешить мат в речи ассистента")))
+        }
+        if (normalized.contains("не матерись") || normalized.contains("выключи мат") || normalized.contains("запрещаю мат")) {
+            return TaskPlan(listOf(PlannedAction("android.assistant_settings", JSONObject().put("operation", "set_profanity").put("enabled", false).toString(), ActionCategory.REVERSIBLE_SETTING, "Отключить мат в речи ассистента")))
+        }
         val mediaOperation = when {
             normalized.contains("на паузу") || normalized == "пауза" -> "pause"
             normalized.contains("следующий трек") || normalized.contains("следующую песню") -> "next"
