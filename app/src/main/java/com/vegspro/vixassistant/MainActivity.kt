@@ -4,11 +4,14 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +58,8 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var continuousConversation by mutableStateOf(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var executor: LocalCommandExecutor
     private lateinit var engine: AssistantEngine
     private lateinit var modelConfigStore: ModelConfigStore
@@ -91,7 +96,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" })
+                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" })
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -134,6 +139,16 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
     }
 
+    private fun setContinuousConversation(enabled: Boolean) {
+        continuousConversation = enabled
+        if (enabled) {
+            startOfflineListening()
+        } else {
+            recognizer?.cancel()
+            statusText = "Непрерывный диалог остановлен"
+        }
+    }
+
     private fun isOfflineRecognitionAvailable(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
@@ -159,6 +174,7 @@ class MainActivity : ComponentActivity() {
                     override fun onError(error: Int) {
                         statusText = "Не удалось распознать речь (код $error)"
                         responseText = "Попробуй ещё раз или введи команду текстом."
+                        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 900)
                     }
                     override fun onResults(results: Bundle?) {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -183,7 +199,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processCommand(utterance: String) {
-        val command = WakePhraseParser.extractCommand(utterance)
+        val command = if (continuousConversation) {
+            WakePhraseParser.extractCommand(utterance) ?: utterance.trim().takeIf { it.isNotBlank() }
+        } else WakePhraseParser.extractCommand(utterance)
         if (command == null) {
             responseText = if (WakePhraseParser.isAddressedToVex(utterance)) "Я здесь. Что сделать?"
                 else "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
@@ -235,12 +253,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speak(message: String) {
-        if (ttsReady && message.isNotBlank()) {
+        if (message.isBlank()) return
+        if (ttsReady && textToSpeech != null) {
+            textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 350)
+                }
+                @Deprecated("Deprecated in Android")
+                override fun onError(utteranceId: String?) {
+                    if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 500)
+                }
+            })
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
+        } else if (continuousConversation) {
+            mainHandler.postDelayed({ startOfflineListening() }, 700)
         }
     }
 
     override fun onDestroy() {
+        continuousConversation = false
+        mainHandler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
         textToSpeech?.stop()
@@ -263,6 +296,7 @@ private fun AssistantHome(
     onListen: () -> Unit,
     onCommand: (String) -> Unit,
     onWakeToggle: (Boolean) -> Boolean,
+    onConversationToggle: (Boolean) -> Unit,
     modelConfiguration: ModelConfiguration?,
     onSaveModel: (ModelConfiguration) -> Unit
 ) {
@@ -270,6 +304,8 @@ private fun AssistantHome(
     var showModelSettings by remember { mutableStateOf(false) }
     var wakeEnabled by remember { mutableStateOf(false) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
+    var waitingForConversationPermission by remember { mutableStateOf(false) }
+    var conversationEnabled by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) wakeEnabled = onWakeToggle(true)
@@ -287,6 +323,10 @@ private fun AssistantHome(
             if (waitingForWakePermission) {
                 waitingForWakePermission = false
                 requestWakeEnable()
+            } else if (waitingForConversationPermission) {
+                waitingForConversationPermission = false
+                conversationEnabled = true
+                onConversationToggle(true)
             } else onListen()
         } else {
             waitingForWakePermission = false
@@ -355,6 +395,23 @@ private fun AssistantHome(
             ) {
                 Text(if (wakeEnabled) "Выключить фоновое пробуждение" else "Включить фоновое пробуждение")
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = {
+                    if (conversationEnabled) {
+                        conversationEnabled = false
+                        onConversationToggle(false)
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        conversationEnabled = true
+                        onConversationToggle(true)
+                    } else {
+                        waitingForConversationPermission = true
+                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) { Text(if (conversationEnabled) "Остановить непрерывный диалог" else "Включить непрерывный диалог") }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = { showModelSettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text(if (modelConfiguration == null) "Настроить ИИ-модель" else "Изменить ИИ-модель")
