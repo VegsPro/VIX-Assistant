@@ -15,7 +15,8 @@ class ScreenAccessibilityTool : AssistantTool {
             "inspect" -> ToolResult(true, service.readVisibleText())
             "tap_text" -> {
                 val target = request.getString("text")
-                ToolResult(service.clickText(target), if (service.clickText(target)) "Нажат элемент: $target" else "Не удалось нажать элемент: $target")
+                val clicked = service.clickText(target)
+                ToolResult(clicked, if (clicked) "Нажат элемент: $target" else "Не удалось нажать элемент: $target")
             }
             "back" -> ToolResult(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK), "Команда Назад отправлена.")
             "home" -> ToolResult(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME), "Команда Домой отправлена.")
