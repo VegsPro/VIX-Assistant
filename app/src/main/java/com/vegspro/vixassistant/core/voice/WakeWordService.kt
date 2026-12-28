@@ -38,15 +38,18 @@ class WakeWordService : Service() {
     private var stopped = false
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         textToSpeech = TextToSpeech(this) { status ->
-            val languageStatus = textToSpeech?.setLanguage(Locale("ru", "RU"))
-            ttsReady = status == TextToSpeech.SUCCESS &&
-                languageStatus != TextToSpeech.LANG_MISSING_DATA &&
-                languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+            handler.post {
+                val languageStatus = textToSpeech?.setLanguage(Locale("ru", "RU"))
+                ttsReady = status == TextToSpeech.SUCCESS &&
+                    languageStatus != TextToSpeech.LANG_MISSING_DATA &&
+                    languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+            }
         }
         startForeground(NOTIFICATION_ID, buildNotification("Ожидаю обращение «Векс»"))
     }
@@ -104,7 +107,7 @@ class WakeWordService : Service() {
                             val needsCameraPermission = (command.contains("фонар") || command.contains("вспышк")) &&
                                 ContextCompat.checkSelfPermission(this@WakeWordService, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
                             if (!needsForegroundUi && !needsCameraPermission) {
-                                val result = runCatching { LocalCommandExecutor(applicationContext).execute(command) }.getOrNull()
+                                val result = runCatching { localExecutor.execute(command) }.getOrNull()
                                 if (result != null && !result.startsWith("Пока не умею")) {
                                     showWakeNotification(phrase, result, alreadyExecuted = true)
                                     speakAndResume(result)
