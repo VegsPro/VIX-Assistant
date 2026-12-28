@@ -10,6 +10,12 @@ The offline Android assistant is addressed as **«Векс»**.
 - Optional experimental background wake listener using Android's on-device recognizer and a microphone foreground service. Enable or disable it from the main screen.
 - Free-form text commands: the input field accepts the command directly. You do not need to type «Векс» into it.
 - Local Russian text-to-speech responses when the device has a compatible installed Russian voice.
+- Continuous in-app voice turns: after speaking, VIX starts listening again until the user stops the session. Pressing the microphone stops current TTS output.
+- Agent execution core with registered tools, step progress, bounded plans, cancellation between tool steps, approval prompts and post-action checks.
+- Local conversation memory with a clear-memory control. When a cloud model is selected, recent context is sent to that provider.
+- Model providers: OpenRouter, OpenAI, Grok, Gemini and OpenAI-compatible Ollama. API keys are encrypted with Android Keystore.
+- User-selected document workspace through Android Storage Access Framework. VIX can list, read and write text files up to 1 MB and verifies writes.
+- Optional Termux command bridge through the official RUN_COMMAND intent. Each command requires explicit approval and returns stdout/stderr/exit status when supported.
 - Launch Telegram, YouTube, Chrome, Spotify and WhatsApp (when installed).
 - Open Android settings, Wi-Fi, Bluetooth and camera.
 - Toggle flashlight (camera permission required), adjust media volume, read date/time and open a system timer.
@@ -21,7 +27,11 @@ The offline Android assistant is addressed as **«Векс»**.
 - Offline speech recognition requires Android's on-device recognition service and downloaded Russian offline language data. The app does not fall back to a cloud recognizer.
 - Spoken responses depend on an installed local Russian TTS voice. If absent, text responses still work.
 - «Включи музыку» opens an installed music app; playback itself depends on that app.
-- The command engine is deterministic and local, not a general offline LLM. Unsupported requests are reported honestly.
+- The offline planner only handles known local commands and simple workspace operations. General reasoning requires a configured model provider.
+- Termux must be installed, the `com.termux.permission.RUN_COMMAND` permission must be granted to VIX, and `allow-external-apps=true` must be enabled in Termux. These are explicit security gates.
+- Termux commands run in the Termux app context. Commands may affect the user Termux files and environment, so VIX requests approval each time.
+- The current model planner is JSON-based, not streaming. Only registered tools are exposed to model plans; unsupported actions are rejected.
+- Sensitive actions require an approval dialog. The user can cancel a running task between tool steps; an active network request or Termux command may still finish before cancellation takes effect.
 - Android permissions and OS restrictions remain in force.
 
 ### Build
