@@ -191,73 +191,141 @@ fun AssistantHome(
             ) { currentPage ->
                 when (currentPage) {
                 "voice" -> {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text(assistantName.uppercase(Locale.getDefault()), color = fg, fontSize = 27.sp, fontWeight = FontWeight.Bold); Text("VOICE ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 2.sp) }
-                            IconButton(onClick = { page = "profile" }) { Icon(Icons.Default.AccountCircle, "Профиль", tint = fg) }
-                            IconButton(onClick = { page = "settings"; settingsPage = "root" }) { Icon(Icons.Default.Settings, "Настройки", tint = fg) }
+                    val isListening = status.contains("слуш", true) || status.contains("распозн", true)
+                    val orbState = when {
+                        isListening -> SiriAnimationState.LISTENING
+                        status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
+                        status.contains("говор", true) -> SiriAnimationState.SPEAKING
+                        else -> SiriAnimationState.IDLE
+                    }
+                    val orbActive = orbState != SiriAnimationState.IDLE
+                    val orbMotion = rememberInfiniteTransition(label = "vix-orb-motion")
+                    val orbPulse by orbMotion.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+                        label = "vix-orb-pulse"
+                    )
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(assistantName, color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                                Text("ГОЛОСОВОЙ ПОМОЩНИК", color = muted, fontSize = 9.sp, letterSpacing = 1.25.sp)
+                            }
+                            IconButton(onClick = { page = "profile" }, modifier = Modifier.size(42.dp)) {
+                                Icon(Icons.Default.AccountCircle, "Профиль", tint = muted, modifier = Modifier.size(21.dp))
+                            }
+                            IconButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.size(42.dp)) {
+                                Icon(Icons.Default.Settings, "Настройки", tint = muted, modifier = Modifier.size(21.dp))
+                            }
                         }
-                        Spacer(Modifier.height(22.dp))
-                        Text("ПРИВЕТ. Я ${assistantName.uppercase(Locale.getDefault())}.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
-                        Text("Чем могу помочь?", color = fg, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-                        val orbState = when {
-                            status.contains("слуш", true) || status.contains("распозн", true) -> SiriAnimationState.LISTENING
-                            status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
-                            status.contains("говор", true) -> SiriAnimationState.SPEAKING
-                            else -> SiriAnimationState.IDLE
-                        }
-                        val orbActive = orbState != SiriAnimationState.IDLE
-                        val orbMotion = rememberInfiniteTransition(label = "vix-orb-motion")
-                        val orbPulse by orbMotion.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-                            label = "vix-orb-pulse"
-                        )
-                        Box(Modifier.fillMaxWidth().height(252.dp), contentAlignment = Alignment.Center) {
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            Modifier.fillMaxWidth().height(176.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             SiriAnimation(
                                 style = SiriAnimationStyle.ORB,
                                 state = orbState,
-                                modifier = Modifier.size(236.dp).graphicsLayer {
-                                    val scale = if (orbActive) 1f + orbPulse * 0.035f else 1f
+                                modifier = Modifier.size(164.dp).graphicsLayer {
+                                    val scale = if (orbActive) 1f + orbPulse * 0.025f else 1f
                                     scaleX = scale
                                     scaleY = scale
                                 }
                             )
                         }
+                        Text(
+                            when {
+                                isListening -> "Слушаю тебя"
+                                orbState == SiriAnimationState.THINKING -> "Думаю над запросом"
+                                orbState == SiriAnimationState.SPEAKING -> "Отвечаю"
+                                else -> "Чем помочь?"
+                            },
+                            color = fg, fontSize = 18.sp, fontWeight = FontWeight.Medium
+                        )
                         androidx.compose.animation.AnimatedContent(
                             targetState = transcript.ifBlank { status },
                             label = "live-transcript",
-                            transitionSpec = { androidx.compose.animation.fadeIn(tween(180)) togetherWith androidx.compose.animation.fadeOut(tween(120)) }
+                            transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
                         ) { liveText ->
                             InfoBanner(
                                 message = liveText,
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                containerColor = Color(0xFF102947),
+                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                containerColor = Color(0xFF10243C),
                                 contentColor = Color(0xFFDCEBFF)
                             )
                         }
-                        androidx.compose.animation.AnimatedVisibility(visible = response.isNotBlank(), enter = androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.expandVertically(tween(240)), exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(140))) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = response.isNotBlank(),
+                            enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.expandVertically(tween(180)),
+                            exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(120))
+                        ) {
                             GlassmorphismCard(
-                                title = "ОТВЕТ VIX",
+                                title = "ОТВЕТ",
                                 subtitle = response,
-                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                                modifier = Modifier.fillMaxWidth().padding(top = 9.dp)
                             )
                         }
-                        if (agentLog.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(UiCard).padding(12.dp)) {
-                            Text("АКТИВНОСТЬ VIX", color = UiBlue, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                            agentLog.takeLast(3).forEach { Text(it, color = muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
+                        if (agentLog.isNotEmpty()) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = 8.dp)
+                                    .clip(RoundedCornerShape(14.dp)).background(UiCard)
+                                    .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(14.dp))
+                                    .padding(10.dp)
+                            ) {
+                                Text("ХОД РАБОТЫ", color = UiBlue, fontSize = 9.sp, letterSpacing = 1.sp)
+                                agentLog.takeLast(3).forEach {
+                                    Text(it, color = muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
+                                }
+                            }
                         }
-                        if (taskRunning) TextButton(onClick = onCancelTask) { Text("Остановить задачу") }
-                        Spacer(Modifier.height(18.dp))
-                        Box(Modifier.size(82.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF0756C9), Color(0xFF48B8FF)))).border(2.dp, Color(0x667CCBFF), CircleShape).clickable {
-                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                        }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(36.dp)) }
-                        Text(if (status.contains("слуш", true) || status.contains("распозна", true)) "Слушаю…" else "Нажмите, чтобы говорить", color = muted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp, bottom = 14.dp))
-                        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            TextButton(onClick = { page = "chat" }) { Icon(Icons.Default.Chat, null); Text("Чат") }
-                            TextButton(onClick = { page = "history" }) { Icon(Icons.Default.History, null); Text("История") }
-                            TextButton(onClick = { showClear = true }) { Icon(Icons.Default.DeleteOutline, null); Text("Очистить") }
+                        if (taskRunning) {
+                            TextButton(onClick = onCancelTask, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                                Text("Остановить", fontSize = 12.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            Modifier.size(62.dp).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFF1264D8), Color(0xFF319DFF))))
+                                .border(1.dp, Color(0x667CCBFF), CircleShape)
+                                .clickable {
+                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                        onListen()
+                                    } else {
+                                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(27.dp))
+                        }
+                        Text(
+                            if (isListening) "Говори, я слушаю..." else "Нажми, чтобы сказать команду",
+                            color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp, bottom = 8.dp)
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                Triple("chat", Icons.Default.Chat, "Чат"),
+                                Triple("history", Icons.Default.History, "История")
+                            ).forEach { (route, icon, label) ->
+                                TextButton(
+                                    onClick = { page = route },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(vertical = 5.dp)
+                                ) {
+                                    Icon(icon, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(label, fontSize = 11.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -387,7 +455,7 @@ fun AssistantHome(
                     Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(20.dp))
                         Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(48.dp)) }
-                        Text("Профиль VIX", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+                        Text("Профиль VIX", color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
                         Text("Локальный профиль", color = muted, fontSize = 12.sp)
                         SectionHeader(title = "Ваша активность", modifier = Modifier.padding(top = 12.dp))
                         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -446,7 +514,7 @@ private fun InfoBanner(message: String, modifier: Modifier = Modifier, container
     Row(
         modifier.clip(RoundedCornerShape(16.dp)).background(containerColor)
             .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF76B8FF), modifier = Modifier.size(18.dp))
@@ -457,12 +525,12 @@ private fun InfoBanner(message: String, modifier: Modifier = Modifier, container
 @Composable
 private fun GlassmorphismCard(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xCC14243B))
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xCC14243B))
             .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(20.dp))
-            .then(rememberVixGlass(20.dp)).padding(15.dp)
+            .then(rememberVixGlass(16.dp)).padding(12.dp)
     ) {
         Text(title, color = Color(0xFF83BDFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text(subtitle, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(subtitle, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 5.dp))
     }
 }
 
