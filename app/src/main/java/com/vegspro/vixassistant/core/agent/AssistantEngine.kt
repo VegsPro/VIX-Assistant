@@ -10,6 +10,7 @@ import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import com.vegspro.vixassistant.core.tools.LocalCommandTool
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.workspace.WorkspaceTool
+import com.vegspro.vixassistant.core.termux.TermuxTool
 
 class AssistantEngine(
     localExecutor: LocalCommandExecutor,
@@ -17,10 +18,11 @@ class AssistantEngine(
     private val modelConfig: ModelConfigStore,
     private val autonomyStore: AutonomySettingsStore,
     workspaceManager: WorkspaceManager,
+    termuxTool: TermuxTool,
     private val approval: ActionApproval,
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager)))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
 
@@ -31,7 +33,7 @@ class AssistantEngine(
             val configuration = modelConfig.load()
                 ?: return rememberAnswer("Для этой задачи нужна выбранная модель. Пока могу выполнять встроенные офлайн-команды.")
             val context = memory.read().takeLast(12).joinToString("\n") { "${it.role}: ${it.text}" }
-            runCatching { modelPlanner.plan(request, configuration, registry.all().map { it.id }, context) }
+            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() }.map { it.id }, context) }
                 .getOrElse { error -> return rememberAnswer("Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
