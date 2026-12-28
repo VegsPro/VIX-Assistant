@@ -1,6 +1,12 @@
 package com.vegspro.vixassistant
 
 import android.Manifest
+import com.vegspro.vixassistant.core.models.ModelConfiguration
+import com.vegspro.vixassistant.core.policy.AutonomyMode
+import com.vegspro.vixassistant.core.policy.ActionCategory
+import com.vegspro.vixassistant.core.policy.ActionPolicy
+import com.vegspro.vixassistant.core.agent.PlannedAction
+import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -156,7 +162,7 @@ fun AssistantHome(
                         Box(Modifier.size(76.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF69C9FF)))).clickable {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                         }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(34.dp)) }
-                        Text(if (siriState == SiriAnimationState.LISTENING) "Слушаю…" else "Нажмите, чтобы говорить", color = muted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp, bottom = 14.dp))
+                        Text(if (status.contains("слуш", true) || status.contains("распозна", true)) "Слушаю…" else "Нажмите, чтобы говорить", color = muted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp, bottom = 14.dp))
                         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             TextButton(onClick = { page = "chat" }) { Icon(Icons.Default.Chat, null); Text("Чат") }
                             TextButton(onClick = { page = "history" }) { Icon(Icons.Default.History, null); Text("История") }
