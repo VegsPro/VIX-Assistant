@@ -35,9 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.slaviboy.sirianimation.SiriAnimation
-import com.slaviboy.sirianimation.SiriAnimationState
-import com.slaviboy.sirianimation.SiriAnimationStyle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -147,13 +144,7 @@ fun AssistantHome(
                         Spacer(Modifier.weight(.45f))
                         Text("ПРИВЕТ. Я ВЕКС.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
                         Text("Чем могу помочь?", color = fg, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-                        val siriState = when {
-                            status.contains("слуш", true) || status.contains("распозна", true) -> SiriAnimationState.LISTENING
-                            status.contains("обрабаты", true) || status.contains("план", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
-                            status.contains("говор", true) || status.contains("отвеч", true) -> SiriAnimationState.SPEAKING
-                            else -> SiriAnimationState.IDLE
-                        }
-                        SiriAnimation(style = SiriAnimationStyle.ORB, state = siriState, modifier = Modifier.size(270.dp))
+                        AssistantOrb(status, Modifier.size(270.dp))
                         Text(status, color = UiBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text(response, color = fg, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
                         if (agentLog.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(UiCard).padding(12.dp)) {
