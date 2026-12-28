@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var ttsSpeaking = false
+    private var recognitionRequested = false
     private var lastSpokenText = ""
     private var interruptRecognizerActive = false
     private var interruptMonitorRetries = 0
@@ -237,6 +238,7 @@ class MainActivity : ComponentActivity() {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
     private fun startOfflineListening() {
+        recognitionRequested = true
         ttsSpeaking = false
         interruptRecognizerActive = false
         textToSpeech?.stop()
@@ -272,7 +274,7 @@ class MainActivity : ComponentActivity() {
                         }
                         statusText = message
                         responseText = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Разреши VIX доступ к микрофону в настройках Android." else "Я восстановлю прослушивание автоматически."
-                        if (!ttsSpeaking && delay > 0 && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) mainHandler.postDelayed({ startOfflineListening() }, delay)
+                        if (recognitionRequested && !ttsSpeaking && delay > 0 && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) mainHandler.postDelayed({ startOfflineListening() }, delay)
                     }
                     override fun onResults(results: Bundle?) {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -413,6 +415,7 @@ class MainActivity : ComponentActivity() {
 
     private fun speak(message: String) {
         if (message.isBlank()) return
+        recognitionRequested = false
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
