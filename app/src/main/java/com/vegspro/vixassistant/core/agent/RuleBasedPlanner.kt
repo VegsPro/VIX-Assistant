@@ -8,7 +8,19 @@ class RuleBasedPlanner {
     fun plan(request: String): TaskPlan {
         val text = request.trim()
         if (text.isEmpty()) return TaskPlan(emptyList())
-        val normalized = text.lowercase()
+        val normalized = text.lowercase(Locale.ROOT).replace(Regex("[!?.,]+$"), "").trim()
+
+        if (normalized in listOf("привет", "здравствуй", "здравствуйте", "доброе утро", "добрый день", "добрый вечер", "как дела", "ты тут", "ты меня слышишь")) {
+            val reply = when (normalized) {
+                "доброе утро" -> "Доброе утро! Я на связи. Чем займёмся?"
+                "добрый день" -> "Добрый день! Я на связи. Чем могу помочь?"
+                "добрый вечер" -> "Добрый вечер! Я слушаю."
+                "как дела" -> "Всё работает. Готов помочь!"
+                "ты тут", "ты меня слышишь" -> "Да, я здесь и слышу тебя."
+                else -> "Привет! Я Векс. Я на связи."
+            }
+            return TaskPlan(emptyList(), assistantReply = reply)
+        }
 
         if (normalized.contains("разрешаю материться") || normalized.contains("можешь материться") || normalized.contains("включи мат") || normalized.contains("разрешаю мат")) {
             return TaskPlan(listOf(PlannedAction("android.assistant_settings", JSONObject().put("operation", "set_profanity").put("enabled", true).toString(), ActionCategory.REVERSIBLE_SETTING, "Разрешить мат в речи ассистента")))
