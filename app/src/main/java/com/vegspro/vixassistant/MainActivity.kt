@@ -384,6 +384,11 @@ private fun AssistantHome(
     onWakeToggle: (Boolean) -> Boolean,
     onConversationToggle: (Boolean) -> Unit,
     initialWakeEnabled: Boolean,
+    initialConversationEnabled: Boolean,
+    initialInterruptEnabled: Boolean,
+    initialSoundCues: Boolean,
+    initialSpokenResponses: Boolean,
+    onVoiceOptionChange: (String, Boolean) -> Unit,
     modelConfiguration: ModelConfiguration?,
     onSaveModel: (ModelConfiguration) -> Unit,
     initialAutonomyMode: AutonomyMode,
@@ -409,7 +414,10 @@ private fun AssistantHome(
     var wakeEnabled by remember { mutableStateOf(initialWakeEnabled) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
     var waitingForConversationPermission by remember { mutableStateOf(false) }
-    var conversationEnabled by remember { mutableStateOf(false) }
+    var conversationEnabled by remember { mutableStateOf(initialConversationEnabled) }
+    var interruptEnabled by remember { mutableStateOf(initialInterruptEnabled) }
+    var soundCuesEnabled by remember { mutableStateOf(initialSoundCues) }
+    var spokenResponsesEnabled by remember { mutableStateOf(initialSpokenResponses) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val workspacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) onWorkspaceSelected(uri) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -495,27 +503,10 @@ private fun AssistantHome(
                     Text("Выполнить")
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = {
-                    if (wakeEnabled) {
-                        onWakeToggle(false)
-                        wakeEnabled = false
-                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        requestWakeEnable()
-                    } else {
-                        waitingForWakePermission = true
-                        permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Text(if (wakeEnabled) "Выключить фоновое пробуждение" else "Включить фоновое пробуждение")
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = {
+            Spacer(Modifier.height(8.dp))
+            Text("ГОЛОСОВЫЕ РЕЖИМЫ", Modifier.fillMaxWidth(), color = Blue, fontSize = 10.sp, letterSpacing = 1.4.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = conversationEnabled, onClick = {
                     if (conversationEnabled) {
                         conversationEnabled = false
                         onConversationToggle(false)
@@ -526,10 +517,35 @@ private fun AssistantHome(
                         waitingForConversationPermission = true
                         permission.launch(Manifest.permission.RECORD_AUDIO)
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp)
-            ) { Text(if (conversationEnabled) "Остановить непрерывный диалог" else "Включить непрерывный диалог") }
+                }, label = { Text("Диалог", fontSize = 11.sp) })
+                FilterChip(selected = wakeEnabled, onClick = {
+                    if (wakeEnabled) {
+                        onWakeToggle(false)
+                        wakeEnabled = false
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        requestWakeEnable()
+                    } else {
+                        waitingForWakePermission = true
+                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }, label = { Text("«Векс» в фоне", fontSize = 11.sp) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = interruptEnabled, onClick = {
+                    interruptEnabled = !interruptEnabled
+                    onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, interruptEnabled)
+                }, label = { Text("Перебивать VIX", fontSize = 11.sp) })
+                FilterChip(selected = soundCuesEnabled, onClick = {
+                    soundCuesEnabled = !soundCuesEnabled
+                    onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, soundCuesEnabled)
+                }, label = { Text("Звуки", fontSize = 11.sp) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = spokenResponsesEnabled, onClick = {
+                    spokenResponsesEnabled = !spokenResponsesEnabled
+                    onVoiceOptionChange(VoiceInteractionSettings.KEY_SPEECH, spokenResponsesEnabled)
+                }, label = { Text("Голосовые ответы", fontSize = 11.sp) })
+            }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = { showModelSettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text(if (modelConfiguration == null) "Настроить ИИ-модель" else "Изменить ИИ-модель")
