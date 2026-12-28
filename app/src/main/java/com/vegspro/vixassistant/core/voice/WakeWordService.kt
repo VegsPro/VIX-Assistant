@@ -43,9 +43,10 @@ class WakeWordService : Service() {
         super.onCreate()
         createNotificationChannel()
         textToSpeech = TextToSpeech(this) { status ->
+            val languageStatus = textToSpeech?.setLanguage(Locale("ru", "RU"))
             ttsReady = status == TextToSpeech.SUCCESS &&
-                textToSpeech?.setLanguage(Locale("ru", "RU")) != TextToSpeech.LANG_MISSING_DATA &&
-                textToSpeech?.setLanguage(Locale("ru", "RU")) != TextToSpeech.LANG_NOT_SUPPORTED
+                languageStatus != TextToSpeech.LANG_MISSING_DATA &&
+                languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
         }
         startForeground(NOTIFICATION_ID, buildNotification("Ожидаю обращение «Векс»"))
     }
