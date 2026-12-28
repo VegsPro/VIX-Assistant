@@ -8,7 +8,7 @@
 - [x] Continuous in-app voice turn loop (the app listens again after its spoken response)
 - [x] Local command parser and Android intents for supported apps and system screens
 - [x] Rule-based offline task planner for supported local commands
-- [x] Tool registry, task coordinator, progress events and result checks
+- [x] Tool registry, task coordinator, progress events, bounded plans and retry-safe tool retries
 - [x] Local conversation history and context retrieval
 - [x] Model provider settings for OpenRouter, OpenAI, Grok, Ollama and Gemini
 - [x] API credentials encrypted with Android Keystore
@@ -16,12 +16,12 @@
 - [x] User-selectable Low / Balanced / High / Custom autonomy mode
 - [x] Per-tool allow switches and per-category Allow / Ask / Block overrides
 - [x] CI validation without producing APK artifacts during development
-- [x] Unit tests for wake phrase parsing and offline planner routing
+- [x] Unit tests for wake phrase parsing, offline planner routing, autonomy policy and agent execution
 
 ## Remaining before the first full release build
 - [ ] Dedicated low-power wake-word detector for «Векс» (current background bridge uses repeated speech-recognition sessions)
 - [ ] True barge-in while TTS is speaking
-- [ ] Streaming model output, request cancellation and configurable retry/timeout policy
+- [ ] Streaming model output and cancellation of in-flight network requests (tool retries are configurable; network timeouts are currently fixed)
 - [x] Interactive approval UI for sensitive actions
 - [x] Custom per-category autonomy rules and per-tool permission UI
 - [x] Android Storage Access Framework workspace: list/read/write text files with explicit user-granted URI access
