@@ -48,6 +48,8 @@ import com.vegspro.vixassistant.core.memory.ConversationMemory
 import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
+import com.vegspro.vixassistant.core.policy.ActionCategory
+import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.termux.TermuxTool
@@ -119,7 +121,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications")), { mode, tools -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications")), autonomySettingsStore.categoryOverrides(), { mode, tools, overrides -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -349,7 +351,8 @@ private fun AssistantHome(
     onSaveModel: (ModelConfiguration) -> Unit,
     initialAutonomyMode: AutonomyMode,
     initialToolSettings: Map<String, Boolean>,
-    onSaveAutonomy: (AutonomyMode, Map<String, Boolean>) -> Unit,
+    initialCategoryOverrides: Map<ActionCategory, ActionPolicy>,
+    onSaveAutonomy: (AutonomyMode, Map<String, Boolean>, Map<ActionCategory, ActionPolicy>) -> Unit,
     workspaceConfigured: Boolean,
     onWorkspaceSelected: (Uri) -> Unit,
     onClearMemory: () -> Unit,
@@ -518,8 +521,9 @@ private fun AssistantHome(
         AutonomySettingsDialog(
             initial = autonomyMode,
             initialTools = initialToolSettings,
+            initialOverrides = initialCategoryOverrides,
             onDismiss = { showAutonomySettings = false },
-            onSave = { mode, tools -> autonomyMode = mode; onSaveAutonomy(mode, tools); showAutonomySettings = false }
+            onSave = { mode, tools, overrides -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides); showAutonomySettings = false }
         )
     }
     if (pendingApproval != null) {
