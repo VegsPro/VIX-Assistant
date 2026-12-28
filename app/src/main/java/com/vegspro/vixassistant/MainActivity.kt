@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var pendingSpeech: String? = null
     private var ttsSpeaking = false
     private var recognitionRequested = false
     private var lastSpokenText = ""
@@ -146,6 +147,7 @@ class MainActivity : ComponentActivity() {
             if (ttsReady) {
                 val languageResult = textToSpeech?.setLanguage(Locale("ru", "RU"))
                 ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                if (ttsReady) pendingSpeech?.also { queued -> pendingSpeech = null; speakWithSystemTts(queued) }
             }
         }
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
@@ -479,6 +481,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speakWithSystemTts(message: String) {
+        if (voiceSettings.spokenResponses && !ttsReady) {
+            pendingSpeech = message
+            statusText = "Подготавливаю голос..."
+            return
+        }
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
             playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
