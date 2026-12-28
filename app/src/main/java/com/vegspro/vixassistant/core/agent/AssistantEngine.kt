@@ -25,6 +25,9 @@ class AssistantEngine(
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
+    @Volatile private var activeCoordinator: TaskCoordinator? = null
+
+    fun cancelCurrentTask() { activeCoordinator?.cancel() }
 
     fun run(request: String): String {
         memory.append("user", request)
@@ -46,7 +49,8 @@ class AssistantEngine(
             approval = approval,
             observer = observer
         )
-        val results = coordinator.run(AgentTask(System.nanoTime().toString(), request), plan)
+        activeCoordinator = coordinator
+        val results = try { coordinator.run(AgentTask(System.nanoTime().toString(), request), plan) } finally { activeCoordinator = null }
         return rememberAnswer(results.lastOrNull()?.message ?: "Задача не выполнена.")
     }
 
