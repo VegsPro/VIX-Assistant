@@ -137,27 +137,27 @@ class ModelClient {
     companion object {
         /** Extracts a possibly incomplete JSON string field without exposing the planner's JSON. */
         internal fun extractPartialReply(json: String): String {
-            val key = Regex("\\\"reply\\\"\\s*:\\s*\\\"").find(json) ?: return ""
+            val key = Regex("\"reply\"\\s*:\\s*\"").find(json) ?: return ""
             val start = key.range.last + 1
             val out = StringBuilder()
             var index = start
             while (index < json.length) {
                 val char = json[index++]
                 if (char == '"') break
-                if (char != '\\\\') {
+                if (char != '\\') {
                     out.append(char)
                     continue
                 }
                 if (index >= json.length) break
                 when (val escaped = json[index++]) {
                     '"' -> out.append('"')
-                    '\\\\' -> out.append('\\\\')
+                    '\\' -> out.append('\\')
                     '/' -> out.append('/')
-                    'b' -> out.append('\\b')
-                    'f' -> out.append('\\u000C')
-                    'n' -> out.append('\\n')
-                    'r' -> out.append('\\r')
-                    't' -> out.append('\\t')
+                    'b' -> out.append('\b')
+                    'f' -> out.append('\u000C')
+                    'n' -> out.append('\n')
+                    'r' -> out.append('\r')
+                    't' -> out.append('\t')
                     'u' -> {
                         if (index + 4 > json.length) break
                         val code = json.substring(index, index + 4).toIntOrNull(16) ?: break
