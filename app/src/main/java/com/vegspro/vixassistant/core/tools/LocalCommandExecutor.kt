@@ -60,7 +60,7 @@ class LocalCommandExecutor(private val context: Context) {
     } catch (e: Exception) { "Не удалось изменить громкость." }
 
     private fun setTimer(command: String): String {
-        val minutes = Regex("""(\\d+)\\s*(?:минут|мин|минута|минуты)""")
+        val minutes = Regex("""(\d+)\s*(?:минут|мин|минута|минуты)""")
             .find(command)?.groupValues?.get(1)?.toIntOrNull()
             ?: return "Скажи длительность, например: «Векс, поставь таймер на 10 минут»."
         if (minutes !in 1..1440) return "Таймер поддерживает от 1 до 1440 минут."
