@@ -16,6 +16,10 @@ The offline Android assistant is addressed as **«Векс»**.
 - Model providers: OpenRouter, OpenAI, Grok, Gemini and OpenAI-compatible Ollama. API keys are encrypted with Android Keystore.
 - User-selected document workspace through Android Storage Access Framework. VIX can list, read and write text files up to 1 MB and verifies writes.
 - Optional Termux command bridge through the official RUN_COMMAND intent. Each command requires explicit approval and returns stdout/stderr/exit status when supported.
+- Optional notification history reader after the user enables Android Notification Access. It stores a bounded local history.
+- Optional screen text inspection and text-target interaction after the user explicitly enables VIX Accessibility Service in Android settings.
+- Read-only public HTTPS GET tool for text, JSON and XML responses. It blocks redirects, non-HTTPS URLs, nonstandard ports, private/local addresses and responses above 256 KB.
+- Per-tool allow switches and per-action-category Allow / Ask / Block overrides.
 - Launch Telegram, YouTube, Chrome, Spotify and WhatsApp (when installed).
 - Open Android settings, Wi-Fi, Bluetooth and camera.
 - Toggle flashlight (camera permission required), adjust media volume, read date/time and open a system timer.
@@ -32,6 +36,7 @@ The offline Android assistant is addressed as **«Векс»**.
 - Termux commands run in the Termux app context. Commands may affect the user Termux files and environment, so VIX requests approval each time.
 - The current model planner is JSON-based, not streaming. Only registered tools are exposed to model plans; unsupported actions are rejected.
 - Sensitive actions require an approval dialog. The user can cancel a running task between tool steps; an active network request or Termux command may still finish before cancellation takes effect.
+- Screen access and notification reading are opt-in Android special accesses. VIX cannot silently grant them, and Android may restrict or revoke them.
 - Android permissions and OS restrictions remain in force.
 
 ### Build
