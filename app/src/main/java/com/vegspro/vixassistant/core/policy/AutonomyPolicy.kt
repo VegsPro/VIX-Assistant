@@ -64,6 +64,11 @@ class AutonomyPolicy(
             return PolicyDecision.BLOCK
         }
 
+        // Shell execution and arbitrary screen taps always require explicit approval.
+        if (toolId == "android.termux" || (toolId == "android.screen_accessibility" && category == ActionCategory.UNKNOWN)) {
+            return if (settings.categoryOverrides[category] == ActionPolicy.BLOCK) PolicyDecision.BLOCK else PolicyDecision.REQUIRE_APPROVAL
+        }
+
         // Catastrophic actions always require a fresh, explicit confirmation.
         if (category == ActionCategory.HIGHLY_DESTRUCTIVE) {
             return if (settings.categoryOverrides[category] == ActionPolicy.BLOCK) PolicyDecision.BLOCK else PolicyDecision.REQUIRE_APPROVAL
