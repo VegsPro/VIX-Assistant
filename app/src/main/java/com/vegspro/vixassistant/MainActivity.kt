@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         wakeSettings = WakeListenerSettings(this)
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
-        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, ActionApproval(::requestActionApproval)) { event ->
+        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
             runOnUiThread {
                 agentLog = (agentLog + (event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: ""))).takeLast(12)
                 statusText = when (event.state) {
