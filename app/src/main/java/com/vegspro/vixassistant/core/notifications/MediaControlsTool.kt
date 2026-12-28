@@ -9,6 +9,8 @@ class MediaControlsTool : AssistantTool {
     override val id: String = "android.media_controls"
     override fun isAvailable(): Boolean = VixNotificationListenerService.isConnected()
 
+    override fun canRetry(input: String): Boolean = runCatching { JSONObject(input).optString("operation") in setOf("play", "pause") }.getOrDefault(false)
+
     override fun execute(input: String): ToolResult = runCatching {
         val service = VixNotificationListenerService.instanceOrNull()
             ?: error("Сначала включи доступ VIX к уведомлениям в Android.")
