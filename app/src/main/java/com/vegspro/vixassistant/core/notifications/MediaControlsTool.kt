@@ -11,6 +11,20 @@ class MediaControlsTool : AssistantTool {
 
     override fun canRetry(input: String): Boolean = runCatching { JSONObject(input).optString("operation") in setOf("play", "pause") }.getOrDefault(false)
 
+    override fun verify(input: String, result: ToolResult): Boolean {
+        if (!result.success) return false
+        val operation = runCatching { JSONObject(input).optString("operation") }.getOrDefault("")
+        if (operation !in setOf("play", "pause")) return true
+        val expectedPlaying = operation == "play"
+        repeat(8) { attempt ->
+            val states = VixNotificationListenerService.instanceOrNull()?.activeMediaControllers().orEmpty()
+                .mapNotNull { it.playbackState?.state }
+            if (states.any { if (expectedPlaying) it == PlaybackState.STATE_PLAYING else it != PlaybackState.STATE_PLAYING }) return true
+            if (attempt < 7) Thread.sleep(150)
+        }
+        return false
+    }
+
     override fun execute(input: String): ToolResult = runCatching {
         val service = VixNotificationListenerService.instanceOrNull()
             ?: error("Сначала включи доступ VIX к уведомлениям в Android.")
