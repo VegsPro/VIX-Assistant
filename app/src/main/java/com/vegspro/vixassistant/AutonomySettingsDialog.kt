@@ -91,7 +91,7 @@ fun AutonomySettingsDialog(
                                 overrides = overrides - category
                                 expandedCategory = null
                             })
-                            ActionPolicy.entries.forEach { policy ->
+                            ActionPolicy.entries.filter { !(category == ActionCategory.HIGHLY_DESTRUCTIVE && it == ActionPolicy.ALLOW_AUTOMATICALLY) }.forEach { policy ->
                                 DropdownMenuItem(text = { Text(policyLabel(policy)) }, onClick = {
                                     overrides = overrides + (category to policy)
                                     expandedCategory = null
