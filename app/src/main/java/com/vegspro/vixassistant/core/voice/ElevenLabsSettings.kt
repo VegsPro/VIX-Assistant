@@ -10,17 +10,29 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class ElevenLabsSettings(val enabled: Boolean = false, val apiKey: String = "", val voiceId: String = "")
+data class ElevenLabsSettings(
+    val enabled: Boolean = false,
+    val apiKey: String = "",
+    val voiceId: String = "",
+    val provider: String = "elevenlabs",
+    val baseUrl: String = "https://api.openai.com/v1",
+    val model: String = "tts-1",
+    val folderId: String = ""
+)
 
 class ElevenLabsSettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("vix_elevenlabs", Context.MODE_PRIVATE)
     fun load() = ElevenLabsSettings(
         enabled = prefs.getBoolean("enabled", false),
         apiKey = prefs.getString("api_key", null)?.let { runCatching { decrypt(it) }.getOrNull() }.orEmpty(),
-        voiceId = prefs.getString("voice_id", "") ?: ""
+        voiceId = prefs.getString("voice_id", "") ?: "",
+        provider = prefs.getString("provider", "elevenlabs") ?: "elevenlabs",
+        baseUrl = prefs.getString("base_url", "https://api.openai.com/v1") ?: "https://api.openai.com/v1",
+        model = prefs.getString("model", "tts-1") ?: "tts-1",
+        folderId = prefs.getString("folder_id", "") ?: ""
     )
     fun save(value: ElevenLabsSettings) {
-        prefs.edit().putBoolean("enabled", value.enabled).putString("api_key", encrypt(value.apiKey.trim())).putString("voice_id", value.voiceId.trim()).apply()
+        prefs.edit().putBoolean("enabled", value.enabled).putString("api_key", encrypt(value.apiKey.trim())).putString("voice_id", value.voiceId.trim()).putString("provider", value.provider).putString("base_url", value.baseUrl.trim()).putString("model", value.model.trim()).putString("folder_id", value.folderId.trim()).apply()
     }
     private fun encrypt(value: String): String {
         if (value.isEmpty()) return ""
