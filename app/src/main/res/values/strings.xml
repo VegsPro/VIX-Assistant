@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vix_accessibility_description">Позволяет Векс читать видимый текст экрана и выполнять выбранные пользователем действия с интерфейсом.</string>
+</resources>
