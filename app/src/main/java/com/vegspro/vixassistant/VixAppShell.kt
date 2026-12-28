@@ -98,7 +98,7 @@ fun AssistantHome(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val label = uri.lastPathSegment?.substringAfterLast(':') ?: "Прикреплённый файл"
-            addUiMessage(prefs, history, activeId, messages + UiMessage("user", "📎 " + label, System.currentTimeMillis()), saveHistory) { history = it; messages = it.second }
+            addUiMessage(prefs, history, activeId, messages + UiMessage("user", "📎 " + label, System.currentTimeMillis()), saveHistory) { result -> history = result.first; messages = result.second }
         }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onListen() }
