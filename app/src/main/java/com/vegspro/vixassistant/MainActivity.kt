@@ -277,7 +277,10 @@ class MainActivity : ComponentActivity() {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         processCommand(heard)
                     }
-                    override fun onPartialResults(partialResults: Bundle?) {\n                        val interim = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()\n                        if (interim.isNotBlank()) partialTranscript = interim\n                    }
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val interim = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        if (interim.isNotBlank()) partialTranscript = interim
+                    }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -296,9 +299,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processCommand(utterance: String) {
-        val command = if (continuousConversation) {
-            WakePhraseParser.extractCommand(utterance) ?: utterance.trim().takeIf { it.isNotBlank() }
-        } else WakePhraseParser.extractCommand(utterance)
+        val command = WakePhraseParser.extractCommand(utterance)
+            ?: utterance.trim().takeIf { it.isNotBlank() }
         if (command == null) {
             responseText = if (WakePhraseParser.isAddressedToVex(utterance)) "Я здесь. Что сделать?"
                 else "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
