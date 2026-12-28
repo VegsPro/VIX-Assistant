@@ -15,13 +15,15 @@ class TermuxTool(private val context: Context) : AssistantTool {
     override val id: String = "android.termux"
 
     override fun isAvailable(): Boolean {
-        val installed = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.isSuccess
+        val packageInfo = runCatching { context.packageManager.getPackageInfo("com.termux", 0) }.getOrNull() ?: return false
+        val version = packageInfo.versionName.orEmpty().split(".").mapNotNull { it.toIntOrNull() }
+        val supportsResultCallback = version.size >= 2 && (version[0] > 0 || version[1] >= 109)
         val granted = context.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED
-        return installed && granted
+        return supportsResultCallback && granted
     }
 
     override fun execute(input: String): ToolResult = runCatching {
-        check(isAvailable()) { "Termux не установлен или разрешение RUN_COMMAND не выдано." }
+        check(isAvailable()) { "Нужен Termux версии 0.109 или новее и разрешение RUN_COMMAND." }
         val request = JSONObject(input)
         val command = request.getString("command").trim()
         require(command.isNotBlank() && command.length <= 8_000 && !command.contains('\u0000')) { "Пустая или слишком длинная команда." }
@@ -42,8 +44,6 @@ class TermuxTool(private val context: Context) : AssistantTool {
             putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", callbackPendingIntent)
-            putExtra("com.termux.RUN_COMMAND_LABEL", "VIX Assistant")
-            putExtra("com.termux.RUN_COMMAND_DESCRIPTION", "Команда запущена пользователем через VIX Assistant")
         }
         context.startService(run)
         val result = TermuxResultBus.await(id, future)
