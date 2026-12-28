@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -368,6 +368,7 @@ private fun AssistantHome(
     workspaceConfigured: Boolean,
     onWorkspaceSelected: (Uri) -> Unit,
     onClearMemory: () -> Unit,
+    onClearNotifications: () -> Unit,
     pendingApproval: PlannedAction?,
     onApprovalDecision: (Boolean) -> Unit,
     taskRunning: Boolean,
@@ -377,6 +378,7 @@ private fun AssistantHome(
     var showModelSettings by remember { mutableStateOf(false) }
     var showAutonomySettings by remember { mutableStateOf(false) }
     var showClearMemoryDialog by remember { mutableStateOf(false) }
+    var showClearNotificationsDialog by remember { mutableStateOf(false) }
     var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
     var wakeEnabled by remember { mutableStateOf(initialWakeEnabled) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
@@ -522,6 +524,8 @@ private fun AssistantHome(
             OutlinedButton(onClick = { showClearMemoryDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text("Очистить локальную память")
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { showClearNotificationsDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("Очистить историю уведомлений") }
             Spacer(Modifier.height(14.dp))
             Text(if (modelConfiguration == null) "ЛОКАЛЬНЫЙ РЕЖИМ • МОДЕЛЬ НЕ НАСТРОЕНА" else "МОДЕЛЬ: ${modelConfiguration.provider.displayName} • ${modelConfiguration.model}", color = Muted, fontSize = 10.sp, letterSpacing = 1.0.sp)
         }
@@ -550,6 +554,15 @@ private fun AssistantHome(
             text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) },
             confirmButton = { Button(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } },
             dismissButton = { Button(onClick = { onApprovalDecision(false) }) { Text("Отмена") } }
+        )
+    }
+    if (showClearNotificationsDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearNotificationsDialog = false },
+            title = { Text("Очистить историю уведомлений?") },
+            text = { Text("Удалится локально сохранённая история уведомлений VIX.") },
+            confirmButton = { Button(onClick = { onClearNotifications(); showClearNotificationsDialog = false }) { Text("Очистить") } },
+            dismissButton = { Button(onClick = { showClearNotificationsDialog = false }) { Text("Отмена") } }
         )
     }
     if (showClearMemoryDialog) {
