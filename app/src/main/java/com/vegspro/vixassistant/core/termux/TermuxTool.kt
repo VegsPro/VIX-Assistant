@@ -30,11 +30,11 @@ class TermuxTool(private val context: Context) : AssistantTool {
 
         val id = nextId.incrementAndGet()
         val future = TermuxResultBus.register(id)
-        val callback = Intent(context, TermuxResultReceiver::class.java)
-            .putExtra(TermuxResultReceiver.EXTRA_EXECUTION_ID, id)
+        val callback = Intent(context, TermuxResultService::class.java)
+            .putExtra(TermuxResultService.EXTRA_EXECUTION_ID, id)
         val pendingFlags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        val callbackPendingIntent = PendingIntent.getBroadcast(context, id, callback, pendingFlags)
+        val callbackPendingIntent = PendingIntent.getService(context, id, callback, pendingFlags)
 
         val run = Intent().apply {
             setClassName("com.termux", "com.termux.app.RunCommandService")
