@@ -168,7 +168,15 @@ fun AssistantHome(
                     if (page == "history") TextButton(onClick = { startNew() }) { Icon(Icons.Default.Add, null); Text("Новый") }
                 }
             }
-            when (page) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = page,
+                label = "main-page-transition",
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(tween(190)) + androidx.compose.animation.slideInHorizontally(tween(220)) { it / 12 }) togetherWith
+                        (androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(170)) { -it / 18 })
+                }
+            ) { currentPage ->
+                when (currentPage) {
                 "voice" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -245,7 +253,7 @@ fun AssistantHome(
                         } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(messages) { m ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
-                                    Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(18.dp)).background(if (m.role == "user") Color(0xFF153C70) else UiCard).then(rememberVixGlass(18.dp)).padding(12.dp)) {
+                                    Column(Modifier.widthIn(max = 310.dp).animateContentSize(spring(stiffness = 420f)).clip(RoundedCornerShape(18.dp)).background(if (m.role == "user") Color(0xFF153C70) else UiCard).then(rememberVixGlass(18.dp)).padding(12.dp)) {
                                         Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 20.sp)
                                         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
                                     }
@@ -365,6 +373,8 @@ fun AssistantHome(
                 }
             }
         }
+                }
+            }
         if (showElevenLabs) ElevenLabsSettingsDialog(elevenLabsSettings, onDismiss = { showElevenLabs = false }, onSave = { elevenLabsSettings = it; onElevenLabsSettingsChange(it); showElevenLabs = false })
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
