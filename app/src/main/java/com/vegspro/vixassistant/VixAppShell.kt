@@ -339,25 +339,25 @@ fun AssistantHome(
                             }
                         }
                         if (messages.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.AutoAwesome, null, tint = UiBlue, modifier = Modifier.size(42.dp)); Text("Начнём диалог", color = fg, fontSize = 22.sp); Text("Напиши сообщение или переключись на голос.", color = muted, fontSize = 12.sp) }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.AutoAwesome, null, tint = UiBlue, modifier = Modifier.size(42.dp)); Text("Начнём диалог", color = fg, fontSize = 18.sp); Text("Напиши сообщение или переключись на голос.", color = muted, fontSize = 12.sp) }
                         } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(messages) { m ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
                                     Column(
                                         Modifier.widthIn(max = 330.dp).animateContentSize(spring(stiffness = 420f))
-                                            .clip(RoundedCornerShape(19.dp))
+                                            .clip(RoundedCornerShape(15.dp))
                                             .background(if (m.role == "user") Color(0xFF17477D) else Color(0xCC14243B))
                                             .border(1.dp, if (m.role == "user") Color(0x665DAAFF) else Color(0x334D9FFF), RoundedCornerShape(19.dp))
                                             .then(rememberVixGlass(19.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
                                     ) {
-                                        Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 20.sp)
+                                        Text(m.text, color = fg, fontSize = 13.sp, lineHeight = 18.sp)
                                         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
                                     }
                                 }
                             }
                             if (taskRunning) item { Text("${assistantName} выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
                         }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x554D9FFF), RoundedCornerShape(22.dp)).then(rememberVixGlass(22.dp)).imePadding().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(18.dp)).background(UiCard).border(1.dp, Color(0x554D9FFF), RoundedCornerShape(18.dp)).then(rememberVixGlass(18.dp)).imePadding().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted) }
                             BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение ${assistantName}…", color = muted); inner() })
                             IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
@@ -373,7 +373,7 @@ fun AssistantHome(
                         if (filtered.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Forum, null, tint = muted, modifier = Modifier.size(42.dp)); Text("Пока нет диалогов", color = fg); Button(onClick = ::startNew) { Text("Начать новый диалог") } } }
                         else LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(filtered, key = { it.id }) { item ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(UiCard).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(UiCard).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.ChatBubbleOutline, null, tint = UiBlue)
                                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(item.title, color = fg, maxLines = 1, fontWeight = FontWeight.Medium); Text(item.messages.lastOrNull()?.text.orEmpty(), color = muted, fontSize = 11.sp, maxLines = 1); Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date(item.updated)), color = muted, fontSize = 9.sp) }
                                     IconButton(onClick = { deleteId = item.id }) { Icon(Icons.Default.DeleteOutline, null, tint = muted) }
@@ -388,8 +388,8 @@ fun AssistantHome(
                             SectionHeader(title = "Персонализация")
                             listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "Ассистент", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.SmartToy, Icons.Default.Info, Icons.Default.Memory)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB8142742)).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 16.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF153D6C)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = Color(0xFF8FC5FF)) }
+                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB8142742)).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF153D6C)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = Color(0xFF8FC5FF)) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                         Text("Настроить параметры раздела", color = muted, fontSize = 10.sp)
@@ -452,10 +452,10 @@ fun AssistantHome(
                 else -> {
                     val count = history.size
                     val totalMessages = history.sumOf { it.messages.size }
-                    Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(20.dp))
-                        Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(48.dp)) }
-                        Text("Профиль VIX", color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+                        Box(Modifier.size(66.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
+                        Text("Профиль VIX", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 9.dp))
                         Text("Локальный профиль", color = muted, fontSize = 12.sp)
                         SectionHeader(title = "Ваша активность", modifier = Modifier.padding(top = 12.dp))
                         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -473,7 +473,7 @@ fun AssistantHome(
             }
             if (page != "settings") {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(Color(0xE6101D31))
                         .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(24.dp))
@@ -489,7 +489,7 @@ fun AssistantHome(
                             Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
                                 .background(if (selected) Color(0xFF173B68) else Color.Transparent)
                                 .clickable { page = route }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -542,7 +542,7 @@ private fun SectionHeader(
     onActionClick: (() -> Unit)? = null
 ) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (actionLabel != null && onActionClick != null) {
             TextButton(onClick = onActionClick) { Text(actionLabel, color = Color(0xFF82BCFF), fontSize = 12.sp) }
         }
@@ -554,7 +554,7 @@ private fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: M
     Box(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF1263D8), Color(0xFF319DFF))))
-            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -564,9 +564,9 @@ private fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: M
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xCC14243B))
-            .border(1.dp, Color(0x444D9FFF), RoundedCornerShape(18.dp))
-            .then(rememberVixGlass(18.dp)).padding(horizontal = 14.dp, vertical = 13.dp)
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xCC14243B))
+            .border(1.dp, Color(0x444D9FFF), RoundedCornerShape(14.dp))
+            .then(rememberVixGlass(14.dp)).padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
         Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text(label, color = UiMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
