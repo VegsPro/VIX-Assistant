@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
                 if (ttsReady) pendingSpeech?.also { queued -> pendingSpeech = null; speakWithSystemTts(queued) }
             }
         }
-        statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
+        statusText = "Готов к голосовой команде"
         setContent {
             VixTheme {
                 AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" })
@@ -262,15 +262,19 @@ class MainActivity : ComponentActivity() {
             statusText = "Нужно разрешение на микрофон"
             return
         }
-        val useOnDevice = isOfflineRecognitionAvailable()
+        // Use Android's default recognition service for interactive speech.
+        // On-device availability does not guarantee that the Russian language pack is installed.
+        val useOnDevice = false
+        statusText = "Подключаю микрофон..."
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            statusText = "Распознавание речи недоступно"
-            responseText = "Установи или включи службу распознавания речи в Android."
+            recognitionRequested = false
+            statusText = "Служба распознавания недоступна"
+            responseText = "Включи службу распознавания речи в настройках Android и попробуй снова."
             return
         }
         try {
-            recognizer?.destroy()
-            recognizer = (if (useOnDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)).also { speech ->
+            recognizer?.let { old -> runCatching { old.cancel(); old.destroy() } }
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) { partialTranscript = ""; statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onBeginningOfSpeech() { statusText = "Распознаю речь..."; partialTranscript = ""; playVoiceCue(ToneGenerator.TONE_PROP_BEEP) }
@@ -278,29 +282,43 @@ class MainActivity : ComponentActivity() {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() { statusText = "Обрабатываю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onError(error: Int) {
-                        recognizer?.destroy()
+                        recognizer?.let { failed -> runCatching { failed.destroy() } }
                         recognizer = null
                         val (message, delay) = when (error) {
-                            SpeechRecognizer.ERROR_CLIENT -> "Сбой аудиосессии. Перезапускаю микрофон..." to 700L
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Распознаватель занят. Перезапускаю..." to 1400L
-                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Служба распознавания отключилась. Переподключаю..." to 1800L
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал. Можешь повторить." to 450L
+                            SpeechRecognizer.ERROR_CLIENT -> "Не удалось открыть аудиосессию. Нажми микрофон ещё раз." to 900L
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Микрофон занят другим приложением." to 1200L
+                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Служба распознавания отключилась." to 1500L
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал. Попробуй сказать ещё раз." to 450L
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на микрофон." to 0L
-                            else -> "Ошибка распознавания ($error). Повтори команду." to 1100L
+                            else -> "Ошибка распознавания ($error). Попробуй снова." to 1000L
                         }
+                        val resume = continuousConversation && recognitionRequested &&
+                            !ttsSpeaking && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
+                        recognitionRequested = resume
                         statusText = message
-                        responseText = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Разреши VIX доступ к микрофону в настройках Android." else "Я восстановлю прослушивание автоматически."
-                        if (recognitionRequested && !ttsSpeaking && delay > 0 && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) mainHandler.postDelayed({ startOfflineListening() }, delay)
+                        responseText = when (error) {
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Разреши VIX доступ к микрофону в настройках Android."
+                            SpeechRecognizer.ERROR_CLIENT -> "Проверь, не использует ли микрофон другое приложение."
+                            else -> "Нажми на микрофон, чтобы повторить попытку."
+                        }
+                        if (resume && delay > 0) mainHandler.postDelayed({
+                            if (recognitionRequested && continuousConversation && !ttsSpeaking) startOfflineListening()
+                        }, delay)
                     }
                     override fun onResults(results: Bundle?) {
+                        recognitionRequested = false
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                         partialTranscript = heard
                         if (heard.isBlank()) {
                             statusText = "Не расслышал. Нажми на микрофон и попробуй ещё раз."
+                            if (continuousConversation) {
+                                recognitionRequested = true
+                                mainHandler.postDelayed({ if (recognitionRequested && continuousConversation) startOfflineListening() }, 500)
+                            }
                             return
                         }
                         responseText = ""
-                        statusText = "Обрабатываю: $heard"
+                        statusText = "Обрабатываю..."
                         processCommand(heard)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
@@ -313,7 +331,7 @@ class MainActivity : ComponentActivity() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDevice)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900)
@@ -322,8 +340,11 @@ class MainActivity : ComponentActivity() {
                 speech.startListening(intent)
             }
         } catch (e: Exception) {
-            statusText = "Ошибка запуска распознавания"
-            responseText = "Локальный распознаватель недоступен на этом устройстве."
+            recognitionRequested = false
+            recognizer?.let { failed -> runCatching { failed.destroy() } }
+            recognizer = null
+            statusText = "Не удалось включить микрофон"
+            responseText = e.message?.takeIf { it.isNotBlank() } ?: "Android не смог запустить службу распознавания речи."
         }
     }
 
