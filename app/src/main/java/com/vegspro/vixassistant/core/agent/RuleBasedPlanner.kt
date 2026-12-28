@@ -1,13 +1,28 @@
 package com.vegspro.vixassistant.core.agent
 
 import com.vegspro.vixassistant.core.policy.ActionCategory
+import org.json.JSONObject
 
-/** Offline fallback planner for every command currently supported by LocalCommandExecutor. */
+/** Offline fallback planner for supported local commands and simple workspace operations. */
 class RuleBasedPlanner {
     fun plan(request: String): TaskPlan {
         val text = request.trim()
         if (text.isEmpty()) return TaskPlan(emptyList())
         val normalized = text.lowercase()
+
+        if (normalized in listOf("покажи файлы", "список файлов", "покажи файлы в папке", "список файлов в рабочей папке")) {
+            return workspaceAction(JSONObject().put("operation", "list"), ActionCategory.READ_LOCAL_DATA, "Показать файлы рабочего пространства")
+        }
+        if (normalized.startsWith("прочитай файл ")) {
+            val name = text.substringAfter("прочитай файл ").trim()
+            if (name.isNotBlank()) return workspaceAction(JSONObject().put("operation", "read").put("name", name), ActionCategory.READ_LOCAL_DATA, "Прочитать файл $name")
+        }
+        if (normalized.startsWith("создай файл ") && normalized.contains(" с текстом ")) {
+            val name = text.substringAfter("создай файл ").substringBefore(" с текстом ").trim()
+            val body = text.substringAfter(" с текстом ").trim()
+            if (name.isNotBlank()) return workspaceAction(JSONObject().put("operation", "write").put("name", name).put("content", body), ActionCategory.CREATE_OR_EDIT_LOCAL, "Создать файл $name")
+        }
+
         val openVerb = normalized.startsWith("открой ") || normalized.startsWith("запусти ")
         val supportedLocal = listOf(
             "фонар", "вспышк", "громче", "тише", "таймер", "который час",
@@ -19,15 +34,13 @@ class RuleBasedPlanner {
         ).any(normalized::contains)
         if (openVerb || supportedLocal) {
             val category = if (openVerb) ActionCategory.NAVIGATE_OR_OPEN_APP else ActionCategory.REVERSIBLE_SETTING
-            return TaskPlan(
-                listOf(PlannedAction(
-                    toolId = "android.local_command",
-                    input = text,
-                    category = category,
-                    description = "Выполнить локальную команду Android"
-                ))
-            )
+            return TaskPlan(listOf(PlannedAction(
+                "android.local_command", text, category, "Выполнить локальную команду Android"
+            )))
         }
         return TaskPlan(emptyList(), requiresModelReasoning = true)
     }
+
+    private fun workspaceAction(json: JSONObject, category: ActionCategory, description: String) =
+        TaskPlan(listOf(PlannedAction("android.workspace", json.toString(), category, description)))
 }
