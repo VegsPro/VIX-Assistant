@@ -1,11 +1,18 @@
 package com.vegspro.vixassistant
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.vegspro.vixassistant.core.policy.ActionCategory
+import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 
 private val toolNames = linkedMapOf(
@@ -26,39 +36,82 @@ private val toolNames = linkedMapOf(
     "android.notifications" to "Чтение уведомлений"
 )
 
+private val categoryNames = linkedMapOf(
+    ActionCategory.READ_LOCAL_DATA to "Чтение данных",
+    ActionCategory.NAVIGATE_OR_OPEN_APP to "Открытие приложений и экранов",
+    ActionCategory.CREATE_OR_EDIT_LOCAL to "Создание и изменение файлов",
+    ActionCategory.REVERSIBLE_SETTING to "Обратимые настройки",
+    ActionCategory.DELETE_OR_BULK_MODIFY to "Удаление и массовые изменения",
+    ActionCategory.SEND_OR_PUBLISH_EXTERNALLY to "Отправка и публикация",
+    ActionCategory.PAYMENT_OR_PURCHASE to "Покупки и платежи",
+    ActionCategory.SECURITY_OR_PERMISSION_CHANGE to "Безопасность и разрешения",
+    ActionCategory.HIGHLY_DESTRUCTIVE to "Критически опасные действия",
+    ActionCategory.UNKNOWN to "Неизвестные действия"
+)
+
 @Composable
 fun AutonomySettingsDialog(
     initial: AutonomyMode,
     initialTools: Map<String, Boolean>,
+    initialOverrides: Map<ActionCategory, ActionPolicy>,
     onDismiss: () -> Unit,
-    onSave: (AutonomyMode, Map<String, Boolean>) -> Unit
+    onSave: (AutonomyMode, Map<String, Boolean>, Map<ActionCategory, ActionPolicy>) -> Unit
 ) {
     var selected by remember { mutableStateOf(initial) }
     var tools by remember { mutableStateOf(initialTools) }
+    var overrides by remember { mutableStateOf(initialOverrides) }
+    var expandedCategory by remember { mutableStateOf<ActionCategory?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Автономность Векс") },
         text = {
-            Column {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 AutonomyMode.entries.forEach { mode ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = selected == mode, onClick = { selected = mode })
                         ColumnText(mode)
                     }
                 }
-                Text("Разрешённые инструменты")
+                Text("Разрешённые инструменты", modifier = Modifier.padding(top = 12.dp))
                 toolNames.forEach { (id, label) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = tools[id] ?: true, onCheckedChange = { enabled -> tools = tools + (id to enabled) })
                         Text(label)
                     }
                 }
-                Text("Опасные и необратимые действия требуют отдельного подтверждения.")
+                Text("Правила для категорий", modifier = Modifier.padding(top = 12.dp))
+                categoryNames.forEach { (category, label) ->
+                    Box(Modifier.fillMaxWidth()) {
+                        Button(onClick = { expandedCategory = category }, modifier = Modifier.fillMaxWidth()) {
+                            Text(label + ": " + policyLabel(overrides[category]))
+                        }
+                        DropdownMenu(expanded = expandedCategory == category, onDismissRequest = { expandedCategory = null }) {
+                            DropdownMenuItem(text = { Text("По умолчанию") }, onClick = {
+                                overrides = overrides - category
+                                expandedCategory = null
+                            })
+                            ActionPolicy.entries.forEach { policy ->
+                                DropdownMenuItem(text = { Text(policyLabel(policy)) }, onClick = {
+                                    overrides = overrides + (category to policy)
+                                    expandedCategory = null
+                                })
+                            }
+                        }
+                    }
+                }
+                Text("Опасные и необратимые действия требуют отдельного подтверждения, если не заблокированы. Android-разрешения нельзя обойти настройками Векс.")
             }
         },
-        confirmButton = { Button(onClick = { onSave(selected, tools) }) { Text("Сохранить") } },
+        confirmButton = { Button(onClick = { onSave(selected, tools, overrides) }) { Text("Сохранить") } },
         dismissButton = { Button(onClick = onDismiss) { Text("Отмена") } }
     )
+}
+
+private fun policyLabel(policy: ActionPolicy?): String = when (policy) {
+    null -> "По умолчанию"
+    ActionPolicy.ALLOW_AUTOMATICALLY -> "Разрешать автоматически"
+    ActionPolicy.ASK_EVERY_TIME -> "Спрашивать каждый раз"
+    ActionPolicy.BLOCK -> "Блокировать"
 }
 
 @Composable
