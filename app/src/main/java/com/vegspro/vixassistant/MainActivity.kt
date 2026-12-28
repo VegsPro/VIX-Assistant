@@ -178,7 +178,14 @@ class MainActivity : ComponentActivity() {
             approvalFuture = future
             pendingApproval = action
         }
-        return runCatching { future.get(90, TimeUnit.SECONDS) }.getOrDefault(false)
+        val approved = runCatching { future.get(90, TimeUnit.SECONDS) }.getOrDefault(false)
+        if (!future.isDone) runOnUiThread {
+            if (approvalFuture === future) {
+                pendingApproval = null
+                approvalFuture = null
+            }
+        }
+        return approved
     }
 
     private fun resolveActionApproval(approved: Boolean) {
