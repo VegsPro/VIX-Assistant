@@ -8,16 +8,19 @@ import com.vegspro.vixassistant.core.policy.AutonomySettings
 import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import com.vegspro.vixassistant.core.tools.LocalCommandTool
+import com.vegspro.vixassistant.core.workspace.WorkspaceManager
+import com.vegspro.vixassistant.core.workspace.WorkspaceTool
 
 class AssistantEngine(
     localExecutor: LocalCommandExecutor,
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
     private val autonomyStore: AutonomySettingsStore,
+    workspaceManager: WorkspaceManager,
     private val approval: ActionApproval,
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor)))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
 
