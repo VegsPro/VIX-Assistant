@@ -10,6 +10,16 @@ class RuleBasedPlanner {
         if (text.isEmpty()) return TaskPlan(emptyList())
         val normalized = text.lowercase()
 
+        val mediaOperation = when {
+            normalized.contains("на паузу") || normalized == "пауза" -> "pause"
+            normalized.contains("следующий трек") || normalized.contains("следующую песню") -> "next"
+            normalized.contains("предыдущий трек") || normalized.contains("предыдущую песню") -> "previous"
+            normalized.contains("продолжи музыку") || normalized.contains("продолжи воспроизведение") || normalized == "воспроизведение" -> "play"
+            else -> null
+        }
+        if (mediaOperation != null) {
+            return TaskPlan(listOf(PlannedAction("android.media_controls", JSONObject().put("operation", mediaOperation).toString(), ActionCategory.REVERSIBLE_SETTING, "Управление воспроизведением: $mediaOperation")))
+        }
         if (normalized in listOf("покажи уведомления", "прочитай уведомления", "последние уведомления")) {
             return TaskPlan(listOf(PlannedAction("android.notifications", JSONObject().put("limit", 20).toString(), ActionCategory.READ_LOCAL_DATA, "Прочитать недавние уведомления")))
         }
