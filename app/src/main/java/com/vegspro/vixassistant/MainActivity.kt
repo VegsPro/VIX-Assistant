@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                 AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask)
             }
         }
-        intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
+        handleWakeIntent(intent)
     }
 
 
@@ -160,14 +160,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun handleWakeIntent(source: Intent?) {
+        val utterance = source?.getStringExtra(EXTRA_WAKE_UTTERANCE) ?: return
+        if (source.getBooleanExtra(EXTRA_WAKE_ALREADY_EXECUTED, false)) {
+            responseText = source.getStringExtra(EXTRA_WAKE_RESULT).orEmpty().ifBlank { "Команда выполнена в фоне." }
+            statusText = "Локальная команда выполнена в фоне"
+            speak(responseText)
+        } else {
+            processCommand(utterance)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
+        handleWakeIntent(intent)
     }
 
     companion object {
         const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
+        const val EXTRA_WAKE_ALREADY_EXECUTED = "com.vegspro.vixassistant.extra.WAKE_ALREADY_EXECUTED"
+        const val EXTRA_WAKE_RESULT = "com.vegspro.vixassistant.extra.WAKE_RESULT"
     }
 
     private fun cancelCurrentTask() { engine.cancelCurrentTask(); resolveActionApproval(false); statusText = "Останавливаю задачу..." }
