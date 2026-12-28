@@ -1,6 +1,6 @@
 package com.vegspro.vixassistant.core.voice
 
-import android.app.Notification
+import androidx.core.app.NotificationCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,7 +14,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import com.vegspro.vixassistant.MainActivity
-import com.vegspro.vixassistant.R
 
 /**
  * User-started foreground wake listener.
@@ -132,26 +131,14 @@ class WakeWordService : Service() {
             this, 21, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("VIX Assistant • Векс")
-                .setContentText(message)
-                .setContentIntent(contentIntent)
-                .setOngoing(true)
-                .addAction(android.R.drawable.ic_media_pause, "Выключить", stopPending)
-                .build()
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("VIX Assistant • Векс")
-                .setContentText(message)
-                .setContentIntent(contentIntent)
-                .setOngoing(true)
-                .addAction(0, "Выключить", stopPending)
-                .build()
-        }
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(com.vegspro.vixassistant.R.drawable.ic_vix_notification)
+            .setContentTitle("VIX Assistant • Векс")
+            .setContentText(message)
+            .setContentIntent(contentIntent)
+            .setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Выключить", stopPending)
+            .build()
     }
 
     private fun updateNotification(message: String) {
