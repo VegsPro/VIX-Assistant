@@ -8,6 +8,8 @@ class ScreenAccessibilityTool : AssistantTool {
     override val id: String = "android.screen_accessibility"
     override fun isAvailable(): Boolean = VixAccessibilityService.instance() != null
 
+    override fun canRetry(input: String): Boolean = runCatching { JSONObject(input).optString("operation") == "inspect" }.getOrDefault(false)
+
     override fun execute(input: String): ToolResult = runCatching {
         val service = VixAccessibilityService.instance() ?: error("Сначала включи службу доступности VIX в настройках Android.")
         val request = JSONObject(input)
