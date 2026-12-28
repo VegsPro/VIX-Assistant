@@ -22,6 +22,13 @@ class RuleBasedPlannerTest {
         assertFalse(plan.requiresModelReasoning)
     }
 
+    @Test fun greetingReturnsDirectReplyWithoutDeviceAction() {
+        val plan = planner.plan("Привет!")
+        assertTrue(plan.actions.isEmpty())
+        assertFalse(plan.requiresModelReasoning)
+        assertEquals("Привет! Я Векс. Я на связи.", plan.assistantReply)
+    }
+
     @Test fun unknownRequestRequiresModelReasoning() {
         val plan = planner.plan("Составь план поездки и сравни варианты")
         assertTrue(plan.requiresModelReasoning)
