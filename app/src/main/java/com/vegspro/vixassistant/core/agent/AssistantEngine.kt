@@ -14,6 +14,7 @@ class AssistantEngine(
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
     private val autonomyStore: AutonomySettingsStore,
+    private val approval: ActionApproval,
     private val observer: (AgentEvent) -> Unit = {}
 ) {
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor)))
@@ -36,10 +37,7 @@ class AssistantEngine(
         val coordinator = TaskCoordinator(
             registry = registry,
             policy = AutonomyPolicy(settings),
-            approval = ActionApproval { action -> action.category in setOf(
-                ActionCategory.READ_LOCAL_DATA, ActionCategory.NAVIGATE_OR_OPEN_APP,
-                ActionCategory.CREATE_OR_EDIT_LOCAL, ActionCategory.REVERSIBLE_SETTING
-            ) },
+            approval = approval,
             observer = observer
         )
         val results = coordinator.run(AgentTask(System.nanoTime().toString(), request), plan)
