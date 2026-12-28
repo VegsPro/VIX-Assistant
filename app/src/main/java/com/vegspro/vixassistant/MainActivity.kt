@@ -78,12 +78,12 @@ class MainActivity : ComponentActivity() {
         if (enabled) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 statusText = "Сначала разреши доступ к микрофону"
-                return
+                return false
             }
             if (!isOfflineRecognitionAvailable()) {
                 statusText = "Фоновое пробуждение недоступно"
                 responseText = "Нужен встроенный локальный распознаватель речи Android 12 или новее."
-                return
+                return false
             }
             try {
                 ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
