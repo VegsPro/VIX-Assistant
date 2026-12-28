@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var partialTranscript by mutableStateOf("")
-    private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
+    private var responseText by mutableStateOf("Нажми микрофон и скажи, что нужно сделать.")
     private var agentLog by mutableStateOf(listOf<String>())
     private var taskRunning by mutableStateOf(false)
     private var pendingTorchCommand: String? = null
