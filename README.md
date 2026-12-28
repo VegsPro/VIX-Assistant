@@ -28,14 +28,14 @@ The offline Android assistant is addressed as **«Векс»**.
 
 ### Limitations
 - Background wake listening is experimental, not a dedicated low-power keyword spotter. When it hears a supported safe local command, the service can execute it directly; app launches, timers, unsupported tasks and permission-dependent actions are handed to a notification that opens VIX when tapped. It repeatedly opens short on-device speech-recognition sessions, can use noticeable battery, and depends on Android 12+ on-device Russian recognition.
-- When the background listener hears «Векс», it posts a notification with the recognized utterance. Tap it to return to VIX and process the command. This is not yet a fully hands-free continuous conversation.
+- When the background listener hears «Векс», it can execute supported safe local commands and speak a short response. Tasks requiring app UI, model reasoning, or additional permission are handed to a notification that opens VIX. Background listening does not yet support full hands-free multi-turn dialogue or interruption while TTS is speaking.
 - Offline speech recognition requires Android's on-device recognition service and downloaded Russian offline language data. The app does not fall back to a cloud recognizer.
 - Spoken responses depend on an installed local Russian TTS voice. If absent, text responses still work.
 - «Включи музыку» opens an installed music app; playback itself depends on that app.
 - The offline planner only handles known local commands and simple workspace operations. General reasoning requires a configured model provider.
 - Termux 0.109 or newer must be installed, the `com.termux.permission.RUN_COMMAND` permission must be granted to VIX, and `allow-external-apps=true` must be enabled in Termux. These are explicit security gates.
 - Termux commands run in the Termux app context. Commands may affect the user Termux files and environment, so VIX requests approval each time. See [Termux setup](docs/TERMUX_SETUP.md) before enabling it.
-- The current model planner is JSON-based, not streaming. Only registered tools are exposed to model plans; unsupported actions are rejected.
+- The model planner uses a strict JSON tool-plan schema. Natural-language reply text streams into the UI for OpenAI-compatible providers; Gemini currently uses a non-streaming request. Only registered tools are exposed to model plans; unsupported actions are rejected.
 - Sensitive actions require an approval dialog. The user can cancel a running task between tool steps; an active network request or Termux command may still finish before cancellation takes effect.
 - Screen access and notification reading are opt-in Android special accesses. VIX cannot silently grant them, and Android may restrict or revoke them.
 - Android permissions and OS restrictions remain in force.
