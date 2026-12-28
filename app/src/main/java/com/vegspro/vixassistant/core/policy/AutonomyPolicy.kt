@@ -66,7 +66,7 @@ class AutonomyPolicy(
 
         // Catastrophic actions always require a fresh, explicit confirmation.
         if (category == ActionCategory.HIGHLY_DESTRUCTIVE) {
-            return PolicyDecision.REQUIRE_APPROVAL
+            return if (settings.categoryOverrides[category] == ActionPolicy.BLOCK) PolicyDecision.BLOCK else PolicyDecision.REQUIRE_APPROVAL
         }
 
         val policy = settings.categoryOverrides[category] ?: defaultPolicy(category)
