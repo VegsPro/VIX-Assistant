@@ -23,6 +23,8 @@ class WorkspaceTool(private val workspace: WorkspaceManager) : AssistantTool {
         }
     }.getOrElse { ToolResult(false, it.message ?: "Ошибка доступа к файлу.") }
 
+    override fun canRetry(input: String): Boolean = runCatching { JSONObject(input).optString("operation") in setOf("list", "read") }.getOrDefault(false)
+
     override fun verify(input: String, result: ToolResult): Boolean {
         if (!result.success) return false
         return runCatching {
