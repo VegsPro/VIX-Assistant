@@ -186,6 +186,7 @@ fun AssistantHome(
             }
             androidx.compose.animation.AnimatedContent(
                 targetState = page,
+                modifier = Modifier.weight(1f),
                 label = "main-page-transition",
                 transitionSpec = {
                     (androidx.compose.animation.fadeIn(tween(190)) + androidx.compose.animation.slideInHorizontally(tween(220)) { it / 12 }) togetherWith
