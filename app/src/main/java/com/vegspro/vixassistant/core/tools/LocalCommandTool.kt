@@ -17,7 +17,8 @@ class LocalCommandTool(private val executor: LocalCommandExecutor) : AssistantTo
     companion object {
         internal fun isFailureMessage(message: String): Boolean = listOf(
             "Пока не умею", "Пока знаю", "Не удалось", "Не получилось",
-            "Не нашёл", "На этом телефоне нет", "Нужна длительность"
+            "Не нашёл", "На этом телефоне нет", "Нужна длительность",
+            "Скажи длительность", "Приложение"
         ).any { message.startsWith(it, ignoreCase = true) }
     }
 }
