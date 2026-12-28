@@ -11,7 +11,7 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore) : Ass
     override val id: String = "android.notifications"
     override fun isAvailable(): Boolean = VixNotificationListenerService.isConnected()
 
-    override fun canRetry(input: String): Boolean = true
+    override fun canRetry(input: String): Boolean = isAvailable()
 
     override fun execute(input: String): ToolResult = runCatching {
         val limit = JSONObject(input).optInt("limit", 20).coerceIn(1, 40)
