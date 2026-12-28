@@ -8,6 +8,7 @@ import com.skydoves.cloudy.liquidGlass
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import com.vegspro.vixassistant.core.models.ModelConfiguration
@@ -178,9 +179,11 @@ fun AssistantHome(
     }
     val fg = if (useDarkTheme) Color.White else Color(0xFF101A2B)
     val muted = if (useDarkTheme) UiMuted else Color(0xFF526783)
+    val currentDensity = LocalDensity.current
     CompositionLocalProvider(
-        LocalDensity provides LocalDensity.current.copy(
-            fontScale = (LocalDensity.current.fontScale * fontSize).coerceIn(0.75f, 1.5f)
+        LocalDensity provides Density(
+            density = currentDensity.density,
+            fontScale = (currentDensity.fontScale * fontSize).coerceIn(0.75f, 1.5f)
         )
     ) {
     MaterialTheme(colorScheme = if (!useDarkTheme) lightColorScheme(primary = UiBlue, secondary = Color(0xFF168DFF)) else darkColorScheme(primary = UiBlue, secondary = Color(0xFF54C8FF), background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
