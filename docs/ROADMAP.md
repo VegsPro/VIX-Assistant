@@ -21,7 +21,9 @@
 ## Remaining before the first full release build
 - [ ] Dedicated low-power wake-word detector for «Векс» (current background bridge uses repeated speech-recognition sessions)
 - [ ] True barge-in while TTS is speaking
-- [ ] Streaming model output and cancellation of in-flight network requests (tool retries are configurable; network timeouts are currently fixed)
+- [ ] Streaming model output to the UI/TTS
+- [x] Cancellation of in-flight model HTTP requests
+- [x] Configurable retries for idempotent tools (network timeouts are currently fixed)
 - [x] Interactive approval UI for sensitive actions
 - [x] Custom per-category autonomy rules and per-tool permission UI
 - [x] Android Storage Access Framework workspace: list/read/write text files with explicit user-granted URI access
