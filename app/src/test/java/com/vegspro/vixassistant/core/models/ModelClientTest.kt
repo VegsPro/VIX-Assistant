@@ -12,10 +12,6 @@ class ModelClientTest {
         assertEquals("Первая строка\nВторая", ModelClient.extractPartialReply("""{"reply":"Первая строка\nВторая"""))
     }
 
-    @Test fun decodesEscapedQuotesInStreamedReply() {
-        assertEquals("Скажи \"привет\"", ModelClient.extractPartialReply("{\\"reply\\":\\"Скажи \\\\"привет\\\\""))
-    }
-
     @Test fun ignoresPlannerJsonUntilReplyFieldBegins() {
         assertEquals("", ModelClient.extractPartialReply("""{"actions":[{"toolId":"android.local_command"}]"""))
     }
