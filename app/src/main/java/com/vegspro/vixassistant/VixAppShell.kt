@@ -37,6 +37,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -169,10 +171,20 @@ fun AssistantHome(
             }
         }
     }
-    val fg = if (theme == "light") Color(0xFF101A2B) else Color.White
-    val muted = if (theme == "light") Color(0xFF526783) else UiMuted
-    MaterialTheme(colorScheme = if (theme == "light") lightColorScheme(primary = UiBlue, secondary = Color(0xFF168DFF)) else darkColorScheme(primary = UiBlue, secondary = Color(0xFF54C8FF), background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (theme == "light") Color(0xFFDCE8F8) else Color(0xFF0A1930), if (theme == "light") Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
+    val useDarkTheme = when (theme) {
+        "light" -> false
+        "system" -> isSystemInDarkTheme()
+        else -> true
+    }
+    val fg = if (useDarkTheme) Color.White else Color(0xFF101A2B)
+    val muted = if (useDarkTheme) UiMuted else Color(0xFF526783)
+    CompositionLocalProvider(
+        LocalDensity provides LocalDensity.current.copy(
+            fontScale = (LocalDensity.current.fontScale * fontSize).coerceIn(0.75f, 1.5f)
+        )
+    ) {
+    MaterialTheme(colorScheme = if (!useDarkTheme) lightColorScheme(primary = UiBlue, secondary = Color(0xFF168DFF)) else darkColorScheme(primary = UiBlue, secondary = Color(0xFF54C8FF), background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (!useDarkTheme) Color(0xFFDCE8F8) else Color(0xFF0A1930), if (!useDarkTheme) Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
@@ -524,6 +536,7 @@ fun AssistantHome(
         if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
         if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
         if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { Button(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { Button(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
+    }
     }
 }
 
