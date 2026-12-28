@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
+    private var agentLog by mutableStateOf(listOf<String>())
     private var pendingTorchCommand: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
             )
         }) { event ->
             runOnUiThread {
+                agentLog = (agentLog + (event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: ""))).takeLast(12)
                 statusText = when (event.state) {
                     AgentEvent.State.PLANNING -> "Планирую задачу..."
                     AgentEvent.State.WAITING_FOR_APPROVAL -> "Ожидается подтверждение"
@@ -108,7 +110,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" })
+                AssistantHome(statusText, responseText, agentLog, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::setContinuousConversation, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, { autonomySettingsStore.mode = it; statusText = "Автономность сохранена" })
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -305,6 +307,7 @@ private fun VixTheme(content: @Composable () -> Unit) {
 private fun AssistantHome(
     status: String,
     response: String,
+    agentLog: List<String>,
     onListen: () -> Unit,
     onCommand: (String) -> Unit,
     onWakeToggle: (Boolean) -> Boolean,
@@ -371,6 +374,15 @@ private fun AssistantHome(
             Spacer(Modifier.height(24.dp))
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel.copy(alpha = .94f)) {
                 Text(response, Modifier.padding(18.dp), color = Color.White, fontSize = 15.sp)
+            }
+            if (agentLog.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel.copy(alpha = .72f)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("ХОД ВЫПОЛНЕНИЯ", color = Blue, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                        agentLog.forEach { line -> Text(line, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp)) }
+                    }
+                }
             }
             Spacer(Modifier.height(18.dp))
             OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(),
