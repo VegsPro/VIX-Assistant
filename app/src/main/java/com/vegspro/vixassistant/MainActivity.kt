@@ -143,11 +143,22 @@ class MainActivity : ComponentActivity() {
             }
         }
         textToSpeech = TextToSpeech(this) { result ->
-            ttsReady = result == TextToSpeech.SUCCESS
-            if (ttsReady) {
-                val languageResult = textToSpeech?.setLanguage(Locale("ru", "RU"))
-                ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED
-                if (ttsReady) pendingSpeech?.also { queued -> pendingSpeech = null; speakWithSystemTts(queued) }
+            val tts = textToSpeech
+            if (result == TextToSpeech.SUCCESS && tts != null) {
+                var languageResult = tts.setLanguage(Locale("ru", "RU"))
+                if (languageResult < 0) languageResult = tts.setLanguage(Locale.getDefault())
+                if (languageResult < 0) languageResult = tts.setLanguage(Locale.US)
+                ttsReady = languageResult >= 0
+                if (ttsReady) {
+                    pendingSpeech?.also { queued -> pendingSpeech = null; speakWithSystemTts(queued) }
+                } else {
+                    pendingSpeech = null
+                    statusText = "На устройстве нет доступного системного голоса"
+                }
+            } else {
+                ttsReady = false
+                pendingSpeech = null
+                statusText = "Не удалось запустить системный синтез речи"
             }
         }
         statusText = "Готов к голосовой команде"
