@@ -21,13 +21,13 @@
 - [ ] Dedicated low-power wake-word detector for «Векс» (current background bridge uses repeated speech-recognition sessions)
 - [ ] True barge-in while TTS is speaking
 - [ ] Streaming model output, request cancellation and configurable retry/timeout policy
-- [ ] Interactive approval UI for sensitive actions (current runtime fails closed when approval is required)
+- [x] Interactive approval UI for sensitive actions
 - [ ] Custom per-category autonomy rules and per-tool permission UI
-- [ ] Android Storage Access Framework workspace: list/read/write files with explicit user-granted URI access
+- [x] Android Storage Access Framework workspace: list/read/write text files with explicit user-granted URI access
 - [ ] More Android tools: notifications, media controls, supported settings, screen/Accessibility integration with explicit consent
-- [ ] Termux integration through a documented, user-approved bridge
+- [x] Termux RUN_COMMAND bridge with execution result callback and per-command approval (requires user-granted Termux permission and allow-external-apps setting)
 - [ ] Stronger tool-level verification against actual Android state
-- [ ] Conversation memory controls, search and delete
+- [x] Conversation memory clear control (search and selective deletion remain)
 - [ ] UI/device testing across Android versions and OEM battery policies
 - [ ] Full test pass, then one release APK build and artifact verification
 
