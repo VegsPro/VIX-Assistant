@@ -11,6 +11,7 @@ import com.vegspro.vixassistant.core.tools.LocalCommandTool
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.workspace.WorkspaceTool
 import com.vegspro.vixassistant.core.termux.TermuxTool
+import com.vegspro.vixassistant.core.accessibility.ScreenAccessibilityTool
 
 class AssistantEngine(
     localExecutor: LocalCommandExecutor,
@@ -22,7 +23,7 @@ class AssistantEngine(
     private val approval: ActionApproval,
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool()))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     @Volatile private var activeCoordinator: TaskCoordinator? = null
