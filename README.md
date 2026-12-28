@@ -34,7 +34,7 @@ The offline Android assistant is addressed as **«Векс»**.
 - «Включи музыку» opens an installed music app; playback itself depends on that app.
 - The offline planner only handles known local commands and simple workspace operations. General reasoning requires a configured model provider.
 - Termux 0.109 or newer must be installed, the `com.termux.permission.RUN_COMMAND` permission must be granted to VIX, and `allow-external-apps=true` must be enabled in Termux. These are explicit security gates.
-- Termux commands run in the Termux app context. Commands may affect the user Termux files and environment, so VIX requests approval each time.
+- Termux commands run in the Termux app context. Commands may affect the user Termux files and environment, so VIX requests approval each time. See [Termux setup](docs/TERMUX_SETUP.md) before enabling it.
 - The current model planner is JSON-based, not streaming. Only registered tools are exposed to model plans; unsupported actions are rejected.
 - Sensitive actions require an approval dialog. The user can cancel a running task between tool steps; an active network request or Termux command may still finish before cancellation takes effect.
 - Screen access and notification reading are opt-in Android special accesses. VIX cannot silently grant them, and Android may restrict or revoke them.
