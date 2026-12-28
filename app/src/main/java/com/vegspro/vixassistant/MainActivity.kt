@@ -74,6 +74,9 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var ttsSpeaking = false
+    private var lastSpokenText = ""
+    private var interruptRecognizerActive = false
     private var toneGenerator: ToneGenerator? = null
     private var continuousConversation by mutableStateOf(false)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -231,6 +234,8 @@ class MainActivity : ComponentActivity() {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
     private fun startOfflineListening() {
+        ttsSpeaking = false
+        interruptRecognizerActive = false
         textToSpeech?.stop()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             statusText = "Нужно разрешение на микрофон"
@@ -344,22 +349,91 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun playVoiceCue(tone: Int) {
+        if (voiceSettings.soundCues) runCatching { toneGenerator?.startTone(tone, 110) }
+    }
+
+    private fun startInterruptionMonitor() {
+        if (!voiceSettings.interruptVix || !ttsSpeaking || interruptRecognizerActive ||
+            !isOfflineRecognitionAvailable() ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            recognizer?.destroy()
+            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
+                speech.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) { interruptRecognizerActive = true }
+                    override fun onBeginningOfSpeech() { statusText = "Можешь перебить Векс..." }
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onError(error: Int) {
+                        interruptRecognizerActive = false
+                        if (ttsSpeaking) mainHandler.postDelayed({ startInterruptionMonitor() }, 500)
+                    }
+                    override fun onResults(results: Bundle?) {
+                        interruptRecognizerActive = false
+                        val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        val spoken = lastSpokenText.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+                        val incoming = heard.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
+                        val echoLike = incoming.isNotBlank() && (spoken.contains(incoming) || incoming.contains(spoken.take(24)))
+                        if (heard.isNotBlank() && !echoLike && ttsSpeaking) {
+                            ttsSpeaking = false
+                            textToSpeech?.stop()
+                            playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+                            statusText = "Ты перебил Векс"
+                            processCommand("Векс, $heard")
+                        } else if (ttsSpeaking) {
+                            mainHandler.postDelayed({ startInterruptionMonitor() }, 250)
+                        }
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                }
+                speech.startListening(request)
+            }
+        } catch (_: Exception) {
+            interruptRecognizerActive = false
+        }
+    }
+
     private fun speak(message: String) {
         if (message.isBlank()) return
-        if (ttsReady && textToSpeech != null) {
+        recognizer?.cancel()
+        interruptRecognizerActive = false
+        lastSpokenText = message
+        if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
+            ttsSpeaking = true
+            playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
+                override fun onStart(utteranceId: String?) {
+                    runOnUiThread { startInterruptionMonitor() }
+                }
                 override fun onDone(utteranceId: String?) {
-                    if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 350)
+                    ttsSpeaking = false
+                    runOnUiThread {
+                        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+                        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 300)
+                        else statusText = "Готов"
+                    }
                 }
                 @Deprecated("Deprecated in Android")
                 override fun onError(utteranceId: String?) {
-                    if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 500)
+                    ttsSpeaking = false
+                    runOnUiThread {
+                        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 450)
+                    }
                 }
             })
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
-        } else if (continuousConversation) {
-            mainHandler.postDelayed({ startOfflineListening() }, 700)
+        } else {
+            ttsSpeaking = false
+            if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 250)
         }
     }
 
