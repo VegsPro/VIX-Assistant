@@ -283,7 +283,7 @@ fun AssistantHome(
                             }
                             "Ассистент" -> {
                                 Text("Имя ассистента", color = fg, fontWeight = FontWeight.SemiBold)
-                                OutlinedTextField(assistantName, { assistantName = it.take(32); onAssistantSettingsChange(assistantName, profanityEnabled, contextMessages, memoryEnabled) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Как к нему обращаться") })
+                                OutlinedTextField(assistantName, { value -> assistantName = value.take(32); onAssistantSettingsChange(value.take(32), profanityEnabled, contextMessages, memoryEnabled) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Как к нему обращаться") })
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Разрешить мат и грубую речь", color = fg, modifier = Modifier.weight(1f)); Switch(profanityEnabled, { profanityEnabled = it; onAssistantSettingsChange(assistantName, it, contextMessages, memoryEnabled) }) }
                                 Text("По умолчанию выключено. Ассистент использует такой стиль только после включения.", color = muted, fontSize = 11.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Запоминать разговоры", color = fg, modifier = Modifier.weight(1f)); Switch(memoryEnabled, { memoryEnabled = it; onAssistantSettingsChange(assistantName, profanityEnabled, contextMessages, it) }) }
