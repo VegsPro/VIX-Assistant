@@ -55,4 +55,5 @@ class HttpsFetchTool : AssistantTool {
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось получить страницу.") }
 
     override fun verify(input: String, result: ToolResult): Boolean = result.success
+    override fun canRetry(input: String): Boolean = true
 }
