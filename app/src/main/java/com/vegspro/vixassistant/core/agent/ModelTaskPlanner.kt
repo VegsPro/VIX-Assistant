@@ -6,10 +6,10 @@ import com.vegspro.vixassistant.core.policy.ActionCategory
 import org.json.JSONObject
 
 class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
-    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>): TaskPlan {
+    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = ""): TaskPlan {
         val system = """
             Ты планировщик задач Android-ассистента Векс. Верни только JSON-объект без Markdown.
-            Формат: {"actions":[{"toolId":"...","input":"...","category":"...","description":"..."}]}.
+            Формат: {"reply":"краткий ответ пользователю или пустая строка","actions":[{"toolId":"...","input":"...","category":"...","description":"..."}]}.
             Доступные toolId: ${availableToolIds.joinToString()}.
             Не придумывай инструменты. Если задачу нельзя выполнить доступными инструментами, верни {"actions":[]}.
             Категории: READ_LOCAL_DATA, NAVIGATE_OR_OPEN_APP, CREATE_OR_EDIT_LOCAL, REVERSIBLE_SETTING,
@@ -18,9 +18,12 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             Внешняя отправка, удаление, покупки, изменение разрешений и разрушительные действия
             всегда должны получить соответствующую категорию, не маскируй их под безопасные.
         """.trimIndent()
-        val raw = client.complete(configuration, system, request)
+        val prompt = "Недавний контекст диалога:\n" + memoryContext + "\n\nТекущий запрос:\n" + request
+        val raw = client.complete(configuration, system, prompt)
         val jsonText = raw.substringAfter("```" + "json", raw).substringBefore("```").trim()
-        val actions = JSONObject(jsonText).optJSONArray("actions") ?: return TaskPlan(emptyList(), true)
+        val json = JSONObject(jsonText)
+        val reply = json.optString("reply").takeIf { it.isNotBlank() }
+        val actions = json.optJSONArray("actions") ?: return TaskPlan(emptyList(), assistantReply = reply)
         val planned = (0 until actions.length()).mapNotNull { index ->
             val item = actions.optJSONObject(index) ?: return@mapNotNull null
             val toolId = item.optString("toolId")
@@ -28,6 +31,6 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             val category = runCatching { ActionCategory.valueOf(item.optString("category")) }.getOrDefault(ActionCategory.UNKNOWN)
             PlannedAction(toolId, item.optString("input"), category, item.optString("description").ifBlank { "Выполнить действие" })
         }
-        return TaskPlan(planned)
+        return TaskPlan(planned, assistantReply = reply)
     }
 }
