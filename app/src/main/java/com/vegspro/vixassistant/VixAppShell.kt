@@ -317,17 +317,6 @@ fun AssistantHome(
     }
 }
 
-@Composable
-private fun AssistantOrb(status: String, modifier: Modifier = Modifier) {
-    val state = when {
-        status.contains("слуш", true) || status.contains("распозн", true) -> SiriAnimationState.LISTENING
-        status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
-        status.contains("говор", true) -> SiriAnimationState.SPEAKING
-        else -> SiriAnimationState.IDLE
-    }
-    SiriAnimation(style = SiriAnimationStyle.ORB, state = state, modifier = modifier)
-}
-
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).then(rememberVixGlass(16.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
