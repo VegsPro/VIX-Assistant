@@ -14,6 +14,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.policy.AutonomyMode
@@ -67,9 +70,9 @@ fun AutonomySettingsDialog(
     var maxRetries by remember { mutableStateOf(initialMaxRetries.toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Автономность Векс") },
+        title = { Text("Автономность ассистента") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 AutonomyMode.entries.forEach { mode ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = selected == mode, onClick = { selected = mode })
@@ -88,8 +91,19 @@ fun AutonomySettingsDialog(
                 Text("Правила для категорий", modifier = Modifier.padding(top = 12.dp))
                 categoryNames.forEach { (category, label) ->
                     Box(Modifier.fillMaxWidth()) {
-                        Button(onClick = { expandedCategory = category }, modifier = Modifier.fillMaxWidth()) {
-                            Text(label + ": " + policyLabel(overrides[category]))
+                        OutlinedButton(
+                            onClick = { expandedCategory = category },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = label + "\n" + policyLabel(overrides[category]),
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                         DropdownMenu(expanded = expandedCategory == category, onDismissRequest = { expandedCategory = null }) {
                             DropdownMenuItem(text = { Text("По умолчанию") }, onClick = {
@@ -108,8 +122,8 @@ fun AutonomySettingsDialog(
                 Text("Опасные и необратимые действия требуют отдельного подтверждения, если не заблокированы. Android-разрешения нельзя обойти настройками Векс.")
             }
         },
-        confirmButton = { Button(onClick = { onSave(selected, tools, overrides, maxRetries.toInt()) }) { Text("Сохранить") } },
-        dismissButton = { Button(onClick = onDismiss) { Text("Отмена") } }
+        confirmButton = { Button(onClick = { onSave(selected, tools, overrides, maxRetries.toInt()) }, contentPadding = ButtonDefaults.TextButtonContentPadding) { Text("Сохранить") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Отмена") } }
     )
 }
 
