@@ -8,12 +8,17 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +44,8 @@ private val Muted = Color(0xFF91A4C2)
 
 class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
     private lateinit var executor: LocalCommandExecutor
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
@@ -47,10 +54,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         executor = LocalCommandExecutor(this)
+        textToSpeech = TextToSpeech(this) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                val languageResult = textToSpeech?.setLanguage(Locale("ru", "RU"))
+                ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, ::startOfflineListening, ::processCommand)
+                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand)
             }
         }
     }
@@ -128,6 +142,7 @@ class MainActivity : ComponentActivity() {
         }
         responseText = executor.execute(command)
         statusText = "Команда обработана локально"
+        speak(responseText)
     }
 
     @Deprecated("Handled for the first offline MVP permission flow")
@@ -139,6 +154,7 @@ class MainActivity : ComponentActivity() {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 responseText = executor.execute(pending)
                 statusText = "Команда обработана локально"
+                speak(responseText)
             } else {
                 responseText = "Без разрешения камеры я не могу управлять фонариком."
                 statusText = "Доступ не предоставлен"
@@ -146,9 +162,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun speak(message: String) {
+        if (ttsReady && message.isNotBlank()) {
+            textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
+        }
+    }
+
     override fun onDestroy() {
         recognizer?.destroy()
         recognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         super.onDestroy()
     }
 }
@@ -172,7 +197,7 @@ private fun AssistantHome(
     }
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F)))).padding(22.dp),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F)))).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
