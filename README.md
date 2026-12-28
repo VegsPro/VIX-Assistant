@@ -27,7 +27,7 @@ The offline Android assistant is addressed as **«Векс»**.
 - Layout respects system status/navigation bar insets to prevent the system bars covering the interface.
 
 ### Limitations
-- Background wake listening is experimental, not a dedicated low-power keyword spotter. It repeatedly opens short on-device speech-recognition sessions, can use noticeable battery, and depends on Android 12+ on-device Russian recognition.
+- Background wake listening is experimental, not a dedicated low-power keyword spotter. When it hears a supported safe local command, the service can execute it directly; app launches, timers, unsupported tasks and permission-dependent actions are handed to a notification that opens VIX when tapped. It repeatedly opens short on-device speech-recognition sessions, can use noticeable battery, and depends on Android 12+ on-device Russian recognition.
 - When the background listener hears «Векс», it posts a notification with the recognized utterance. Tap it to return to VIX and process the command. This is not yet a fully hands-free continuous conversation.
 - Offline speech recognition requires Android's on-device recognition service and downloaded Russian offline language data. The app does not fall back to a cloud recognizer.
 - Spoken responses depend on an installed local Russian TTS voice. If absent, text responses still work.
