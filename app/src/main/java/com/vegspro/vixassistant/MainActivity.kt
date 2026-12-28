@@ -552,22 +552,21 @@ private fun AssistantHome(
                 }
                 Icon(Icons.Default.WifiOff, contentDescription = "Offline", tint = Blue)
             }
-            Spacer(Modifier.height(32.dp))
-            AssistantOrb(status, Modifier.size(208.dp))
-            Text("Векс", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(28.dp))
+            Text("ПРИВЕТ. Я ВЕКС.", color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(7.dp))
+            Text("Чем могу помочь?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(20.dp))
+            AssistantOrb(status, Modifier.size(224.dp))
+            Spacer(Modifier.height(5.dp))
             Text(status, color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Panel.copy(alpha = .94f)) {
-                Text(response, Modifier.padding(18.dp), color = Color.White, fontSize = 15.sp)
-            }
+            Text(response, Modifier.fillMaxWidth().padding(horizontal = 3.dp), color = Color.White, fontSize = 15.sp, lineHeight = 23.sp)
             if (agentLog.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel.copy(alpha = .72f)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("ХОД ВЫПОЛНЕНИЯ", color = Blue, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                        agentLog.forEach { line -> Text(line, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp)) }
-                    }
+                Spacer(Modifier.height(22.dp))
+                Column(Modifier.fillMaxWidth().background(Panel.copy(alpha = .58f), RoundedCornerShape(12.dp)).padding(14.dp)) {
+                    Text("ХОД ВЫПОЛНЕНИЯ", color = Blue, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    agentLog.forEach { line -> Text(line, color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 7.dp)) }
                 }
             }
             if (taskRunning) {
