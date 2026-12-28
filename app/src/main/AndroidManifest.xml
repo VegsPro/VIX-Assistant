@@ -28,6 +28,15 @@
         </activity>
         <receiver android:name=".core.termux.TermuxResultReceiver" android:exported="false" />
         <service
+            android:name=".core.notifications.VixNotificationListenerService"
+            android:label="VIX Assistant notification access"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <service
             android:name=".core.accessibility.VixAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
