@@ -9,6 +9,10 @@ class AutonomySettingsStore(context: Context) {
         get() = runCatching { AutonomyMode.valueOf(preferences.getString("mode", AutonomyMode.HIGH.name)!!) }.getOrDefault(AutonomyMode.HIGH)
         set(value) { preferences.edit().putString("mode", value.name).apply() }
 
+    var maxRetriesPerStep: Int
+        get() = preferences.getInt("max_retries", 2).coerceIn(0, 10)
+        set(value) { preferences.edit().putInt("max_retries", value.coerceIn(0, 10)).apply() }
+
     fun isToolEnabled(toolId: String): Boolean = preferences.getBoolean("tool:$toolId", true)
     fun setToolEnabled(toolId: String, enabled: Boolean) { preferences.edit().putBoolean("tool:$toolId", enabled).apply() }
 
