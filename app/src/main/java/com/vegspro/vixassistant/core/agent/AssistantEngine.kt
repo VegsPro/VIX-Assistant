@@ -5,6 +5,7 @@ import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.AutonomyPolicy
 import com.vegspro.vixassistant.core.policy.AutonomySettings
+import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import com.vegspro.vixassistant.core.tools.LocalCommandTool
 
@@ -12,6 +13,7 @@ class AssistantEngine(
     localExecutor: LocalCommandExecutor,
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
+    private val autonomyStore: AutonomySettingsStore,
     private val observer: (AgentEvent) -> Unit = {}
 ) {
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor)))
@@ -29,7 +31,8 @@ class AssistantEngine(
         } else localPlan
 
         if (plan.actions.isEmpty()) return rememberAnswer("Не нашёл безопасный способ выполнить эту задачу доступными инструментами.")
-        val settings = AutonomySettings(enabledTools = registry.all().map { it.id }.toSet(), requireVerification = true)
+        val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }.toSet()
+        val settings = AutonomySettings(mode = autonomyStore.mode, enabledTools = enabled, requireVerification = true)
         val coordinator = TaskCoordinator(
             registry = registry,
             policy = AutonomyPolicy(settings),
