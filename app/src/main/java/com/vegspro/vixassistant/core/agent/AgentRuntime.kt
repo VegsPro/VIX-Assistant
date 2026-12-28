@@ -37,6 +37,7 @@ interface AssistantTool {
     fun isAvailable(): Boolean
     fun execute(input: String): ToolResult
     fun verify(input: String, result: ToolResult): Boolean = result.success
+    fun canRetry(input: String): Boolean = false
 }
 
 fun interface ActionApproval {
@@ -59,7 +60,8 @@ class TaskCoordinator(
     private val policy: AutonomyPolicy,
     private val approval: ActionApproval,
     private val observer: (AgentEvent) -> Unit = {},
-    private val maxActions: Int = 20
+    private val maxActions: Int = 20,
+    private val maxRetriesPerStep: Int = 0
 ) {
     @Volatile private var cancelled = false
 
@@ -104,16 +106,22 @@ class TaskCoordinator(
                 PolicyDecision.ALLOW -> Unit
             }
 
-            observer(event(task, index, actions.size, AgentEvent.State.RUNNING, action.description))
-            val result = try {
-                tool.execute(action.input)
-            } catch (error: Exception) {
-                ToolResult(false, error.message ?: "Неизвестная ошибка инструмента.")
+            var attempt = 0
+            var result: ToolResult
+            var verified = false
+            while (true) {
+                observer(event(task, index, actions.size, AgentEvent.State.RUNNING, action.description, if (attempt == 0) null else "Повторная попытка $attempt"))
+                result = try {
+                    tool.execute(action.input)
+                } catch (error: Exception) {
+                    ToolResult(false, error.message ?: "Неизвестная ошибка инструмента.")
+                }
+                verified = result.success && runCatching { tool.verify(action.input, result) }.getOrDefault(false)
+                if (verified || !tool.canRetry(action.input) || attempt >= maxRetriesPerStep.coerceIn(0, 10)) break
+                attempt++
             }
             results += result
-
             observer(event(task, index, actions.size, AgentEvent.State.VERIFYING, action.description, result.message))
-            val verified = result.success && runCatching { tool.verify(action.input, result) }.getOrDefault(false)
             if (!verified) {
                 observer(event(task, index, actions.size, AgentEvent.State.FAILED, action.description, "Проверка результата не пройдена."))
                 return results
