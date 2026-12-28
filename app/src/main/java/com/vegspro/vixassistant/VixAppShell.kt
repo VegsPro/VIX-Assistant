@@ -10,6 +10,7 @@ import com.composecraft.ui.buttons.PrimaryGradientButton
 import com.composecraft.ui.layout.SectionHeader
 import com.composecraft.ui.feedback.InfoBanner
 import com.composecraft.ui.chat.ChatBubble
+import com.composecraft.ui.cards.MetricCard
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
@@ -290,7 +291,7 @@ fun AssistantHome(
                             }
                             if (taskRunning) item { Text("${assistantName} выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
                         }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(22.dp)).then(rememberVixGlass(22.dp)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x554D9FFF), RoundedCornerShape(22.dp)).then(rememberVixGlass(22.dp)).imePadding().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted) }
                             BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение ${assistantName}…", color = muted); inner() })
                             IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
@@ -300,7 +301,8 @@ fun AssistantHome(
                 }
                 "history" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Поиск по истории") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                        SectionHeader(title = "Недавние диалоги", actionLabel = "Новый", onActionClick = ::startNew)
+                        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Поиск по истории") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp))
                         val filtered = history.filter { search.isBlank() || it.title.contains(search, true) || it.messages.any { m -> m.text.contains(search, true) } }
                         if (filtered.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Forum, null, tint = muted, modifier = Modifier.size(42.dp)); Text("Пока нет диалогов", color = fg); Button(onClick = ::startNew) { Text("Начать новый диалог") } } }
                         else LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -369,7 +371,7 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.7.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.9.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -389,15 +391,16 @@ fun AssistantHome(
                         Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(48.dp)) }
                         Text("Профиль VIX", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
                         Text("Локальный профиль", color = muted, fontSize = 12.sp)
-                        Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ProfileStat("Диалоги", count.toString(), Modifier.weight(1f), fg, muted)
-                            ProfileStat("Сообщения", totalMessages.toString(), Modifier.weight(1f), fg, muted)
-                            ProfileStat("Голосовые", "—", Modifier.weight(1f), fg, muted)
+                        SectionHeader(title = "Ваша активность", modifier = Modifier.padding(top = 12.dp))
+                        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricCard(label = "Диалоги", value = count.toString(), modifier = Modifier.weight(1f))
+                            MetricCard(label = "Сообщения", value = totalMessages.toString(), modifier = Modifier.weight(1f))
                         }
+                        GlassmorphismCard(title = "VIX Assistant", subtitle = "Ваш персональный голосовой и AI-помощник", modifier = Modifier.padding(top = 6.dp))
                         OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
                         OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth()) { Text("История") }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
-                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.7.0", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.9.0", color = muted, fontSize = 10.sp)
                     }
                 }
             }
