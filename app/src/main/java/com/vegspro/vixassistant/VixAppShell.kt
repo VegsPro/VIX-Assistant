@@ -134,7 +134,10 @@ fun AssistantHome(
             addUiMessage(prefs, history, activeId, messages + UiMessage("user", "📎 " + label, System.currentTimeMillis()), saveHistory) { result -> history = result.first; messages = result.second }
         }
     }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onListen() }
+    var micPermissionDenied by remember { mutableStateOf(false) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { micPermissionDenied = false; onListen() } else micPermissionDenied = true
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) wake = onWakeToggle(true) }
     fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false }
     BackHandler(enabled = page != "voice" || showClear || showElevenLabs || showModel || showAutonomy || deleteId != null || pendingApproval != null) {
@@ -347,8 +350,8 @@ fun AssistantHome(
                                         Modifier.widthIn(max = 330.dp).animateContentSize(spring(stiffness = 420f))
                                             .clip(RoundedCornerShape(15.dp))
                                             .background(if (m.role == "user") Color(0xFF17477D) else Color(0xCC14243B))
-                                            .border(1.dp, if (m.role == "user") Color(0x665DAAFF) else Color(0x334D9FFF), RoundedCornerShape(19.dp))
-                                            .then(rememberVixGlass(19.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
+                                            .border(1.dp, if (m.role == "user") Color(0x665DAAFF) else Color(0x334D9FFF), RoundedCornerShape(15.dp))
+                                            .then(rememberVixGlass(15.dp)).padding(horizontal = 11.dp, vertical = 9.dp)
                                     ) {
                                         Text(m.text, color = fg, fontSize = 13.sp, lineHeight = 18.sp)
                                         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
@@ -500,6 +503,18 @@ fun AssistantHome(
                 }
             }
         }
+        if (micPermissionDenied) AlertDialog(
+            onDismissRequest = { micPermissionDenied = false },
+            title = { Text("Нужен доступ к микрофону") },
+            text = { Text("Разреши VIX Assistant использовать микрофон в настройках Android, иначе голосовой ввод не сможет работать.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    micPermissionDenied = false
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                }) { Text("Открыть настройки") }
+            },
+            dismissButton = { TextButton(onClick = { micPermissionDenied = false }) { Text("Позже") } }
+        )
         if (showElevenLabs) ElevenLabsSettingsDialog(elevenLabsSettings, onDismiss = { showElevenLabs = false }, onSave = { elevenLabsSettings = it; onElevenLabsSettingsChange(it); showElevenLabs = false })
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
