@@ -1,0 +1,25 @@
+package com.vegspro.vixassistant.core.accessibility
+
+import com.vegspro.vixassistant.core.agent.AssistantTool
+import com.vegspro.vixassistant.core.agent.ToolResult
+import org.json.JSONObject
+
+class ScreenAccessibilityTool : AssistantTool {
+    override val id: String = "android.screen_accessibility"
+    override fun isAvailable(): Boolean = VixAccessibilityService.instance() != null
+
+    override fun execute(input: String): ToolResult = runCatching {
+        val service = VixAccessibilityService.instance() ?: error("Сначала включи службу доступности VIX в настройках Android.")
+        val request = JSONObject(input)
+        when (request.optString("operation")) {
+            "inspect" -> ToolResult(true, service.readVisibleText())
+            "tap_text" -> {
+                val target = request.getString("text")
+                ToolResult(service.clickText(target), if (service.clickText(target)) "Нажат элемент: $target" else "Не удалось нажать элемент: $target")
+            }
+            "back" -> ToolResult(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK), "Команда Назад отправлена.")
+            "home" -> ToolResult(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME), "Команда Домой отправлена.")
+            else -> ToolResult(false, "Неизвестная операция экрана.")
+        }
+    }.getOrElse { ToolResult(false, it.message ?: "Ошибка службы доступности.") }
+}
