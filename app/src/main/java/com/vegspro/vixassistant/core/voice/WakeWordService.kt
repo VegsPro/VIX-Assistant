@@ -1,6 +1,9 @@
 package com.vegspro.vixassistant.core.voice
 
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -87,7 +90,9 @@ class WakeWordService : Service() {
                                 command.contains("wi-fi") || command.contains("вайфай") ||
                                 command.contains("bluetooth") || command.contains("блютуз") ||
                                 command.contains("камер")
-                            if (!needsForegroundUi) {
+                            val needsCameraPermission = (command.contains("фонар") || command.contains("вспышк")) &&
+                                ContextCompat.checkSelfPermission(this@WakeWordService, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                            if (!needsForegroundUi && !needsCameraPermission) {
                                 val result = runCatching { LocalCommandExecutor(applicationContext).execute(command) }.getOrNull()
                                 if (result != null && !result.startsWith("Пока не умею")) {
                                     showWakeNotification(phrase, result, alreadyExecuted = true)
