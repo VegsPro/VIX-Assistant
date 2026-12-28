@@ -195,7 +195,7 @@ fun AssistantHome(
             ) { currentPage ->
                 when (currentPage) {
                 "voice" -> {
-                    val isListening = status.contains("слуш", true) || status.contains("распозн", true)
+                    val isListening = status.contains("слуш", true) || status.contains("распозн", true) || status.contains("подключаю микрофон", true) || status.contains("перезапускаю микрофон", true)
                     val orbState = when {
                         isListening -> SiriAnimationState.LISTENING
                         status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
