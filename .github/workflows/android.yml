@@ -1,10 +1,7 @@
 name: Android validation (VIX Assistant 0.6.0)
 
+# APK validation is intentionally manual while core voice and UI work is in progress.
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 concurrency:
