@@ -8,8 +8,12 @@ class ModelClientTest {
         assertEquals("Привет", ModelClient.extractPartialReply("""{"reply":"Привет"""))
     }
 
-    @Test fun decodesJsonEscapesInStreamedReply() {
-        assertEquals("Первая строка\nВторая \"цитата\"", ModelClient.extractPartialReply("""{"reply":"Первая строка\\nВторая \\"цитата\\""""))
+    @Test fun decodesNewlineInStreamedReply() {
+        assertEquals("Первая строка\nВторая", ModelClient.extractPartialReply("""{"reply":"Первая строка\nВторая"""))
+    }
+
+    @Test fun decodesEscapedQuotesInStreamedReply() {
+        assertEquals("Скажи \"привет\"", ModelClient.extractPartialReply("{\\"reply\\":\\"Скажи \\\\"привет\\\\""))
     }
 
     @Test fun ignoresPlannerJsonUntilReplyFieldBegins() {
