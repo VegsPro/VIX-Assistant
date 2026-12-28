@@ -26,6 +26,7 @@ class AssistantEngine(
     termuxTool: TermuxTool,
     notificationStore: NotificationHistoryStore,
     private val approval: ActionApproval,
+    private val onModelReply: (String) -> Unit = {},
     private val observer: (AgentEvent) -> Unit = {}
 ) {
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool()))
@@ -44,7 +45,7 @@ class AssistantEngine(
             val configuration = modelConfig.load()
                 ?: return rememberAnswer("Для этой задачи нужна выбранная модель. Пока могу выполнять встроенные офлайн-команды.")
             val context = memory.read().dropLast(1).takeLast(12).joinToString("\n") { "${it.role}: ${it.text}" }
-            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context) }
+            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, onModelReply) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
