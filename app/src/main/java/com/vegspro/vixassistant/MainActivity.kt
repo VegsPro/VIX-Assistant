@@ -470,7 +470,7 @@ private fun VixTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AssistantHome(
+private fun AssistantHomeLegacy(
     status: String,
     response: String,
     agentLog: List<String>,
