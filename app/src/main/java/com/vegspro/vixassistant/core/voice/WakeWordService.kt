@@ -15,6 +15,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import com.vegspro.vixassistant.MainActivity
+import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 
 /**
  * User-started foreground wake listener.
@@ -79,7 +80,20 @@ class WakeWordService : Service() {
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty()
                         val command = WakePhraseParser.extractCommand(phrase)
-                        if (command != null || WakePhraseParser.isAddressedToVex(phrase)) {
+                        if (command != null) {
+                            val needsForegroundUi = command.startsWith("открой ") ||
+                                command.startsWith("запусти ") || command.contains("таймер") ||
+                                command.contains("музык") || command.contains("настройки") ||
+                                command.contains("wi-fi") || command.contains("вайфай") ||
+                                command.contains("bluetooth") || command.contains("блютуз") ||
+                                command.contains("камер")
+                            if (!needsForegroundUi) {
+                                val result = runCatching { LocalCommandExecutor(applicationContext).execute(command) }.getOrNull()
+                                if (result != null && !result.startsWith("Пока не умею")) {
+                                    showWakeNotification(phrase, result, alreadyExecuted = true)
+                                } else showWakeNotification(phrase)
+                            } else showWakeNotification(phrase)
+                        } else if (WakePhraseParser.isAddressedToVex(phrase)) {
                             showWakeNotification(phrase)
                         }
                         scheduleRestart(if (command != null) 1400 else 500)
@@ -112,9 +126,11 @@ class WakeWordService : Service() {
         }, delay)
     }
 
-    private fun showWakeNotification(utterance: String) {
+    private fun showWakeNotification(utterance: String, result: String? = null, alreadyExecuted: Boolean = false) {
         val open = Intent(this, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_WAKE_UTTERANCE, utterance)
+            putExtra(MainActivity.EXTRA_WAKE_ALREADY_EXECUTED, alreadyExecuted)
+            putExtra(MainActivity.EXTRA_WAKE_RESULT, result)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val openPending = PendingIntent.getActivity(
@@ -122,7 +138,7 @@ class WakeWordService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, buildNotification("Услышал: «$utterance»", openPending))
+        manager.notify(NOTIFICATION_ID, buildNotification(result?.take(120) ?: "Услышал: «$utterance»", openPending))
     }
 
     private fun buildNotification(
