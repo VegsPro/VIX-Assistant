@@ -59,7 +59,7 @@ class ModelClient {
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
-                    rawLines.append(line).append("\\n")
+                    rawLines.append(line).append("\n")
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
                     if (data == "[DONE]") break
