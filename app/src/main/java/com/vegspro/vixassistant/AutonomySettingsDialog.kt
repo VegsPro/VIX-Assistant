@@ -33,7 +33,8 @@ private val toolNames = linkedMapOf(
     "android.termux" to "Команды Termux",
     "android.screen_accessibility" to "Управление экраном",
     "internet.https_get" to "Чтение HTTPS-страниц",
-    "android.notifications" to "Чтение уведомлений"
+    "android.notifications" to "Чтение уведомлений",
+    "android.media_controls" to "Управление музыкой"
 )
 
 private val categoryNames = linkedMapOf(
