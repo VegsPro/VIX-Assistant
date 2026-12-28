@@ -23,9 +23,10 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
         val prompt = "Недавний контекст диалога:\n" + memoryContext + "\n\nТекущий запрос:\n" + request
         val raw = client.completeStreaming(configuration, system, prompt, onReplyUpdate)
         val jsonText = raw.substringAfter("```" + "json", raw).substringBefore("```").trim()
-        val json = JSONObject(jsonText)
+        val json = runCatching { JSONObject(jsonText) }.getOrNull()
+            ?: return TaskPlan(emptyList(), assistantReply = raw.trim().takeIf { it.isNotBlank() } ?: "Я получил ответ, но не смог его разобрать. Повтори запрос.")
         val reply = json.optString("reply").takeIf { it.isNotBlank() }
-        val actions = json.optJSONArray("actions") ?: return TaskPlan(emptyList(), assistantReply = reply)
+        val actions = json.optJSONArray("actions") ?: return TaskPlan(emptyList(), assistantReply = reply ?: raw.trim())
         val planned = (0 until actions.length()).mapNotNull { index ->
             val item = actions.optJSONObject(index) ?: return@mapNotNull null
             val toolId = item.optString("toolId")
