@@ -38,11 +38,13 @@ class WakeWordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            WakeListenerSettings(this).enabled = false
             stopSelf()
             return START_NOT_STICKY
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            WakeListenerSettings(this).enabled = false
             updateNotification("Нет локального распознавания речи на устройстве")
             stopSelf()
             return START_NOT_STICKY
