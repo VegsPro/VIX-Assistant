@@ -38,5 +38,6 @@ class VixNotificationListenerService : NotificationListenerService() {
     companion object {
         @Volatile private var current: VixNotificationListenerService? = null
         fun isConnected(): Boolean = current != null
+        fun instanceOrNull(): VixNotificationListenerService? = current
     }
 }
