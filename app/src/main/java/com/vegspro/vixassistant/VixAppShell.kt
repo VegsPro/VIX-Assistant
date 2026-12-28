@@ -1,6 +1,9 @@
 package com.vegspro.vixassistant
 
 import android.Manifest
+import com.slaviboy.sirianimation.SiriAnimation
+import com.slaviboy.sirianimation.SiriAnimationState
+import com.slaviboy.sirianimation.SiriAnimationStyle
 import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 import com.vegspro.vixassistant.core.policy.ActionCategory
@@ -57,7 +60,7 @@ private data class UiConversation(val id: Long, val title: String, val updated: 
 
 @Composable
 fun AssistantHome(
-    status: String, response: String, agentLog: List<String>, onListen: () -> Unit, onCommand: (String) -> Unit,
+    status: String, response: String, transcript: String, agentLog: List<String>, onListen: () -> Unit, onCommand: (String) -> Unit,
     onWakeToggle: (Boolean) -> Boolean, onConversationToggle: (Boolean) -> Unit,
     initialWakeEnabled: Boolean, initialConversationEnabled: Boolean, initialInterruptEnabled: Boolean,
     initialSoundCues: Boolean, initialSpokenResponses: Boolean, onVoiceOptionChange: (String, Boolean) -> Unit,
@@ -150,8 +153,20 @@ fun AssistantHome(
                         Spacer(Modifier.weight(.45f))
                         Text("ПРИВЕТ. Я ВЕКС.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
                         Text("Чем могу помочь?", color = fg, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-                        AssistantOrb(status, Modifier.size(270.dp))
-                        Text(status, color = UiBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        val orbState = when {
+                            status.contains("слуш", true) || status.contains("распозн", true) -> SiriAnimationState.LISTENING
+                            status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
+                            status.contains("говор", true) -> SiriAnimationState.SPEAKING
+                            else -> SiriAnimationState.IDLE
+                        }
+                        Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                            SiriAnimation(
+                                style = SiriAnimationStyle.ORB,
+                                state = orbState,
+                                modifier = Modifier.size(280.dp)
+                            )
+                        }
+                        Text(if (transcript.isNotBlank()) transcript else status, color = if (transcript.isNotBlank()) fg else UiBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
                         Text(response, color = fg, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
                         if (agentLog.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(UiCard).padding(12.dp)) {
                             Text("АКТИВНОСТЬ VIX", color = UiBlue, fontSize = 10.sp, letterSpacing = 1.2.sp)
