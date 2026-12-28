@@ -20,7 +20,10 @@ class AutonomySettingsStore(context: Context) {
         ActionCategory.entries.mapNotNull { category ->
             val policy = preferences.getString("category:${category.name}", null)
                 ?.let { runCatching { ActionPolicy.valueOf(it) }.getOrNull() }
-            policy?.let { category to it }
+            policy?.let { safePolicy ->
+                val enforced = if (category == ActionCategory.HIGHLY_DESTRUCTIVE && safePolicy == ActionPolicy.ALLOW_AUTOMATICALLY) ActionPolicy.ASK_EVERY_TIME else safePolicy
+                category to enforced
+            }
         }.toMap()
 
     fun setCategoryOverrides(overrides: Map<ActionCategory, ActionPolicy>) {
