@@ -28,6 +28,7 @@ class WakeWordService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
     private var restarting = false
+    private var stopped = false
 
     override fun onCreate() {
         super.onCreate()
@@ -51,7 +52,7 @@ class WakeWordService : Service() {
     }
 
     private fun startListening() {
-        if (listening || restarting || isDestroyed) return
+        if (listening || restarting || stopped) return
         try {
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
@@ -105,7 +106,7 @@ class WakeWordService : Service() {
         restarting = true
         handler.postDelayed({
             restarting = false
-            if (!isDestroyed) startListening()
+            if (!stopped) startListening()
         }, delay)
     }
 
@@ -133,12 +134,12 @@ class WakeWordService : Service() {
         )
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentTitle("VIX Assistant • Векс")
                 .setContentText(message)
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
-                .addAction(Notification.Action.Builder(null, "Выключить", stopPending).build())
+                .addAction(android.R.drawable.ic_media_pause, "Выключить", stopPending)
                 .build()
         } else {
             @Suppress("DEPRECATION")
@@ -171,6 +172,7 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        stopped = true
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -179,11 +181,6 @@ class WakeWordService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    private val isDestroyed: Boolean
-        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) isFinishingCompat() else false
-
-    private fun isFinishingCompat(): Boolean = false
 
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
