@@ -1,0 +1,323 @@
+package com.vegspro.vixassistant
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.slaviboy.sirianimation.SiriAnimation
+import com.slaviboy.sirianimation.SiriAnimationState
+import com.slaviboy.sirianimation.SiriAnimationStyle
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val UiBg = Color(0xFF050A13)
+private val UiCard = Color(0xCC101D31)
+private val UiBlue = Color(0xFF438FFF)
+private val UiMuted = Color(0xFF91A6C5)
+
+private data class UiMessage(val role: String, val text: String, val time: Long)
+private data class UiConversation(val id: Long, val title: String, val updated: Long, val messages: List<UiMessage>)
+
+@Composable
+fun AssistantHome(
+    status: String, response: String, agentLog: List<String>, onListen: () -> Unit, onCommand: (String) -> Unit,
+    onWakeToggle: (Boolean) -> Boolean, onConversationToggle: (Boolean) -> Unit,
+    initialWakeEnabled: Boolean, initialConversationEnabled: Boolean, initialInterruptEnabled: Boolean,
+    initialSoundCues: Boolean, initialSpokenResponses: Boolean, onVoiceOptionChange: (String, Boolean) -> Unit,
+    modelConfiguration: ModelConfiguration?, onSaveModel: (ModelConfiguration) -> Unit,
+    initialAutonomyMode: AutonomyMode, initialToolSettings: Map<String, Boolean>,
+    initialCategoryOverrides: Map<ActionCategory, ActionPolicy>, initialMaxRetries: Int,
+    onSaveAutonomy: (AutonomyMode, Map<String, Boolean>, Map<ActionCategory, ActionPolicy>, Int) -> Unit,
+    workspaceConfigured: Boolean, onWorkspaceSelected: (Uri) -> Unit,
+    onClearMemory: () -> Unit, onClearNotifications: () -> Unit,
+    pendingApproval: PlannedAction?, onApprovalDecision: (Boolean) -> Unit,
+    taskRunning: Boolean, onCancelTask: () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
+    var page by remember { mutableStateOf("voice") }
+    var settingsPage by remember { mutableStateOf("root") }
+    var draft by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    var activeId by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var messages by remember { mutableStateOf(emptyList<UiMessage>()) }
+    var history by remember { mutableStateOf(readUiHistory(prefs)) }
+    var showMore by remember { mutableStateOf(false) }
+    var showModel by remember { mutableStateOf(false) }
+    var showAutonomy by remember { mutableStateOf(false) }
+    var showClear by remember { mutableStateOf(false) }
+    var deleteId by remember { mutableStateOf<Long?>(null) }
+    var lastResponse by remember { mutableStateOf(response) }
+    var theme by remember { mutableStateOf(prefs.getString("theme", "dark") ?: "dark") }
+    var voice by remember { mutableStateOf(prefs.getString("voice", "Системный") ?: "Системный") }
+    var speed by remember { mutableFloatStateOf(prefs.getFloat("speed", 1f)) }
+    var fontSize by remember { mutableFloatStateOf(prefs.getFloat("font", 1f)) }
+    var speech by remember { mutableStateOf(initialSpokenResponses) }
+    var sounds by remember { mutableStateOf(initialSoundCues) }
+    var vibration by remember { mutableStateOf(prefs.getBoolean("vibration", true)) }
+    var saveHistory by remember { mutableStateOf(prefs.getBoolean("history", true)) }
+    var wake by remember { mutableStateOf(initialWakeEnabled) }
+    var continuous by remember { mutableStateOf(initialConversationEnabled) }
+    var interrupt by remember { mutableStateOf(initialInterruptEnabled) }
+    var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
+    val workspacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) onWorkspaceSelected(uri) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val label = uri.lastPathSegment?.substringAfterLast(':') ?: "Прикреплённый файл"
+            addUiMessage(prefs, history, activeId, messages + UiMessage("user", "📎 " + label, System.currentTimeMillis()), saveHistory) { history = it; messages = it.second }
+        }
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onListen() }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) wake = onWakeToggle(true) }
+    fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false }
+    fun send() {
+        val value = draft.trim()
+        if (value.isBlank()) return
+        val next = messages + UiMessage("user", value, System.currentTimeMillis())
+        addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
+        draft = ""
+        onCommand(value)
+    }
+    LaunchedEffect(response) {
+        if (response.isNotBlank() && response != lastResponse) {
+            lastResponse = response
+            if (messages.lastOrNull()?.role == "user") {
+                val next = messages + UiMessage("assistant", response, System.currentTimeMillis())
+                addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
+            }
+        }
+    }
+    val fg = if (theme == "light") Color(0xFF101A2B) else Color.White
+    val muted = if (theme == "light") Color(0xFF526783) else UiMuted
+    MaterialTheme(colorScheme = if (theme == "light") lightColorScheme(primary = UiBlue) else darkColorScheme(primary = UiBlue, background = UiBg, surface = UiCard)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (theme == "light") Color(0xFFDCE8F8) else Color(0xFF0A1930), if (theme == "light") Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars)) {
+            if (page != "voice") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
+                    Column(Modifier.weight(1f)) {
+                        Text(when(page) { "chat" -> "Диалог"; "history" -> "История"; "settings" -> if (settingsPage == "root") "Настройки" else settingsPage; else -> "Профиль" }, color = fg, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text("VIX ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                    }
+                    if (page == "chat") IconButton(onClick = { showMore = !showMore }) { Icon(Icons.Default.MoreVert, null, tint = fg) }
+                    if (page == "history") TextButton(onClick = { startNew() }) { Icon(Icons.Default.Add, null); Text("Новый") }
+                }
+            }
+            when (page) {
+                "voice" -> {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text("VIX", color = fg, fontSize = 27.sp, fontWeight = FontWeight.Bold); Text("VOICE ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 2.sp) }
+                            IconButton(onClick = { page = "profile" }) { Icon(Icons.Default.AccountCircle, "Профиль", tint = fg) }
+                            IconButton(onClick = { page = "settings"; settingsPage = "root" }) { Icon(Icons.Default.Settings, "Настройки", tint = fg) }
+                        }
+                        Spacer(Modifier.weight(.45f))
+                        Text("ПРИВЕТ. Я ВЕКС.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                        Text("Чем могу помочь?", color = fg, fontSize = 25.sp, fontWeight = FontWeight.Medium)
+                        val siriState = when {
+                            status.contains("слуш", true) || status.contains("распозна", true) -> SiriAnimationState.LISTENING
+                            status.contains("обрабаты", true) || status.contains("план", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
+                            status.contains("говор", true) || status.contains("отвеч", true) -> SiriAnimationState.SPEAKING
+                            else -> SiriAnimationState.IDLE
+                        }
+                        SiriAnimation(style = SiriAnimationStyle.ORB, state = siriState, modifier = Modifier.size(270.dp))
+                        Text(status, color = UiBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(response, color = fg, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 4, modifier = Modifier.padding(top = 12.dp))
+                        if (agentLog.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(UiCard).padding(12.dp)) {
+                            Text("АКТИВНОСТЬ VIX", color = UiBlue, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                            agentLog.takeLast(3).forEach { Text(it, color = muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
+                        }
+                        if (taskRunning) TextButton(onClick = onCancelTask) { Text("Остановить задачу") }
+                        Spacer(Modifier.weight(.7f))
+                        Box(Modifier.size(76.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF69C9FF)))).clickable {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(34.dp)) }
+                        Text(if (siriState == SiriAnimationState.LISTENING) "Слушаю…" else "Нажмите, чтобы говорить", color = muted, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp, bottom = 14.dp))
+                        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            TextButton(onClick = { page = "chat" }) { Icon(Icons.Default.Chat, null); Text("Чат") }
+                            TextButton(onClick = { page = "history" }) { Icon(Icons.Default.History, null); Text("История") }
+                            TextButton(onClick = { showClear = true }) { Icon(Icons.Default.DeleteOutline, null); Text("Очистить") }
+                        }
+                    }
+                }
+                "chat" -> {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+                        AnimatedVisibility(showMore) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(UiCard), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                TextButton(onClick = { showMore = false; showClear = true }) { Text("Очистить") }
+                                TextButton(onClick = { showMore = false; page = "history" }) { Text("История") }
+                                TextButton(onClick = { showMore = false; page = "settings"; settingsPage = "root" }) { Text("Настройки") }
+                            }
+                        }
+                        if (messages.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.AutoAwesome, null, tint = UiBlue, modifier = Modifier.size(42.dp)); Text("Начнём диалог", color = fg, fontSize = 22.sp); Text("Напиши сообщение или переключись на голос.", color = muted, fontSize = 12.sp) }
+                        } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            items(messages) { m ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
+                                    Column(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(18.dp)).background(if (m.role == "user") Color(0xFF153C70) else UiCard).padding(12.dp)) {
+                                        Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 20.sp)
+                                        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                                    }
+                                }
+                            }
+                            if (taskRunning) item { Text("VIX выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(22.dp)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted) }
+                            BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение VIX…", color = muted); inner() })
+                            IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
+                            IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = UiBlue) }
+                        }
+                    }
+                }
+                "history" -> {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Поиск по истории") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                        val filtered = history.filter { search.isBlank() || it.title.contains(search, true) || it.messages.any { m -> m.text.contains(search, true) } }
+                        if (filtered.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Forum, null, tint = muted, modifier = Modifier.size(42.dp)); Text("Пока нет диалогов", color = fg); Button(onClick = ::startNew) { Text("Начать новый диалог") } } }
+                        else LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(filtered, key = { it.id }) { item ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(UiCard).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.ChatBubbleOutline, null, tint = UiBlue)
+                                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(item.title, color = fg, maxLines = 1, fontWeight = FontWeight.Medium); Text(item.messages.lastOrNull()?.text.orEmpty(), color = muted, fontSize = 11.sp, maxLines = 1); Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date(item.updated)), color = muted, fontSize = 9.sp) }
+                                    IconButton(onClick = { deleteId = item.id }) { Icon(Icons.Default.DeleteOutline, null, tint = muted) }
+                                }
+                            }
+                        }
+                    }
+                }
+                "settings" -> {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState())) {
+                        if (settingsPage == "root") {
+                            listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
+                                val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.Info, Icons.Default.Memory)
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(17.dp)).background(UiCard).clickable { settingsPage = label }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icons[index], null, tint = UiBlue); Text(label, color = fg, modifier = Modifier.weight(1f).padding(start = 12.dp)); Icon(Icons.Default.ChevronRight, null, tint = muted) }
+                            }
+                        } else when(settingsPage) {
+                            "Голос" -> {
+                                Text("Голос ассистента", color = fg, fontWeight = FontWeight.SemiBold)
+                                listOf("Системный", "Мужской", "Женский", "Нейтральный").forEach { v -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(voice == v, { voice = v; prefs.edit().putString("voice", v).apply() }); Text(v, color = fg) } }
+                                Text("Скорость речи", color = fg); Slider(speed, { speed = it; prefs.edit().putFloat("speed", it).apply() }, valueRange = .6f..1.6f)
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Озвучивать ответы", color = fg, modifier = Modifier.weight(1f)); Switch(speech, { speech = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SPEECH, it) }) }
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Фоновое пробуждение «Векс»", color = fg, modifier = Modifier.weight(1f)); Switch(wake, { enabled -> if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else wake = onWakeToggle(enabled) }) }
+                            }
+                            "Внешний вид" -> {
+                                Text("Тема оформления", color = fg)
+                                listOf("dark" to "Тёмная", "light" to "Светлая", "system" to "Системная").forEach { (key, label) -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(theme == key, { theme = key; prefs.edit().putString("theme", key).apply() }); Text(label, color = fg) } }
+                                Text("Размер шрифта", color = fg); Slider(fontSize, { fontSize = it; prefs.edit().putFloat("font", it).apply() }, valueRange = .85f..1.25f)
+                                Text("Плавные анимации включены", color = muted, fontSize = 12.sp)
+                            }
+                            "Уведомления" -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Вибрация", color = fg, modifier = Modifier.weight(1f)); Switch(vibration, { vibration = it; prefs.edit().putBoolean("vibration", it).apply() }) }
+                                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Системные уведомления Android") }
+                            }
+                            "Приватность" -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Хранить историю диалогов", color = fg, modifier = Modifier.weight(1f)); Switch(saveHistory, { saveHistory = it; prefs.edit().putBoolean("history", it).apply() }) }
+                                Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
+                                Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
+                            }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Версия 0.5.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "ИИ и автономность" -> {
+                                Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
+                                OutlinedButton(onClick = { showModel = true }, modifier = Modifier.fillMaxWidth()) { Text("Настройки ИИ-модели") }
+                                OutlinedButton(onClick = { showAutonomy = true }, modifier = Modifier.fillMaxWidth()) { Text("Автономность и разрешения") }
+                                OutlinedButton(onClick = { workspacePicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(if (workspaceConfigured) "Изменить рабочую папку" else "Выбрать рабочую папку") }
+                                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к уведомлениям") }
+                                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к экрану") }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val count = history.size
+                    val totalMessages = history.sumOf { it.messages.size }
+                    Column(Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(20.dp))
+                        Box(Modifier.size(90.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(48.dp)) }
+                        Text("Пользователь VIX", color = fg, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                        Text("Локальный профиль", color = muted, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProfileStat("Диалоги", count.toString(), Modifier.weight(1f), fg, muted)
+                            ProfileStat("Сообщения", totalMessages.toString(), Modifier.weight(1f), fg, muted)
+                            ProfileStat("Голосовые", "—", Modifier.weight(1f), fg, muted)
+                        }
+                        OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
+                        OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth()) { Text("История") }
+                        TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
+                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.5.0", color = muted, fontSize = 10.sp)
+                    }
+                }
+            }
+            if (page != "settings") NavigationBar(containerColor = Color(0xEE0B1424)) {
+                listOf(Triple("voice", Icons.Default.Mic, "Голос"), Triple("chat", Icons.Default.Chat, "Чат"), Triple("history", Icons.Default.History, "История"), Triple("profile", Icons.Default.Person, "Профиль")).forEach { (route, icon, label) ->
+                    NavigationBarItem(selected = page == route, onClick = { page = route }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 9.sp) })
+                }
+            }
+        }
+        if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
+        if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
+        if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
+        if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
+        if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { Button(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { Button(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
+    }
+}
+
+@Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
+}
+private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
+    val root = JSONArray(prefs.getString("history_json", "[]"))
+    (0 until root.length()).map { i ->
+        val c = root.getJSONObject(i); val a = c.getJSONArray("messages")
+        UiConversation(c.getLong("id"), c.getString("title"), c.getLong("updated"), (0 until a.length()).map { j -> val m = a.getJSONObject(j); UiMessage(m.getString("role"), m.getString("text"), m.getLong("time")) })
+    }
+}.getOrDefault(emptyList())
+private fun writeUiHistory(prefs: android.content.SharedPreferences, list: List<UiConversation>) {
+    val root = JSONArray()
+    list.forEach { c -> val a = JSONArray(); c.messages.forEach { a.put(JSONObject().put("role", it.role).put("text", it.text).put("time", it.time)) }; root.put(JSONObject().put("id", c.id).put("title", c.title).put("updated", c.updated).put("messages", a)) }
+    prefs.edit().putString("history_json", root.toString()).apply()
+}
+private fun addUiMessage(prefs: android.content.SharedPreferences, old: List<UiConversation>, id: Long, msgs: List<UiMessage>, enabled: Boolean, done: (Pair<List<UiConversation>, List<UiMessage>>) -> Unit) {
+    if (!enabled) { done(old to msgs); return }
+    val title = msgs.firstOrNull { it.role == "user" }?.text?.take(48) ?: "Новый диалог"
+    val updated = (old.filterNot { it.id == id } + UiConversation(id, title, System.currentTimeMillis(), msgs)).sortedByDescending { it.updated }.take(100)
+    writeUiHistory(prefs, updated)
+    done(updated to msgs)
+}
