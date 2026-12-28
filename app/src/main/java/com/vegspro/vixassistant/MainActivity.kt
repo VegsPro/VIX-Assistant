@@ -271,7 +271,9 @@ class MainActivity : ComponentActivity() {
         interruptRecognizerActive = false
         textToSpeech?.stop()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            recognitionRequested = false
             statusText = "Нужно разрешение на микрофон"
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
             return
         }
         // Use Android's default recognition service for interactive speech.
@@ -412,6 +414,16 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Handled for the first offline MVP permission flow")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 409) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startOfflineListening()
+            } else {
+                recognitionRequested = false
+                statusText = "Доступ к микрофону не предоставлен"
+                responseText = "Разреши VIX Assistant использовать микрофон в настройках Android."
+            }
+            return
+        }
         val pending = pendingTorchCommand
         if (requestCode == 410 && pending != null) {
             pendingTorchCommand = null
