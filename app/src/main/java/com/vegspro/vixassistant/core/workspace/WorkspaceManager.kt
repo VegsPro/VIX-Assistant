@@ -13,7 +13,7 @@ class WorkspaceManager(private val context: Context) {
     fun isConfigured(): Boolean = treeUri() != null
 
     fun listFiles(): String {
-        val tree = root() ?: return "Сначала выбери папку рабочего пространства."
+        val tree = root() ?: error("Рабочая папка не подключена или разрешение доступа потеряно.")
         return tree.listFiles().sortedBy { it.name?.lowercase().orEmpty() }.joinToString("\n") { file ->
             (if (file.isDirectory) "[ПАПКА] " else "[ФАЙЛ] ") + (file.name ?: "(без имени)")
         }.ifBlank { "Папка пуста." }
@@ -42,7 +42,7 @@ class WorkspaceManager(private val context: Context) {
             "Недопустимое имя файла."
         }
         require(content.toByteArray(Charsets.UTF_8).size <= 1_048_576) { "Размер текста превышает 1 МБ." }
-        val tree = root() ?: return "Сначала выбери папку рабочего пространства."
+        val tree = root() ?: error("Рабочая папка не подключена или разрешение доступа потеряно.")
         val existing = tree.findFile(safeName)
         val target = existing ?: tree.createFile("text/plain", safeName) ?: error("Не удалось создать файл.")
         require(target.isFile) { "Имя занято папкой." }
