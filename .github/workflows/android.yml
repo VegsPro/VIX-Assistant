@@ -1,4 +1,4 @@
-name: Android validation
+name: Android validation (VIX Assistant 0.5.0)
 
 on:
   push:
