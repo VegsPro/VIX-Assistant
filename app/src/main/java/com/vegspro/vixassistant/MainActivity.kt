@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSpeech: String? = null
     private var ttsSpeaking = false
     private var recognitionRequested = false
+    private var recognitionAttemptId = 0
     private var lastSpokenText = ""
     private var interruptRecognizerActive = false
     private var interruptMonitorRetries = 0
@@ -276,6 +277,16 @@ class MainActivity : ComponentActivity() {
         // Use Android's default recognition service for interactive speech.
         // On-device availability does not guarantee that the Russian language pack is installed.
         statusText = "Подключаю микрофон..."
+        val attemptId = ++recognitionAttemptId
+        mainHandler.postDelayed({
+            if (attemptId == recognitionAttemptId && recognitionRequested && statusText == "Подключаю микрофон...") {
+                recognitionRequested = false
+                recognizer?.let { stalled -> runCatching { stalled.cancel(); stalled.destroy() } }
+                recognizer = null
+                statusText = "Android не ответил на запрос микрофона"
+                responseText = "Проверь доступ к микрофону и службу распознавания речи Android."
+            }
+        }, 6500L)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             recognitionRequested = false
             statusText = "Служба распознавания недоступна"
@@ -286,12 +297,13 @@ class MainActivity : ComponentActivity() {
             recognizer?.let { old -> runCatching { old.cancel(); old.destroy() } }
             recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { partialTranscript = ""; statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
+                    override fun onReadyForSpeech(params: Bundle?) { recognitionAttemptId++; partialTranscript = ""; statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onBeginningOfSpeech() { statusText = "Распознаю речь..."; partialTranscript = ""; playVoiceCue(ToneGenerator.TONE_PROP_BEEP) }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() { statusText = "Обрабатываю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onError(error: Int) {
+                        recognitionAttemptId++
                         recognizer?.let { failed -> runCatching { failed.destroy() } }
                         recognizer = null
                         val (message, delay) = when (error) {
@@ -316,6 +328,7 @@ class MainActivity : ComponentActivity() {
                         }, delay)
                     }
                     override fun onResults(results: Bundle?) {
+                        recognitionAttemptId++
                         recognitionRequested = false
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                         partialTranscript = heard
@@ -350,6 +363,7 @@ class MainActivity : ComponentActivity() {
                 speech.startListening(intent)
             }
         } catch (e: Exception) {
+            recognitionAttemptId++
             recognitionRequested = false
             recognizer?.let { failed -> runCatching { failed.destroy() } }
             recognizer = null
