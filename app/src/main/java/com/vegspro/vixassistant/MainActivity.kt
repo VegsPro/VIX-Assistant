@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
+import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
 private val Night = Color(0xFF070B14)
@@ -64,9 +65,43 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand)
+                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake)
             }
         }
+    }
+
+
+    private fun setBackgroundWake(enabled: Boolean) {
+        if (enabled) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                statusText = "Сначала разреши доступ к микрофону"
+                return
+            }
+            if (!isOfflineRecognitionAvailable()) {
+                statusText = "Фоновое пробуждение недоступно"
+                responseText = "Нужен встроенный локальный распознаватель речи Android 12 или новее."
+                return
+            }
+            try {
+                ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+                statusText = "Фоновое ожидание фразы «Векс» включено"
+            } catch (_: Exception) {
+                statusText = "Android не разрешил запустить фоновый микрофон"
+            }
+        } else {
+            stopService(Intent(this, WakeWordService::class.java))
+            statusText = "Фоновое ожидание выключено"
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
+    }
+
+    companion object {
+        const val EXTRA_WAKE_UTTERANCE = "com.vegspro.vixassistant.extra.WAKE_UTTERANCE"
     }
 
     private fun isOfflineRecognitionAvailable(): Boolean =
@@ -79,7 +114,7 @@ class MainActivity : ComponentActivity() {
         }
         if (!isOfflineRecognitionAvailable()) {
             statusText = "Нет локального распознавания"
-            responseText = "Установи офлайн-пакет распознавания речи в настройках Android. VEX не переключается на облачное распознавание."
+            responseText = "Установи офлайн-пакет распознавания речи в настройках Android. Векс не переключается на облачное распознавание."
             return
         }
         try {
@@ -189,12 +224,23 @@ private fun AssistantHome(
     status: String,
     response: String,
     onListen: () -> Unit,
-    onCommand: (String) -> Unit
+    onCommand: (String) -> Unit,
+    onWakeToggle: (Boolean) -> Unit
 ) {
     var command by remember { mutableStateOf("") }
+    var wakeEnabled by remember { mutableStateOf(false) }
+    var waitingForWakePermission by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onListen()
+        if (granted) {
+            if (waitingForWakePermission) {
+                onWakeToggle(true)
+                wakeEnabled = true
+                waitingForWakePermission = false
+            } else onListen()
+        } else {
+            waitingForWakePermission = false
+        }
     }
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(
@@ -240,6 +286,25 @@ private fun AssistantHome(
                 Button(onClick = { onCommand(command); command = "" }, enabled = command.isNotBlank(), shape = RoundedCornerShape(18.dp)) {
                     Text("Выполнить")
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = {
+                    if (wakeEnabled) {
+                        onWakeToggle(false)
+                        wakeEnabled = false
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        onWakeToggle(true)
+                        wakeEnabled = true
+                    } else {
+                        waitingForWakePermission = true
+                        permission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text(if (wakeEnabled) "Выключить фоновое пробуждение" else "Включить фоновое пробуждение")
             }
             Spacer(Modifier.height(14.dp))
             Text("ОФЛАЙН • БЕЗ ОБЛАЧНОГО ИИ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
