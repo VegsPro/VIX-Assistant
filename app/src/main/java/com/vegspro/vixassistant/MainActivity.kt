@@ -237,11 +237,22 @@ private fun AssistantHome(
     var wakeEnabled by remember { mutableStateOf(false) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) wakeEnabled = onWakeToggle(true)
+    }
+    val requestWakeEnable: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            wakeEnabled = onWakeToggle(true)
+        }
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             if (waitingForWakePermission) {
-                wakeEnabled = onWakeToggle(true)
                 waitingForWakePermission = false
+                requestWakeEnable()
             } else onListen()
         } else {
             waitingForWakePermission = false
@@ -299,7 +310,7 @@ private fun AssistantHome(
                         onWakeToggle(false)
                         wakeEnabled = false
                     } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        wakeEnabled = onWakeToggle(true)
+                        requestWakeEnable()
                     } else {
                         waitingForWakePermission = true
                         permission.launch(Manifest.permission.RECORD_AUDIO)
