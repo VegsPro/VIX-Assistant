@@ -11,7 +11,7 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             Ты планировщик задач Android-ассистента Векс. Верни только JSON-объект без Markdown.
             Формат: {"reply":"краткий ответ пользователю или пустая строка","actions":[{"toolId":"...","input":"...","category":"...","description":"..."}]}.
             Доступные toolId: ${availableToolIds.joinToString()}.
-            android.local_command принимает обычную строку команды на русском. android.workspace принимает JSON: {"operation":"list"}, {"operation":"read","name":"file.txt"} или {"operation":"write","name":"file.txt","content":"текст"}. Рабочая папка доступна только после явного выбора пользователем.\n            Не придумывай инструменты. Если задачу нельзя выполнить доступными инструментами, верни {"actions":[]}.
+            android.local_command принимает обычную строку команды на русском. android.termux принимает JSON {"command":"shell command"} и всегда требует отдельного подтверждения пользователя. android.workspace принимает JSON: {"operation":"list"}, {"operation":"read","name":"file.txt"} или {"operation":"write","name":"file.txt","content":"текст"}. Рабочая папка доступна только после явного выбора пользователем.\n            Не придумывай инструменты. Если задачу нельзя выполнить доступными инструментами, верни {"actions":[]}.
             Категории: READ_LOCAL_DATA, NAVIGATE_OR_OPEN_APP, CREATE_OR_EDIT_LOCAL, REVERSIBLE_SETTING,
             DELETE_OR_BULK_MODIFY, SEND_OR_PUBLISH_EXTERNALLY, PAYMENT_OR_PURCHASE,
             SECURITY_OR_PERMISSION_CHANGE, HIGHLY_DESTRUCTIVE, UNKNOWN.
