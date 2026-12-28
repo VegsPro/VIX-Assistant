@@ -8,7 +8,7 @@ import org.json.JSONObject
 class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
     fun cancel() = client.cancelCurrentRequest()
 
-    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = ""): TaskPlan {
+    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = "", onReplyUpdate: (String) -> Unit = {}): TaskPlan {
         val system = """
             Ты планировщик задач Android-ассистента Векс. Верни только JSON-объект без Markdown.
             Формат: {"reply":"краткий ответ пользователю или пустая строка","actions":[{"toolId":"...","input":"...","category":"...","description":"..."}]}.
@@ -21,7 +21,7 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             всегда должны получить соответствующую категорию, не маскируй их под безопасные.
         """.trimIndent()
         val prompt = "Недавний контекст диалога:\n" + memoryContext + "\n\nТекущий запрос:\n" + request
-        val raw = client.complete(configuration, system, prompt)
+        val raw = client.completeStreaming(configuration, system, prompt, onReplyUpdate)
         val jsonText = raw.substringAfter("```" + "json", raw).substringBefore("```").trim()
         val json = JSONObject(jsonText)
         val reply = json.optString("reply").takeIf { it.isNotBlank() }
