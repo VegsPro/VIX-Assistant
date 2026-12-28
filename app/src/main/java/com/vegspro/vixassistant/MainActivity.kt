@@ -144,11 +144,12 @@ class MainActivity : ComponentActivity() {
                 return false
             }
             try {
-                ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
                 wakeSettings.enabled = true
+                ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
                 statusText = "Фоновое ожидание фразы «Векс» включено"
                 return true
             } catch (_: Exception) {
+                wakeSettings.enabled = false
                 statusText = "Android не разрешил запустить фоновый микрофон"
                 return false
             }
