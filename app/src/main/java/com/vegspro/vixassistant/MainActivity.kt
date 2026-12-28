@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var executor: LocalCommandExecutor
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
-    private var pendingTorchCommand = false
+    private var pendingTorchCommand: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,9 +111,17 @@ class MainActivity : ComponentActivity() {
             statusText = "Готов"
             return
         }
+        executeLocalCommand(command)
+    }
+
+    private fun processTypedCommand(command: String) {
+        executeLocalCommand(command.trim())
+    }
+
+    private fun executeLocalCommand(command: String) {
         if ((command.contains("фонар") || command.contains("вспышк")) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            pendingTorchCommand = true
+            pendingTorchCommand = command
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
             statusText = "Нужно разрешение камеры для фонарика"
             return
@@ -125,10 +133,11 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Handled for the first offline MVP permission flow")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 410 && pendingTorchCommand) {
-            pendingTorchCommand = false
+        val pending = pendingTorchCommand
+        if (requestCode == 410 && pending != null) {
+            pendingTorchCommand = null
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                responseText = executor.execute("включи фонарик")
+                responseText = executor.execute(pending)
                 statusText = "Команда обработана локально"
             } else {
                 responseText = "Без разрешения камеры я не могу управлять фонариком."
