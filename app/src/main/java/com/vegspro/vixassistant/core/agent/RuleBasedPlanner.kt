@@ -10,6 +10,10 @@ class RuleBasedPlanner {
         if (text.isEmpty()) return TaskPlan(emptyList())
         val normalized = text.lowercase()
 
+        if (normalized.startsWith("выполни в termux ")) {
+            val shellCommand = text.substringAfter("выполни в termux ").trim()
+            if (shellCommand.isNotBlank()) return TaskPlan(listOf(PlannedAction("android.termux", JSONObject().put("command", shellCommand).toString(), ActionCategory.UNKNOWN, "Выполнить команду в Termux")))
+        }
         if (normalized in listOf("покажи файлы", "список файлов", "покажи файлы в папке", "список файлов в рабочей папке")) {
             return workspaceAction(JSONObject().put("operation", "list"), ActionCategory.READ_LOCAL_DATA, "Показать файлы рабочего пространства")
         }
