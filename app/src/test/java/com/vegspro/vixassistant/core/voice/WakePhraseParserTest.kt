@@ -28,4 +28,11 @@ class WakePhraseParserTest {
     @Test fun ignoresUtteranceWithoutWakeWord() {
         assertNull(WakePhraseParser.extractCommand("включи музыку"))
     }
+
+    @Test fun recognizesWakeAddressOnlyAtTheBeginning() {
+        org.junit.Assert.assertTrue(WakePhraseParser.isAddressedToVex("Эй, Векс, открой настройки"))
+        org.junit.Assert.assertFalse(WakePhraseParser.isAddressedToVex("включи музыку"))
+        org.junit.Assert.assertFalse(WakePhraseParser.isAddressedToVex("я слышал слово Векс вчера"))
+    }
+
 }
