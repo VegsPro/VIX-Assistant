@@ -51,7 +51,7 @@ class AssistantEngine(
         if (cancelRequested) return rememberAnswer("Задача остановлена пользователем.")
         if (plan.actions.isEmpty()) return rememberAnswer(plan.assistantReply ?: "Не нашёл безопасный способ выполнить эту задачу доступными инструментами.")
         val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }.toSet()
-        val settings = AutonomySettings(mode = autonomyStore.mode, categoryOverrides = autonomyStore.categoryOverrides(), enabledTools = enabled, requireVerification = true)
+        val settings = AutonomySettings(mode = autonomyStore.mode, categoryOverrides = autonomyStore.categoryOverrides(), enabledTools = enabled, maxRetriesPerStep = autonomyStore.maxRetriesPerStep, requireVerification = true)
         val coordinator = TaskCoordinator(
             registry = registry,
             policy = AutonomyPolicy(settings),
