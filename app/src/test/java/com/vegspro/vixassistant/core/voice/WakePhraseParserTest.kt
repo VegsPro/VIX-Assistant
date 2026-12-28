@@ -17,6 +17,14 @@ class WakePhraseParserTest {
         assertNull(WakePhraseParser.extractCommand("Привет, Векс"))
     }
 
+    @Test fun acceptsWakeWordWithColonAndRepeatedPunctuation() {
+        assertEquals("поставь таймер на 5 минут", WakePhraseParser.extractCommand("Векс:!!! поставь таймер на 5 минут"))
+    }
+
+    @Test fun acceptsWakeWordAtEndWithTrailingWhitespace() {
+        assertNull(WakePhraseParser.extractCommand("Эй, Векс   "))
+    }
+
     @Test fun ignoresUtteranceWithoutWakeWord() {
         assertNull(WakePhraseParser.extractCommand("включи музыку"))
     }
