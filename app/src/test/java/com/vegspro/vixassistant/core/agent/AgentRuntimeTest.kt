@@ -46,6 +46,24 @@ class AgentRuntimeTest {
         assertTrue(result.single().success)
     }
 
+    @Test fun retrySafeToolRetriesOnlyWithinConfiguredLimit() {
+        val tool = object : AssistantTool {
+            override val id = "retry"
+            var attempts = 0
+            override fun isAvailable() = true
+            override fun execute(input: String): ToolResult {
+                attempts++
+                return ToolResult(attempts >= 3, if (attempts >= 3) "ok" else "temporary error")
+            }
+            override fun canRetry(input: String) = true
+        }
+        val policy = AutonomyPolicy(AutonomySettings(mode = AutonomyMode.HIGH, enabledTools = setOf("retry")))
+        val coordinator = TaskCoordinator(ToolRegistry(listOf(tool)), policy, ActionApproval { true }, maxRetriesPerStep = 2)
+        val result = coordinator.run(AgentTask("4", "retry"), TaskPlan(listOf(PlannedAction("retry", "x", ActionCategory.READ_LOCAL_DATA, "Read"))))
+        assertEquals(3, tool.attempts)
+        assertTrue(result.single().success)
+    }
+
     @Test fun planLengthIsBounded() {
         val tool = FakeTool()
         val policy = AutonomyPolicy(AutonomySettings(mode = AutonomyMode.HIGH, enabledTools = setOf("fake")))
