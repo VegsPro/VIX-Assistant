@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
-import java.util.Locale
 
 private val Night = Color(0xFF070B14)
 private val Panel = Color(0xFF101A2B)
@@ -42,21 +40,28 @@ private val Muted = Color(0xFF91A4C2)
 class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private lateinit var executor: LocalCommandExecutor
+    private var statusText by mutableStateOf("Готов")
+    private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         executor = LocalCommandExecutor(this)
-        setContent { VixTheme { AssistantHome(
-            onListen = { startOfflineListening() },
-            onCommand = { command -> processCommand(command) },
-            onStatus = { status -> statusText = status },
-            onResponse = { response -> responseText = response },
-            initialStatus = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "На устройстве нет локального распознавания речи"
-        ) } }
+        statusText = if (isOfflineRecognitionAvailable()) {
+            "Офлайн-распознавание доступно"
+        } else {
+            "Нет локального распознавателя речи"
+        }
+        setContent {
+            VixTheme {
+                AssistantHome(
+                    status = statusText,
+                    response = responseText,
+                    onListen = { startOfflineListening() },
+                    onCommand = { command -> processCommand(command) }
+                )
+            }
+        }
     }
-
-    private var statusText by mutableStateOf("Готов")
-    private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
 
     private fun isOfflineRecognitionAvailable(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -67,9 +72,9 @@ class MainActivity : ComponentActivity() {
             statusText = "Нужно разрешение на микрофон"
             return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+        if (!isOfflineRecognitionAvailable()) {
             statusText = "Нет локального распознавания"
-            responseText = "Для работы без интернета установи офлайн-пакет распознавания речи в настройках Android. Облачный распознаватель не используется."
+            responseText = "Установи офлайн-пакет распознавания речи в настройках Android. VEX не переключается на облачное распознавание."
             return
         }
         try {
@@ -83,10 +88,10 @@ class MainActivity : ComponentActivity() {
                     override fun onEndOfSpeech() { statusText = "Обрабатываю..." }
                     override fun onError(error: Int) {
                         statusText = "Не удалось распознать речь (код $error)"
+                        responseText = "Попробуй ещё раз или введи команду текстом."
                     }
                     override fun onResults(results: Bundle?) {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        statusText = "Распознано"
                         processCommand(heard)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
@@ -113,7 +118,7 @@ class MainActivity : ComponentActivity() {
             responseText = if (WakePhraseParser.isAddressedToVex(utterance)) {
                 "Я здесь. Что сделать?"
             } else {
-                "Я не услышал обращение «Векс». Скажи, например: «Векс, открой Telegram»."
+                "Не услышал обращение «Векс». Скажи: «Векс, открой Telegram»."
             }
             statusText = "Готов"
             return
@@ -139,22 +144,21 @@ private fun VixTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun AssistantHome(
+    status: String,
+    response: String,
     onListen: () -> Unit,
-    onCommand: (String) -> Unit,
-    onStatus: (String) -> Unit,
-    onResponse: (String) -> Unit,
-    initialStatus: String
+    onCommand: (String) -> Unit
 ) {
-    var status by remember { mutableStateOf(initialStatus) }
-    var response by remember { mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».") }
     var command by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onListen() else status = "Нет доступа к микрофону"
+        if (granted) onListen()
     }
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F)))).padding(22.dp),
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F))))
+                .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +203,7 @@ private fun AssistantHome(
                     Text("Говорить")
                 }
                 Button(
-                    onClick = { onCommand(command); response = "Команда отправлена"; command = "" },
+                    onClick = { onCommand(command); command = "" },
                     enabled = command.isNotBlank(),
                     shape = RoundedCornerShape(18.dp)
                 ) { Text("Выполнить") }
