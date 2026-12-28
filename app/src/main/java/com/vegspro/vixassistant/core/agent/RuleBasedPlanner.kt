@@ -10,6 +10,9 @@ class RuleBasedPlanner {
         if (text.isEmpty()) return TaskPlan(emptyList())
         val normalized = text.lowercase()
 
+        if (normalized in listOf("покажи уведомления", "прочитай уведомления", "последние уведомления")) {
+            return TaskPlan(listOf(PlannedAction("android.notifications", JSONObject().put("limit", 20).toString(), ActionCategory.READ_LOCAL_DATA, "Прочитать недавние уведомления")))
+        }
         if (normalized.startsWith("загрузи страницу ") || normalized.startsWith("прочитай страницу ")) {
             val url = text.substringAfter("страницу ").trim()
             if (url.startsWith("https://", true)) return TaskPlan(listOf(PlannedAction("internet.https_get", JSONObject().put("url", url).toString(), ActionCategory.READ_LOCAL_DATA, "Получить публичную HTTPS-страницу")))
