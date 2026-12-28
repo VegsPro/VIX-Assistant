@@ -269,7 +269,7 @@ class MainActivity : ComponentActivity() {
                         }
                         statusText = message
                         responseText = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "Разреши VIX доступ к микрофону в настройках Android." else "Я восстановлю прослушивание автоматически."
-                        if (continuousConversation && delay > 0) mainHandler.postDelayed({ startOfflineListening() }, delay)
+                        if (!ttsSpeaking && continuousConversation && delay > 0) mainHandler.postDelayed({ startOfflineListening() }, delay)
                     }
                     override fun onResults(results: Bundle?) {
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
