@@ -144,7 +144,7 @@ class WakeWordService : Service() {
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentTitle("VIX Assistant • Векс")
                 .setContentText(message)
                 .setContentIntent(contentIntent)
