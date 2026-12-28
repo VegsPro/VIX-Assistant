@@ -364,6 +364,7 @@ fun AssistantHome(
                     }
                 }
             }
+            }
             if (page != "settings") NavigationBar(modifier = rememberVixGlass(22.dp), containerColor = Color(0xCC0B1424)) {
                 listOf(Triple("voice", Icons.Default.Mic, "Голос"), Triple("chat", Icons.Default.Chat, "Чат"), Triple("history", Icons.Default.History, "История"), Triple("profile", Icons.Default.Person, "Профиль")).forEach { (route, icon, label) ->
                     NavigationBarItem(selected = page == route, onClick = { page = route }, icon = {
