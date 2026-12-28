@@ -22,6 +22,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -136,6 +137,18 @@ fun AssistantHome(
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) onListen() }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) wake = onWakeToggle(true) }
     fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false }
+    BackHandler(enabled = page != "voice" || showClear || showElevenLabs || showModel || showAutonomy || deleteId != null || pendingApproval != null) {
+        when {
+            pendingApproval != null -> onApprovalDecision(false)
+            deleteId != null -> deleteId = null
+            showClear -> showClear = false
+            showElevenLabs -> showElevenLabs = false
+            showModel -> showModel = false
+            showAutonomy -> showAutonomy = false
+            page == "settings" && settingsPage != "root" -> settingsPage = "root"
+            page != "voice" -> { page = "voice"; showMore = false }
+        }
+    }
     fun send() {
         val value = draft.trim()
         if (value.isBlank()) return
