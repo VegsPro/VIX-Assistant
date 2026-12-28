@@ -11,18 +11,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Offline, deterministic Android actions. No network or cloud model is used. */
+/** Deterministic Android actions processed on-device. No internet permission or cloud model. */
 class LocalCommandExecutor(private val context: Context) {
     private var torchEnabled = false
 
     fun execute(rawCommand: String): String {
-        val command = rawCommand.lowercase(Locale("ru")).trim()
-            .replace(Regex("""[!?.,]+$"""), "")
+        val command = rawCommand.lowercase(Locale("ru")).trim().replace(Regex("""[!?.,]+$"""), "")
         if (command.isBlank()) return "Я слушаю. Что сделать?"
-
         return when {
-            command in listOf("привет", "здравствуй", "доброе утро", "добрый день") ->
-                "Привет! Я Векс. Работаю локально."
+            command in listOf("привет", "здравствуй", "доброе утро", "добрый день") -> "Привет! Я Векс. Работаю локально."
             command.contains("который час") || command == "время" || command.contains("сколько времени") ->
                 "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
             command.contains("какое сегодня число") || command.contains("какая сегодня дата") || command == "дата" ->
@@ -43,17 +40,14 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun toggleTorch(): String = try {
-        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val cameraId = cameraManager.cameraIdList.firstOrNull { id ->
-            cameraManager.getCameraCharacteristics(id)
-                .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return "На этом телефоне не нашёл доступную вспышку."
+        val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val id = manager.cameraIdList.firstOrNull {
+            manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return "На этом телефоне нет доступной вспышки."
         torchEnabled = !torchEnabled
-        cameraManager.setTorchMode(cameraId, torchEnabled)
+        manager.setTorchMode(id, torchEnabled)
         if (torchEnabled) "Фонарик включён." else "Фонарик выключен."
-    } catch (e: Exception) {
-        "Не удалось переключить фонарик: проверь доступность вспышки."
-    }
+    } catch (e: Exception) { "Не удалось переключить фонарик. Возможно, нет разрешения камеры." }
 
     private fun changeVolume(direction: Int): String = try {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -69,14 +63,13 @@ class LocalCommandExecutor(private val context: Context) {
         val minutes = Regex("""(\\d+)\\s*(?:минут|мин|минута|минуты)""")
             .find(command)?.groupValues?.get(1)?.toIntOrNull()
             ?: return "Скажи длительность, например: «Векс, поставь таймер на 10 минут»."
-        if (minutes !in 1..1440) return "Для первой версии таймер поддерживает от 1 до 1440 минут."
+        if (minutes !in 1..1440) return "Таймер поддерживает от 1 до 1440 минут."
         return try {
-            val intent = Intent(AlarmClock.ACTION_SET_TIMER)
+            context.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
                 .putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "Таймер от Векс")
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открываю системный таймер на $minutes мин."
         } catch (e: Exception) { "Не удалось открыть системный таймер." }
     }
@@ -84,50 +77,33 @@ class LocalCommandExecutor(private val context: Context) {
     private fun openSystem(action: String, success: String): String = try {
         context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         success
-    } catch (e: Exception) { "Не удалось открыть нужный экран настроек." }
+    } catch (e: Exception) { "Не удалось открыть нужный экран." }
 
     private fun openMusic(): String {
-        val packages = listOf(
-            "com.spotify.music",
-            "com.google.android.apps.youtube.music",
-            "com.google.android.music",
-            "com.sec.android.app.music"
-        )
+        val packages = listOf("com.spotify.music", "com.google.android.apps.youtube.music", "com.google.android.music", "com.sec.android.app.music")
         for (pkg in packages) {
             val launch = context.packageManager.getLaunchIntentForPackage(pkg)
             if (launch != null) {
                 context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return "Открываю музыкальное приложение."
+                return "Открываю музыкальное приложение. Сам запуск воспроизведения зависит от него."
             }
         }
         return try {
-            context.startActivity(
-                Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            context.startActivity(Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открываю музыкальный проигрыватель."
-        } catch (e: Exception) {
-            "Не нашёл установленный музыкальный проигрыватель. Установи музыкальное приложение."
-        }
+        } catch (e: Exception) { "Не нашёл установленный музыкальный проигрыватель." }
     }
 
     private fun openApp(name: String): String {
-        val apps = mapOf(
-            "telegram" to "org.telegram.messenger",
-            "телеграм" to "org.telegram.messenger",
-            "телеграмм" to "org.telegram.messenger",
-            "youtube" to "com.google.android.youtube",
-            "ютуб" to "com.google.android.youtube",
-            "хром" to "com.android.chrome",
-            "chrome" to "com.android.chrome",
-            "spotify" to "com.spotify.music",
-            "спотифай" to "com.spotify.music",
-            "whatsapp" to "com.whatsapp",
-            "вотсап" to "com.whatsapp",
-            "камера" to "com.android.camera"
+        val packages = mapOf(
+            "telegram" to "org.telegram.messenger", "телеграм" to "org.telegram.messenger",
+            "телеграмм" to "org.telegram.messenger", "youtube" to "com.google.android.youtube",
+            "ютуб" to "com.google.android.youtube", "хром" to "com.android.chrome",
+            "chrome" to "com.android.chrome", "spotify" to "com.spotify.music",
+            "спотифай" to "com.spotify.music", "whatsapp" to "com.whatsapp", "вотсап" to "com.whatsapp"
         )
-        val packageName = apps[name]
-            ?: return "Для первой версии добавлены Telegram, YouTube, Chrome, Spotify и WhatsApp. Это приложение пока не сопоставлено."
+        val packageName = packages[name]
+            ?: return "Пока знаю Telegram, YouTube, Chrome, Spotify и WhatsApp."
         val launch = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: return "Приложение «$name» не установлено или недоступно."
         return try {
