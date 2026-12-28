@@ -1,33 +1,40 @@
 # VIX Assistant roadmap
 
-## Phase 1 - Foundation
-- [x] Create native Android project
-- [x] Establish the visual shell
-- [ ] Add Gradle wrapper and CI build verification
-- [ ] Add automated tests
+## Implemented foundation
+- [x] Native Android project and dark blue Compose shell
+- [x] System bar insets and scrollable main screen
+- [x] Russian on-device speech recognition and local TTS
+- [x] Experimental foreground wake listener with explicit opt-in and stop notification
+- [x] Continuous in-app voice turn loop (the app listens again after its spoken response)
+- [x] Local command parser and Android intents for supported apps and system screens
+- [x] Rule-based offline task planner for supported local commands
+- [x] Tool registry, task coordinator, progress events and result checks
+- [x] Local conversation history and context retrieval
+- [x] Model provider settings for OpenRouter, OpenAI, Grok, Ollama and Gemini
+- [x] API credentials encrypted with Android Keystore
+- [x] Model-backed JSON task planning with strict registered-tool allow-list
+- [x] User-selectable Low / Balanced / High / Custom autonomy mode
+- [x] CI validation without producing APK artifacts during development
+- [x] Unit tests for wake phrase parsing and offline planner routing
 
-## Phase 2 - AI engine
-- [ ] Provider interface and secure settings
-- [ ] OpenRouter and OpenAI-compatible provider
-- [ ] Ollama endpoint support
-- [ ] Streaming responses, cancellation and timeout handling
-
-## Phase 3 - Voice
-- [ ] Speech-to-text
-- [ ] Text-to-speech
-- [ ] Push-to-talk interaction
-- [ ] Optional wake-word research within Android background limits
-
-## Phase 4 - Assistant capabilities
-- [ ] Conversation memory with user controls
-- [ ] Task planner and tool registry
-- [ ] Android intents and app launching
-- [ ] File access through Android Storage Access Framework
-- [ ] Optional Accessibility integration with explicit user consent
+## Remaining before the first full release build
+- [ ] Dedicated low-power wake-word detector for «Векс» (current background bridge uses repeated speech-recognition sessions)
+- [ ] True barge-in while TTS is speaking
+- [ ] Streaming model output, request cancellation and configurable retry/timeout policy
+- [ ] Interactive approval UI for sensitive actions (current runtime fails closed when approval is required)
+- [ ] Custom per-category autonomy rules and per-tool permission UI
+- [ ] Android Storage Access Framework workspace: list/read/write files with explicit user-granted URI access
+- [ ] More Android tools: notifications, media controls, supported settings, screen/Accessibility integration with explicit consent
+- [ ] Termux integration through a documented, user-approved bridge
+- [ ] Stronger tool-level verification against actual Android state
+- [ ] Conversation memory controls, search and delete
+- [ ] UI/device testing across Android versions and OEM battery policies
+- [ ] Full test pass, then one release APK build and artifact verification
 
 ## Engineering rules
-- Never embed API keys in source code.
+- Never embed API keys in source code or plain logs.
+- Use Android Keystore for stored provider credentials.
 - Ask before destructive or externally visible actions.
-- Show tool progress and errors to the user.
+- Show tool progress, failures and verification state.
 - Treat model output and external content as untrusted input.
-- Keep provider, voice and Android-control layers independently testable.
+- Keep provider, voice, memory and Android-control layers independently testable.
