@@ -378,12 +378,32 @@ fun AssistantHome(
                 }
             }
             }
-            if (page != "settings") NavigationBar(modifier = rememberVixGlass(22.dp), containerColor = Color(0xCC0B1424)) {
-                listOf(Triple("voice", Icons.Default.Mic, "Голос"), Triple("chat", Icons.Default.Chat, "Чат"), Triple("history", Icons.Default.History, "История"), Triple("profile", Icons.Default.Person, "Профиль")).forEach { (route, icon, label) ->
-                    NavigationBarItem(selected = page == route, onClick = { page = route }, icon = {
-                        val navScale by animateFloatAsState(if (page == route) 1.12f else 1f, spring(stiffness = 420f), label = "nav-icon-scale")
-                        Icon(icon, null, modifier = Modifier.graphicsLayer { scaleX = navScale; scaleY = navScale })
-                    }, label = { Text(label, fontSize = 9.sp) })
+            if (page != "settings") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xE6101D31))
+                        .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(24.dp))
+                        .then(rememberVixGlass(24.dp))
+                        .padding(horizontal = 7.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(Triple("voice", Icons.Default.Mic, "Голос"), Triple("chat", Icons.Default.Chat, "Чат"), Triple("history", Icons.Default.History, "История"), Triple("profile", Icons.Default.Person, "Профиль")).forEach { (route, icon, label) ->
+                        val selected = page == route
+                        val navScale by animateFloatAsState(if (selected) 1.08f else 1f, spring(stiffness = 420f), label = "nav-icon-scale")
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                                .background(if (selected) Color(0xFF173B68) else Color.Transparent)
+                                .clickable { page = route }
+                                .padding(vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(icon, null, tint = if (selected) Color(0xFF8FC5FF) else muted, modifier = Modifier.size(20.dp).graphicsLayer { scaleX = navScale; scaleY = navScale })
+                            Text(label, color = if (selected) fg else muted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
                 }
             }
         }
