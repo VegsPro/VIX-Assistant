@@ -34,7 +34,7 @@ class AssistantEngine(
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
-    fun cancelCurrentTask() { cancelRequested = true; activeCoordinator?.cancel() }
+    fun cancelCurrentTask() { cancelRequested = true; modelPlanner.cancel(); activeCoordinator?.cancel() }
 
     fun run(request: String): String {
         cancelRequested = false
