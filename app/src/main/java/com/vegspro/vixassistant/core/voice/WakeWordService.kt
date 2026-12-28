@@ -38,6 +38,7 @@ class WakeWordService : Service() {
     private var stopped = false
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var awaitingFollowUpCommand = false
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
@@ -100,8 +101,10 @@ class WakeWordService : Service() {
                         val phrase = results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty()
-                        val command = WakePhraseParser.extractCommand(phrase)
+                        val addressedCommand = WakePhraseParser.extractCommand(phrase)
+                        val command = addressedCommand ?: if (awaitingFollowUpCommand) phrase.trim().takeIf { it.isNotBlank() } else null
                         if (command != null) {
+                            awaitingFollowUpCommand = false
                             val needsForegroundUi = command.startsWith("открой ") ||
                                 command.startsWith("запусти ") || command.contains("таймер") ||
                                 command.contains("музык") || command.contains("настройки") ||
@@ -124,6 +127,7 @@ class WakeWordService : Service() {
                                 speakAndResume("Открой уведомление VIX Assistant, чтобы продолжить.")
                             }
                         } else if (WakePhraseParser.isAddressedToVex(phrase)) {
+                            awaitingFollowUpCommand = true
                             showWakeNotification(phrase)
                             speakAndResume("Я слушаю. Что сделать?")
                         } else {
