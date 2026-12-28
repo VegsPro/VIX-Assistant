@@ -11,7 +11,7 @@ class RuleBasedPlanner {
         val normalized = text.lowercase()
 
         if (normalized.startsWith("загрузи страницу ") || normalized.startsWith("прочитай страницу ")) {
-            val url = text.substringAfter(' ').trim()
+            val url = text.substringAfter("страницу ").trim()
             if (url.startsWith("https://", true)) return TaskPlan(listOf(PlannedAction("internet.https_get", JSONObject().put("url", url).toString(), ActionCategory.READ_LOCAL_DATA, "Получить публичную HTTPS-страницу")))
         }
         if (normalized in listOf("прочитай экран", "что на экране", "посмотри на экран")) {
