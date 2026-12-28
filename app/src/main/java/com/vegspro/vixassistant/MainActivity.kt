@@ -420,7 +420,10 @@ class MainActivity : ComponentActivity() {
             playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    runOnUiThread { startInterruptionMonitor() }
+                    runOnUiThread {
+                        statusText = "Говорю..."
+                        startInterruptionMonitor()
+                    }
                 }
                 override fun onDone(utteranceId: String?) {
                     ttsSpeaking = false
@@ -550,10 +553,7 @@ private fun AssistantHome(
                 Icon(Icons.Default.WifiOff, contentDescription = "Offline", tint = Blue)
             }
             Spacer(Modifier.height(32.dp))
-            Box(Modifier.size(208.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(200.dp).background(Brush.radialGradient(listOf(Color(0x55398BFF), Color(0x11398BFF), Color.Transparent)), CircleShape))
-                Box(Modifier.size(132.dp).background(Brush.linearGradient(listOf(Color(0xFF4BA2FF), Color(0xFF164B9A), Color(0xFF0B1C3B))), CircleShape))
-            }
+            AssistantOrb(status, Modifier.size(208.dp))
             Text("Векс", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(status, color = Muted, fontSize = 13.sp)
