@@ -28,7 +28,8 @@
 - [x] Notification history reader behind Android Notification Access consent
 - [x] Screen text inspection and text-target click tool behind explicit Accessibility consent
 - [x] Read-only public HTTPS GET tool with URL, port, redirect, response-size and private-network restrictions
-- [ ] Media playback/transport controls and additional system settings
+- [x] Media play/pause/next/previous controls through active media sessions (requires Notification Access)
+- [ ] Additional system settings and broader app-specific integrations
 - [x] Termux RUN_COMMAND bridge with execution result callback and per-command approval (requires user-granted Termux permission and allow-external-apps setting)
 - [ ] Stronger tool-level verification against actual Android state
 - [x] Conversation memory clear control (search and selective deletion remain)
