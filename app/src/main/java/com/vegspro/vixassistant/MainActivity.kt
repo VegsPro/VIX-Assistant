@@ -3,6 +3,7 @@ package com.vegspro.vixassistant
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -53,6 +54,7 @@ import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.termux.TermuxTool
+import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var workspaceManager: WorkspaceManager
     private lateinit var wakeSettings: WakeListenerSettings
     private lateinit var conversationMemory: ConversationMemory
+    private lateinit var notificationHistoryStore: NotificationHistoryStore
     private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
@@ -96,7 +99,8 @@ class MainActivity : ComponentActivity() {
         workspaceManager = WorkspaceManager(this)
         wakeSettings = WakeListenerSettings(this)
         conversationMemory = ConversationMemory(this)
-        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), ActionApproval(::requestActionApproval)) { event ->
+        notificationHistoryStore = NotificationHistoryStore(this)
+        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, ActionApproval(::requestActionApproval)) { event ->
             runOnUiThread {
                 agentLog = (agentLog + (event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: ""))).takeLast(12)
                 statusText = when (event.state) {
@@ -498,6 +502,10 @@ private fun AssistantHome(
             OutlinedButton(onClick = { workspacePicker.launch(null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text(if (workspaceConfigured) "Изменить рабочую папку" else "Выбрать рабочую папку")
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("Настроить доступ к уведомлениям") }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("Настроить доступ к экрану") }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = { showAutonomySettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                 Text("Автономность: " + autonomyMode.name)
