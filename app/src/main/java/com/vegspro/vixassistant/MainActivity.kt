@@ -270,6 +270,11 @@ class MainActivity : ComponentActivity() {
         ttsSpeaking = false
         interruptRecognizerActive = false
         textToSpeech?.stop()
+        elevenPlayer?.let { player ->
+            runCatching { player.stop() }
+            runCatching { player.release() }
+        }
+        elevenPlayer = null
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             recognitionRequested = false
             statusText = "Нужно разрешение на микрофон"
