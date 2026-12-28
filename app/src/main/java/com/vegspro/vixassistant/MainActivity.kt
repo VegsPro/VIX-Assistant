@@ -79,6 +79,8 @@ class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var ttsInitializationComplete = false
+    private var recognitionErrorRetries = 0
     private var pendingSpeech: String? = null
     private var ttsSpeaking = false
     private var recognitionRequested = false
@@ -145,6 +147,7 @@ class MainActivity : ComponentActivity() {
         }
         textToSpeech = TextToSpeech(this) { result ->
             val tts = textToSpeech
+            ttsInitializationComplete = true
             if (result == TextToSpeech.SUCCESS && tts != null) {
                 var languageResult = tts.setLanguage(Locale("ru", "RU"))
                 if (languageResult < 0) languageResult = tts.setLanguage(Locale.getDefault())
@@ -154,12 +157,12 @@ class MainActivity : ComponentActivity() {
                     pendingSpeech?.also { queued -> pendingSpeech = null; speakWithSystemTts(queued) }
                 } else {
                     pendingSpeech = null
-                    statusText = "На устройстве нет доступного системного голоса"
+                    statusText = "На устройстве нет доступного системного голоса. Ответ будет показан текстом."
                 }
             } else {
                 ttsReady = false
                 pendingSpeech = null
-                statusText = "Не удалось запустить системный синтез речи"
+                statusText = "Системный синтез речи не запустился. Ответ будет показан текстом."
             }
         }
         statusText = "Готов к голосовой команде"
@@ -265,7 +268,10 @@ class MainActivity : ComponentActivity() {
     private fun isOfflineRecognitionAvailable(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
-    private fun startOfflineListening() {
+    private fun startOfflineListening() = startOfflineListening(retry = false)
+
+    private fun startOfflineListening(retry: Boolean) {
+        if (!retry) recognitionErrorRetries = 0
         recognitionRequested = true
         ttsSpeaking = false
         interruptRecognizerActive = false
@@ -304,7 +310,7 @@ class MainActivity : ComponentActivity() {
             recognizer?.let { old -> runCatching { old.cancel(); old.destroy() } }
             recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { recognitionAttemptId++; partialTranscript = ""; statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
+                    override fun onReadyForSpeech(params: Bundle?) { recognitionAttemptId++; recognitionErrorRetries = 0; partialTranscript = ""; statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onBeginningOfSpeech() { statusText = "Распознаю речь..."; partialTranscript = ""; playVoiceCue(ToneGenerator.TONE_PROP_BEEP) }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
@@ -321,17 +327,24 @@ class MainActivity : ComponentActivity() {
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на микрофон." to 0L
                             else -> "Ошибка распознавания ($error). Попробуй снова." to 1000L
                         }
-                        val resume = continuousConversation && recognitionRequested &&
+                        val canRetryOnce = !continuousConversation &&
+                            error in setOf(SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_SERVER_DISCONNECTED) &&
+                            recognitionErrorRetries < 1
+                        val resume = (continuousConversation || canRetryOnce) && recognitionRequested &&
                             !ttsSpeaking && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
+                        if (canRetryOnce && resume) recognitionErrorRetries++
                         recognitionRequested = resume
-                        statusText = message
+                        statusText = if (canRetryOnce && resume) "Перезапускаю микрофон..." else message
                         responseText = when (error) {
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Разреши VIX доступ к микрофону в настройках Android."
                             SpeechRecognizer.ERROR_CLIENT -> "Проверь, не использует ли микрофон другое приложение."
                             else -> "Нажми на микрофон, чтобы повторить попытку."
                         }
                         if (resume && delay > 0) mainHandler.postDelayed({
-                            if (recognitionRequested && continuousConversation && !ttsSpeaking) startOfflineListening()
+                            if (recognitionRequested && !ttsSpeaking &&
+                                (continuousConversation || recognitionErrorRetries > 0)) {
+                                startOfflineListening(retry = true)
+                            }
                         }, delay)
                     }
                     override fun onResults(results: Bundle?) {
@@ -551,8 +564,14 @@ class MainActivity : ComponentActivity() {
 
     private fun speakWithSystemTts(message: String) {
         if (voiceSettings.spokenResponses && !ttsReady) {
-            pendingSpeech = message
-            statusText = "Подготавливаю голос..."
+            if (!ttsInitializationComplete) {
+                pendingSpeech = message
+                statusText = "Подготавливаю голос..."
+            } else {
+                pendingSpeech = null
+                ttsSpeaking = false
+                statusText = "Голосовой движок Android недоступен. Ответ оставлен на экране."
+            }
             return
         }
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
