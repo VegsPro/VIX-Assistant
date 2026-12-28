@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -245,7 +247,7 @@ private fun AssistantHome(
     }
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F)))).padding(22.dp),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState()).background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Night, Color(0xFF05080F)))).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +257,7 @@ private fun AssistantHome(
                 }
                 Icon(Icons.Default.WifiOff, contentDescription = "Offline", tint = Blue)
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(32.dp))
             Box(Modifier.size(208.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(200.dp).background(Brush.radialGradient(listOf(Color(0x55398BFF), Color(0x11398BFF), Color.Transparent)), CircleShape))
                 Box(Modifier.size(132.dp).background(Brush.linearGradient(listOf(Color(0xFF4BA2FF), Color(0xFF164B9A), Color(0xFF0B1C3B))), CircleShape))
