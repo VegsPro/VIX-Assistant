@@ -55,7 +55,8 @@ class AssistantEngine(
             registry = registry,
             policy = AutonomyPolicy(settings),
             approval = approval,
-            observer = observer
+            observer = observer,
+            maxActions = settings.maxPlanSteps
         )
         activeCoordinator = coordinator
         val results = try { coordinator.run(AgentTask(System.nanoTime().toString(), request), plan) } finally { activeCoordinator = null }
