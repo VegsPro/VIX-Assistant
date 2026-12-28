@@ -36,7 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.vegspro.vixassistant.core.agent.AssistantEngine
+import com.vegspro.vixassistant.core.agent.AgentEvent
+import com.vegspro.vixassistant.core.memory.ConversationMemory
+import com.vegspro.vixassistant.core.models.ModelConfigStore
+import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
+import java.util.concurrent.Executors
 import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
@@ -50,6 +56,9 @@ class MainActivity : ComponentActivity() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private lateinit var executor: LocalCommandExecutor
+    private lateinit var engine: AssistantEngine
+    private lateinit var modelConfigStore: ModelConfigStore
+    private val taskExecutor = Executors.newSingleThreadExecutor()
     private var statusText by mutableStateOf("Готов")
     private var responseText by mutableStateOf("Нажми микрофон и скажи: «Векс, включи музыку».")
     private var pendingTorchCommand: String? = null
@@ -57,6 +66,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         executor = LocalCommandExecutor(this)
+        modelConfigStore = ModelConfigStore(this)
+        engine = AssistantEngine(executor, ConversationMemory(this), modelConfigStore) { event ->
+            runOnUiThread {
+                statusText = when (event.state) {
+                    AgentEvent.State.PLANNING -> "Планирую задачу..."
+                    AgentEvent.State.WAITING_FOR_APPROVAL -> "Ожидается подтверждение"
+                    AgentEvent.State.RUNNING -> "Выполняю: ${event.description}"
+                    AgentEvent.State.VERIFYING -> "Проверяю результат..."
+                    AgentEvent.State.SUCCEEDED -> "Шаг выполнен"
+                    AgentEvent.State.FAILED -> "Ошибка выполнения"
+                    AgentEvent.State.BLOCKED -> "Действие заблокировано"
+                    AgentEvent.State.CANCELLED -> "Задача остановлена"
+                }
+            }
+        }
         textToSpeech = TextToSpeech(this) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
             if (ttsReady) {
@@ -67,7 +91,7 @@ class MainActivity : ComponentActivity() {
         statusText = if (isOfflineRecognitionAvailable()) "Офлайн-распознавание доступно" else "Нет локального распознавателя речи"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake)
+                AssistantHome(statusText, responseText, ::startOfflineListening, ::processTypedCommand, ::setBackgroundWake, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" })
             }
         }
         intent.getStringExtra(EXTRA_WAKE_UTTERANCE)?.let(::processCommand)
@@ -182,9 +206,15 @@ class MainActivity : ComponentActivity() {
             statusText = "Нужно разрешение камеры для фонарика"
             return
         }
-        responseText = executor.execute(command)
-        statusText = "Команда обработана локально"
-        speak(responseText)
+        statusText = "Планирую задачу..."
+        taskExecutor.execute {
+            val answer = engine.run(command)
+            runOnUiThread {
+                responseText = answer
+                statusText = "Готов"
+                speak(answer)
+            }
+        }
     }
 
     @Deprecated("Handled for the first offline MVP permission flow")
@@ -216,6 +246,7 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        taskExecutor.shutdownNow()
         super.onDestroy()
     }
 }
@@ -231,9 +262,12 @@ private fun AssistantHome(
     response: String,
     onListen: () -> Unit,
     onCommand: (String) -> Unit,
-    onWakeToggle: (Boolean) -> Boolean
+    onWakeToggle: (Boolean) -> Boolean,
+    modelConfiguration: ModelConfiguration?,
+    onSaveModel: (ModelConfiguration) -> Unit
 ) {
     var command by remember { mutableStateOf("") }
+    var showModelSettings by remember { mutableStateOf(false) }
     var wakeEnabled by remember { mutableStateOf(false) }
     var waitingForWakePermission by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -321,8 +355,19 @@ private fun AssistantHome(
             ) {
                 Text(if (wakeEnabled) "Выключить фоновое пробуждение" else "Включить фоновое пробуждение")
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = { showModelSettings = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                Text(if (modelConfiguration == null) "Настроить ИИ-модель" else "Изменить ИИ-модель")
+            }
             Spacer(Modifier.height(14.dp))
-            Text("ОФЛАЙН • БЕЗ ОБЛАЧНОГО ИИ", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+            Text(if (modelConfiguration == null) "ЛОКАЛЬНЫЙ РЕЖИМ • МОДЕЛЬ НЕ НАСТРОЕНА" else "МОДЕЛЬ: ${modelConfiguration.provider.displayName} • ${modelConfiguration.model}", color = Muted, fontSize = 10.sp, letterSpacing = 1.0.sp)
         }
+    }
+    if (showModelSettings) {
+        ModelSettingsDialog(
+            initial = modelConfiguration,
+            onDismiss = { showModelSettings = false },
+            onSave = { configuration -> onSaveModel(configuration); showModelSettings = false }
+        )
     }
 }
