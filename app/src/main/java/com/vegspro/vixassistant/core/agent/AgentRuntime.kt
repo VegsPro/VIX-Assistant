@@ -58,7 +58,8 @@ class TaskCoordinator(
     private val registry: ToolRegistry,
     private val policy: AutonomyPolicy,
     private val approval: ActionApproval,
-    private val observer: (AgentEvent) -> Unit = {}
+    private val observer: (AgentEvent) -> Unit = {},
+    private val maxActions: Int = 20
 ) {
     @Volatile private var cancelled = false
 
@@ -66,12 +67,13 @@ class TaskCoordinator(
 
     fun run(task: AgentTask, plan: TaskPlan): List<ToolResult> {
         cancelled = false
-        observer(AgentEvent(task.id, 0, plan.actions.size, AgentEvent.State.PLANNING, "План готов", "${plan.actions.size} действий"))
+        val actions = plan.actions.take(maxActions.coerceIn(1, 100))
+        observer(AgentEvent(task.id, 0, actions.size, AgentEvent.State.PLANNING, "План готов", "${actions.size} действий"))
         val results = mutableListOf<ToolResult>()
 
-        plan.actions.forEachIndexed { index, action ->
+        actions.forEachIndexed { index, action ->
             if (cancelled) {
-                observer(event(task, index, plan, AgentEvent.State.CANCELLED, action.description))
+                observer(event(task, index, actions.size, AgentEvent.State.CANCELLED, action.description))
                 return results
             }
 
@@ -121,6 +123,6 @@ class TaskCoordinator(
         return results
     }
 
-    private fun event(task: AgentTask, index: Int, plan: TaskPlan, state: AgentEvent.State, description: String, detail: String? = null) =
-        AgentEvent(task.id, index + 1, plan.actions.size, state, description, detail)
+    private fun event(task: AgentTask, index: Int, total: Int, state: AgentEvent.State, description: String, detail: String? = null) =
+        AgentEvent(task.id, index + 1, total, state, description, detail)
 }
