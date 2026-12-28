@@ -1,0 +1,4 @@
+name = "vix-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-12-28"
+workers_dev = true
