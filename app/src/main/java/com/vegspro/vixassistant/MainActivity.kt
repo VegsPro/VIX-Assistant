@@ -264,7 +264,6 @@ class MainActivity : ComponentActivity() {
         }
         // Use Android's default recognition service for interactive speech.
         // On-device availability does not guarantee that the Russian language pack is installed.
-        val useOnDevice = false
         statusText = "Подключаю микрофон..."
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             recognitionRequested = false
