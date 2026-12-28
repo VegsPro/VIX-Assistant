@@ -161,12 +161,12 @@ fun AssistantHome(
                 "voice" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text("VIX", color = fg, fontSize = 27.sp, fontWeight = FontWeight.Bold); Text("VOICE ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 2.sp) }
+                            Column(Modifier.weight(1f)) { Text(initialAssistantName.uppercase(Locale.getDefault()), color = fg, fontSize = 27.sp, fontWeight = FontWeight.Bold); Text("VOICE ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 2.sp) }
                             IconButton(onClick = { page = "profile" }) { Icon(Icons.Default.AccountCircle, "Профиль", tint = fg) }
                             IconButton(onClick = { page = "settings"; settingsPage = "root" }) { Icon(Icons.Default.Settings, "Настройки", tint = fg) }
                         }
                         Spacer(Modifier.weight(.45f))
-                        Text("ПРИВЕТ. Я ВЕКС.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                        Text("ПРИВЕТ. Я ${initialAssistantName.uppercase(Locale.getDefault())}.", color = muted, fontSize = 11.sp, letterSpacing = 2.sp)
                         Text("Чем могу помочь?", color = fg, fontSize = 25.sp, fontWeight = FontWeight.Medium)
                         val orbState = when {
                             status.contains("слуш", true) || status.contains("распозн", true) -> SiriAnimationState.LISTENING
@@ -220,11 +220,11 @@ fun AssistantHome(
                                     }
                                 }
                             }
-                            if (taskRunning) item { Text("VIX выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
+                            if (taskRunning) item { Text("${initialAssistantName} выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
                         }
                         Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(22.dp)).background(UiCard).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(22.dp)).then(rememberVixGlass(22.dp)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted) }
-                            BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение VIX…", color = muted); inner() })
+                            BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение ${initialAssistantName}…", color = muted); inner() })
                             IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
                             IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = UiBlue) }
                         }
@@ -323,7 +323,7 @@ fun AssistantHome(
                         OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
                         OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth()) { Text("История") }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
-                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.6.0", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.7.0", color = muted, fontSize = 10.sp)
                     }
                 }
             }
