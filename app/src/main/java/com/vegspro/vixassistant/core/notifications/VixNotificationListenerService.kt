@@ -2,12 +2,19 @@ package com.vegspro.vixassistant.core.notifications
 
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.content.ComponentName
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
 
 class VixNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         current = this
     }
+
+    fun activeMediaControllers(): List<MediaController> = runCatching {
+        getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(this, VixNotificationListenerService::class.java))
+    }.getOrDefault(emptyList())
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val extras = sbn.notification.extras
