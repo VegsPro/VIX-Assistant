@@ -244,14 +244,15 @@ class MainActivity : ComponentActivity() {
             statusText = "Нужно разрешение на микрофон"
             return
         }
-        if (!isOfflineRecognitionAvailable()) {
-            statusText = "Нет локального распознавания"
-            responseText = "Установи офлайн-пакет распознавания речи в настройках Android. Векс не переключается на облачное распознавание."
+        val useOnDevice = isOfflineRecognitionAvailable()
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            statusText = "Распознавание речи недоступно"
+            responseText = "Установи или включи службу распознавания речи в Android."
             return
         }
         try {
             recognizer?.destroy()
-            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
+            recognizer = (if (useOnDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)).also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) { partialTranscript = ""; statusText = "Слушаю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onBeginningOfSpeech() { statusText = "Распознаю речь..."; partialTranscript = ""; playVoiceCue(ToneGenerator.TONE_PROP_BEEP) }
@@ -287,7 +288,7 @@ class MainActivity : ComponentActivity() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, useOnDevice)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)\n                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)\n                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)\n                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
                 }
                 speech.startListening(intent)
