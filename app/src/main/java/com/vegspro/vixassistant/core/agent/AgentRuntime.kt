@@ -81,7 +81,7 @@ class TaskCoordinator(
             if (tool == null || !tool.isAvailable()) {
                 val failure = ToolResult(false, "Инструмент «${action.toolId}» недоступен.")
                 results += failure
-                observer(event(task, index, plan, AgentEvent.State.FAILED, action.description, failure.message))
+                observer(event(task, index, actions.size, AgentEvent.State.FAILED, action.description, failure.message))
                 return results
             }
 
@@ -89,22 +89,22 @@ class TaskCoordinator(
                 PolicyDecision.BLOCK -> {
                     val failure = ToolResult(false, "Действие заблокировано настройками автономности.")
                     results += failure
-                    observer(event(task, index, plan, AgentEvent.State.BLOCKED, action.description, failure.message))
+                    observer(event(task, index, actions.size, AgentEvent.State.BLOCKED, action.description, failure.message))
                     return results
                 }
                 PolicyDecision.REQUIRE_APPROVAL -> {
-                    observer(event(task, index, plan, AgentEvent.State.WAITING_FOR_APPROVAL, action.description))
+                    observer(event(task, index, actions.size, AgentEvent.State.WAITING_FOR_APPROVAL, action.description))
                     if (!approval.approve(action)) {
                         val failure = ToolResult(false, "Пользователь не подтвердил действие.")
                         results += failure
-                        observer(event(task, index, plan, AgentEvent.State.CANCELLED, action.description, failure.message))
+                        observer(event(task, index, actions.size, AgentEvent.State.CANCELLED, action.description, failure.message))
                         return results
                     }
                 }
                 PolicyDecision.ALLOW -> Unit
             }
 
-            observer(event(task, index, plan, AgentEvent.State.RUNNING, action.description))
+            observer(event(task, index, actions.size, AgentEvent.State.RUNNING, action.description))
             val result = try {
                 tool.execute(action.input)
             } catch (error: Exception) {
@@ -112,13 +112,13 @@ class TaskCoordinator(
             }
             results += result
 
-            observer(event(task, index, plan, AgentEvent.State.VERIFYING, action.description, result.message))
+            observer(event(task, index, actions.size, AgentEvent.State.VERIFYING, action.description, result.message))
             val verified = result.success && runCatching { tool.verify(action.input, result) }.getOrDefault(false)
             if (!verified) {
-                observer(event(task, index, plan, AgentEvent.State.FAILED, action.description, "Проверка результата не пройдена."))
+                observer(event(task, index, actions.size, AgentEvent.State.FAILED, action.description, "Проверка результата не пройдена."))
                 return results
             }
-            observer(event(task, index, plan, AgentEvent.State.SUCCEEDED, action.description, result.message))
+            observer(event(task, index, actions.size, AgentEvent.State.SUCCEEDED, action.description, result.message))
         }
         return results
     }
