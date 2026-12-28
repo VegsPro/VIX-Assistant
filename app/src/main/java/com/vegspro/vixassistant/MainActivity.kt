@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
         statusText = "Планирую задачу..."
         taskRunning = true
         taskExecutor.execute {
-            val answer = engine.run(command)
+            val answer = runCatching { engine.run(command) }.getOrElse { "Ошибка агента: " + (it.message ?: "неизвестная ошибка") }
             runOnUiThread {
                 responseText = answer
                 taskRunning = false
