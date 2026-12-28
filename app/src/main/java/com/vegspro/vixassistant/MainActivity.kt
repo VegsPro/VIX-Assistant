@@ -50,6 +50,7 @@ import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
+import com.vegspro.vixassistant.core.termux.TermuxTool
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
@@ -92,7 +93,7 @@ class MainActivity : ComponentActivity() {
         workspaceManager = WorkspaceManager(this)
         wakeSettings = WakeListenerSettings(this)
         conversationMemory = ConversationMemory(this)
-        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, ActionApproval(::requestActionApproval)) { event ->
+        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), ActionApproval(::requestActionApproval)) { event ->
             runOnUiThread {
                 agentLog = (agentLog + (event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: ""))).takeLast(12)
                 statusText = when (event.state) {
