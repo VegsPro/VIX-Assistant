@@ -1,0 +1,184 @@
+package com.vegspro.vixassistant.core.voice
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.util.Log
+import audio.soniqo.speech.ModelManager
+import audio.soniqo.speech.PipelineMode
+import audio.soniqo.speech.SpeechConfig
+import audio.soniqo.speech.SpeechEvent
+import audio.soniqo.speech.SpeechPipeline
+import audio.soniqo.speech.SttModel
+import audio.soniqo.speech.TtsModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Local, app-owned speech input. No Android SpeechRecognizer callback timing:
+ * audio is captured once as 16 kHz PCM and fed into a VAD/STT pipeline that
+ * owns its utterance boundaries and emits a final transcript only at EOU.
+ */
+class LocalSpeechEngine(
+    context: Context,
+    private val onStatus: (String) -> Unit,
+    private val onPartial: (String) -> Unit,
+    private val onFinal: (String) -> Unit,
+    private val onError: (String) -> Unit,
+) : AutoCloseable {
+    companion object {
+        private const val TAG = "VixLocalSpeech"
+        private const val SAMPLE_RATE = 16_000
+        private const val FRAME_SAMPLES = 512
+    }
+
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val loading = AtomicBoolean(false)
+    @Volatile private var pipeline: SpeechPipeline? = null
+    @Volatile private var recorder: AudioRecord? = null
+    @Volatile private var recording = false
+    @Volatile private var pipelineStarted = false
+    private var eventJob: Job? = null
+    private var captureJob: Job? = null
+
+    fun startListening() {
+        if (recording || !loading.compareAndSet(false, true)) return
+        captureJob = scope.launch {
+            try {
+                ensurePipeline()
+                val activePipeline = pipeline ?: error("Локальный речевой движок не инициализирован")
+                val minBytes = AudioRecord.getMinBufferSize(
+                    SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT
+                )
+                check(minBytes > 0) { "Android не смог выделить аудиобуфер ($minBytes)" }
+                val record = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_FLOAT,
+                    maxOf(minBytes, FRAME_SAMPLES * 4 * 4)
+                )
+                check(record.state == AudioRecord.STATE_INITIALIZED) {
+                    record.release()
+                    "Не удалось открыть микрофон для локального распознавания"
+                }
+                recorder = record
+                if (!pipelineStarted) {
+                    activePipeline.start()
+                    pipelineStarted = true
+                }
+                record.startRecording()
+                recording = true
+                onStatus("Слушаю локально…")
+                val frame = FloatArray(FRAME_SAMPLES)
+                while (recording) {
+                    val count = record.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
+                    if (count > 0) {
+                        if (count == frame.size) {
+                            activePipeline.pushAudio(frame)
+                        } else {
+                            activePipeline.pushAudio(frame.copyOf(count))
+                        }
+                    } else if (count < 0 && recording) {
+                        error("Ошибка чтения микрофона ($count)")
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.e(TAG, "Local speech capture failed", error)
+                onError(error.message ?: "Не удалось запустить локальное распознавание")
+            } finally {
+                recording = false
+                recorder?.let { runCatching { if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop() }; runCatching { it.release() } }
+                recorder = null
+                loading.set(false)
+            }
+        }
+    }
+
+    private suspend fun ensurePipeline() {
+        if (pipeline != null) return
+        onStatus("Подготавливаю локальную модель речи…")
+        val modelDir = ModelManager.ensureModels(
+            context = appContext,
+            sttModel = SttModel.PARAKEET_EOU,
+            ttsModel = TtsModel.POCKET,
+            enableSmartTurn = true,
+            enableEnhancer = true,
+            onProgress = { progress ->
+                val percent = if (progress.totalBytes > 0L)
+                    (progress.totalBytesDownloaded * 100L / progress.totalBytes).coerceIn(0L, 100L)
+                else 0L
+                onStatus("Загружаю речевую модель: $percent%")
+            }
+        )
+        val created = SpeechPipeline(
+            SpeechConfig(
+                modelDir = modelDir,
+                useNnapi = false,
+                sttModel = SttModel.PARAKEET_EOU,
+                ttsModel = TtsModel.POCKET,
+                pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
+                emitPartialTranscriptions = true,
+                endOfSpeechSilenceSec = 0.9f,
+                enableSmartTurn = true,
+                turnCompletionThreshold = 0.5f,
+                turnCompletionMaxSilenceSec = 2.5f,
+                continueAfterEou = true,
+                enableEnhancer = true,
+            )
+        )
+        pipeline = created
+        eventJob = scope.launch {
+            created.events.collect { event ->
+                when (event) {
+                    SpeechEvent.SpeechStarted -> onStatus("Слушаю тебя…")
+                    SpeechEvent.SpeechEnded -> onStatus("Собираю полную фразу…")
+                    is SpeechEvent.PartialTranscription -> {
+                        if (event.text.isNotBlank()) onPartial(event.text)
+                    }
+                    is SpeechEvent.TranscriptionCompleted -> {
+                        val transcript = event.text.trim()
+                        if (transcript.isNotBlank()) {
+                            onPartial(transcript)
+                            onFinal(transcript)
+                        }
+                    }
+                    is SpeechEvent.Error -> onError(event.message)
+                    else -> Unit
+                }
+            }
+        }
+        onStatus("Локальное распознавание готово")
+    }
+
+    fun stopListening() {
+        recording = false
+        recorder?.let { record ->
+            runCatching { if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop() }
+        }
+    }
+
+    override fun close() {
+        stopListening()
+        captureJob?.cancel()
+        eventJob?.cancel()
+        pipeline?.let { speech ->
+            runCatching { speech.stop() }
+            runCatching { speech.close() }
+        }
+        pipeline = null
+        pipelineStarted = false
+        scope.cancel()
+    }
+}
