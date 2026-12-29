@@ -1,0 +1,26 @@
+package com.vegspro.vixassistant.core.voice
+
+import android.content.Context
+import audio.soniqo.speech.SttModel
+
+/** Persists speech-to-text selection independently from the LLM and TTS settings. */
+class SpeechRecognitionSettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("vix_speech_preferences", Context.MODE_PRIVATE)
+
+    var sttModel: SttModel
+        get() = runCatching { SttModel.valueOf(prefs.getString("stt_model", SttModel.PARAKEET_EOU.name) ?: SttModel.PARAKEET_EOU.name) }
+            .getOrDefault(SttModel.PARAKEET_EOU)
+        set(value) { prefs.edit().putString("stt_model", value.name).apply() }
+
+    var cloudEndpoint: String
+        get() = prefs.getString("cloud_endpoint", "")?.trim().orEmpty()
+        set(value) { prefs.edit().putString("cloud_endpoint", value.trim().take(500)).apply() }
+
+    var cloudModel: String
+        get() = prefs.getString("cloud_model", "whisper-1")?.trim().orEmpty()
+        set(value) { prefs.edit().putString("cloud_model", value.trim().take(100)).apply() }
+
+    var cloudApiKey: String
+        get() = prefs.getString("cloud_api_key", "")?.trim().orEmpty()
+        set(value) { prefs.edit().putString("cloud_api_key", value.trim().take(500)).apply() }
+}
