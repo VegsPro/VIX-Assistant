@@ -156,7 +156,8 @@ fun AssistantHome(
     var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", "") ?: "") }
     var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "") ?: "") }
     var backgroundAllowed by remember { mutableStateOf(context.getSharedPreferences("vix_wake_settings", 0).getBoolean("background_allowed", false)) }
-    val selectedSttModel = remember(initialSttModel) { runCatching { SttModel.valueOf(initialSttModel) }.getOrDefault(SttModel.PARAKEET_EOU) }
+    var selectedSttModelName by remember(initialSttModel) { mutableStateOf(initialSttModel) }
+    val selectedSttModel = remember(selectedSttModelName) { runCatching { SttModel.valueOf(selectedSttModelName) }.getOrDefault(SttModel.PARAKEET_EOU) }
     var accentHex by remember { mutableStateOf(prefs.getString("accent_color", "#438FFF") ?: "#438FFF") }
     val accentColor = remember(accentHex) { runCatching { Color(android.graphics.Color.parseColor(accentHex)) }.getOrDefault(Color(0xFF438FFF)) }
     val contextDictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -624,7 +625,7 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
                                 OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
-                                OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialCloudEnabled) "Облачное STT • " + initialCloudModel else "Локальное STT • " + if (initialSttModel == "ANDROID_RUSSIAN") "Android • Русский" else when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
+                                OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialCloudEnabled) "Облачное STT • " + initialCloudModel else "Локальное STT • " + if (selectedSttModelName == "ANDROID_RUSSIAN") "Android • Русский" else when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
@@ -933,9 +934,9 @@ fun AssistantHome(
             initialCloudModel = initialCloudModel,
             initialCloudApiKey = initialCloudApiKey,
             onDismiss = { showSpeechModels = false },
-            onSelect = { model -> onSpeechModelChange(model.name) },
-            initialSystemRussian = initialSttModel == "ANDROID_RUSSIAN",
-            onSelectSystemRussian = { onSpeechModelChange("ANDROID_RUSSIAN"); showSpeechModels = false },
+            onSelect = { model -> selectedSttModelName = model.name; onSpeechModelChange(model.name) },
+            initialSystemRussian = selectedSttModelName == "ANDROID_RUSSIAN",
+            onSelectSystemRussian = { selectedSttModelName = "ANDROID_RUSSIAN"; onSpeechModelChange("ANDROID_RUSSIAN"); showSpeechModels = false },
             onCloudSettingsChange = onCloudSettingsChange
         )
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
