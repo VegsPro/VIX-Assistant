@@ -23,6 +23,8 @@ import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.models.ModelProvider
 
 private val openRouterFreeModels = listOf(
+    "openai/gpt-4o" to "GPT-4o • проверенная быстрая модель",
+    "openai/gpt-4o-mini" to "GPT-4o mini • быстрее и дешевле",
     "openrouter/free" to "Автовыбор бесплатной модели",
     "liquid/lfm-3-1.7b:free" to "Liquid LFM3 1.7B • лёгкая и быстрая",
     "scaledown/toolcall-fast:free" to "ScaleDown Toolcall Fast • инструменты",
@@ -31,7 +33,9 @@ private val openRouterFreeModels = listOf(
     "google/gemma-4-31b-it:free" to "Gemma 4 31B • качество",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free" to "Nemotron 3 Nano Omni • reasoning",
     "recursive/flint-v1.1:free" to "Flint 1.1 • универсальная",
-    "prime-intellect/intellect-4:free" to "INTELLECT-4 • reasoning"
+    "prime-intellect/intellect-4:free" to "INTELLECT-4 • reasoning",
+    "meta-llama/llama-3.3-70b-instruct" to "Llama 3.3 70B • универсальная",
+    "google/gemini-2.0-flash-001" to "Gemini 2.0 Flash • быстрая"
 )
 
 @Composable
@@ -73,7 +77,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
                             DropdownMenuItem(text = { Text(option.second) }, onClick = { model = option.first; modelMenu = false })
                         }
                     }
-                    Text("Бесплатные модели могут менять доступность и скорость. Автовыбор openrouter/free переключается между доступными бесплатными моделями.", modifier = Modifier.padding(top = 6.dp))
+                    Text("GPT-4o и дополнительные модели могут быть платными. Бесплатные модели могут менять доступность и скорость. Автовыбор openrouter/free переключается между доступными бесплатными моделями.", modifier = Modifier.padding(top = 6.dp))
                 }
                 OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("ID модели") }, singleLine = true)
                 OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), label = { Text("API URL") }, singleLine = true)
