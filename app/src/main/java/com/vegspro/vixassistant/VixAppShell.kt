@@ -264,11 +264,11 @@ fun AssistantHome(
     val useDarkTheme = true
     val fg = Color.White
     val muted = UiMuted
-    val cardSurface = Color(0xCC111820)
-    val accentPanel = accentColor.copy(alpha = 0.15f).compositeOver(cardSurface)
-    val accentPanelStrong = accentColor.copy(alpha = 0.23f).compositeOver(Color(0xFF0D131C))
+    val cardSurface = accentColor.copy(alpha = 0.12f).compositeOver(Color(0xFF111820))
+    val accentPanel = accentColor.copy(alpha = 0.22f).compositeOver(cardSurface)
+    val accentPanelStrong = accentColor.copy(alpha = 0.30f).compositeOver(Color(0xFF0D131C))
     val accentBorder = accentColor.copy(alpha = 0.42f)
-    val accentSoftBorder = accentColor.copy(alpha = 0.23f)
+    val accentSoftBorder = accentColor.copy(alpha = 0.32f)
     val currentDensity = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(
