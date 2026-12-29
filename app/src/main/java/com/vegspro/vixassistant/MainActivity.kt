@@ -431,6 +431,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun executeLocalCommand(command: String) {
+        responseText = ""
+        partialTranscript = command
         if ((command.contains("фонар") || command.contains("вспышк")) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             pendingTorchCommand = command
