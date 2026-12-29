@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -59,7 +60,14 @@ class LocalSpeechEngine(
 
     fun startListening() {
         startRequested = true
-        if (recording || !loading.compareAndSet(false, true)) return
+        if (recording) return
+        if (!loading.compareAndSet(false, true)) {
+            scope.launch {
+                while (loading.get() && startRequested) delay(60)
+                if (startRequested && !recording) startListening()
+            }
+            return
+        }
         captureJob = scope.launch {
             try {
                 ensurePipeline()
