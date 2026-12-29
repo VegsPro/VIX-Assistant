@@ -157,8 +157,22 @@ class MainActivity : ComponentActivity() {
                     localSpeechEngine.stopListening()
                     recognitionRequested = false
                     partialTranscript = value
-                    statusText = "Распознано. Передаю команду..."
-                    processCommand(value)
+                    if (ttsSpeaking) {
+                        if (isExplicitInterruption(value) || !isEchoOfLastSpeech(value)) {
+                            ttsSpeaking = false
+                            textToSpeech?.stop()
+                            elevenPlayer?.let { player -> runCatching { player.stop(); player.release() } }
+                            elevenPlayer = null
+                            statusText = "Ты перебил VIX"
+                            processCommand(value)
+                        } else {
+                            statusText = "Продолжаю ответ..."
+                            mainHandler.postDelayed({ startInterruptionMonitor() }, 280)
+                        }
+                    } else {
+                        statusText = "Распознано. Передаю команду..."
+                        processCommand(value)
+                    }
                 }
             },
             onError = { message ->
@@ -387,55 +401,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startInterruptionMonitor() {
-        if (!voiceSettings.interruptVix || !ttsSpeaking || interruptRecognizerActive ||
-            !isOfflineRecognitionAvailable() ||
+        if (!voiceSettings.interruptVix || !ttsSpeaking ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        try {
-            recognizer?.destroy()
-            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
-                speech.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { interruptRecognizerActive = true }
-                    override fun onBeginningOfSpeech() { statusText = "Можешь перебить Векс..." }
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() {}
-                    override fun onError(error: Int) {
-                        interruptRecognizerActive = false
-                        interruptMonitorRetries += 1
-                        if (ttsSpeaking && interruptMonitorRetries <= 3) {
-                            mainHandler.postDelayed({ startInterruptionMonitor() }, 650L * interruptMonitorRetries)
-                        }
-                    }
-                    override fun onResults(results: Bundle?) {
-                        interruptRecognizerActive = false
-                        val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                        val spoken = lastSpokenText.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
-                        val incoming = heard.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim()
-                        val echoLike = incoming.isNotBlank() && (spoken.contains(incoming) || incoming.contains(spoken.take(24)))
-                        if (heard.isNotBlank() && !echoLike && ttsSpeaking) {
-                            ttsSpeaking = false
-                            textToSpeech?.stop()
-                            playVoiceCue(ToneGenerator.TONE_PROP_ACK)
-                            statusText = "Ты перебил Векс"
-                            processCommand("Векс, $heard")
-                        } else if (ttsSpeaking) {
-                            mainHandler.postDelayed({ startInterruptionMonitor() }, 250)
-                        }
-                    }
-                    override fun onPartialResults(partialResults: Bundle?) {}
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
-                })
-                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                }
-                speech.startListening(request)
-            }
-        } catch (_: Exception) {
-            interruptRecognizerActive = false
-        }
+        recognitionRequested = true
+        statusText = "Можешь перебить VIX голосом..."
+        localSpeechEngine.startListening()
+    }
+
+    private fun normalizeSpeech(value: String): String =
+        value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    private fun isExplicitInterruption(value: String): Boolean {
+        val normalized = normalizeSpeech(value)
+        return normalized.matches(Regex("^(стой|стоп|подожди|погоди|замолчи|хватит|остановись)( пожалуйста)?$")) ||
+            normalized.startsWith("подожди ") || normalized.startsWith("погоди ") ||
+            normalized.startsWith("стой ") || normalized.startsWith("слушай ")
+    }
+
+    private fun isEchoOfLastSpeech(value: String): Boolean {
+        val incoming = normalizeSpeech(value)
+        val spoken = normalizeSpeech(lastSpokenText)
+        if (incoming.length < 3 || spoken.isBlank()) return true
+        if (spoken.contains(incoming)) return true
+        val words = incoming.split(" ").filter { it.length > 2 }
+        if (words.isEmpty()) return true
+        val matching = words.count { word -> spoken.contains(word) }
+        return matching.toFloat() / words.size >= 0.75f
     }
 
     private fun isErrorMessage(message: String): Boolean {
@@ -452,6 +443,7 @@ class MainActivity : ComponentActivity() {
     private fun speak(message: String) {
         if (message.isBlank() || isErrorMessage(message)) return
         recognitionRequested = false
+        localSpeechEngine.stopListening()
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
@@ -470,7 +462,7 @@ class MainActivity : ComponentActivity() {
                             elevenPlayer?.release()
                             elevenPlayer = MediaPlayer().apply {
                                 setDataSource(audio.getOrThrow().absolutePath)
-                                setOnPreparedListener { player -> statusText = "Говорю (ElevenLabs)..."; player.start() }
+                                setOnPreparedListener { player -> statusText = "Говорю (ElevenLabs)..."; player.start(); startInterruptionMonitor() }
                                 setOnCompletionListener { player -> player.release(); elevenPlayer = null; finishSpeech() }
                                 setOnErrorListener { player, _, _ -> player.release(); elevenPlayer = null; ttsSpeaking = false; speakWithSystemTts(message); true }
                                 prepareAsync()
@@ -518,6 +510,8 @@ class MainActivity : ComponentActivity() {
 
     private fun finishSpeech() {
         ttsSpeaking = false
+        recognitionRequested = false
+        localSpeechEngine.stopListening()
         playVoiceCue(ToneGenerator.TONE_PROP_ACK)
         if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
     }
