@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Local, app-owned speech input. No Android SpeechRecognizer callback timing:
  * audio is captured once as 16 kHz PCM and fed into a VAD/STT pipeline that
- * owns its utterance boundaries and emits a final transcript only at EOU.
+ * owns its utterance boundaries and emits a final transcript only after the VAD and turn detector close the utterance.
  */
 class LocalSpeechEngine(
     context: Context,
@@ -114,7 +114,6 @@ class LocalSpeechEngine(
             sttModel = SttModel.PARAKEET,
             ttsModel = TtsModel.POCKET,
             enableSmartTurn = true,
-            enableEnhancer = true,
             onProgress = { progress ->
                 val percent = if (progress.totalBytes > 0L)
                     (progress.totalBytesDownloaded * 100L / progress.totalBytes).coerceIn(0L, 100L)
@@ -126,7 +125,7 @@ class LocalSpeechEngine(
             SpeechConfig(
                 modelDir = modelDir,
                 useNnapi = false,
-                sttModel = SttModel.PARAKEET_EOU,
+                sttModel = SttModel.PARAKEET,
                 ttsModel = TtsModel.POCKET,
                 pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
                 emitPartialTranscriptions = true,
