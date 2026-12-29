@@ -560,7 +560,7 @@ fun AssistantHome(
                         SectionHeader(title = "Недавние диалоги", actionLabel = "Новый", onActionClick = ::startNew)
                         OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Поиск по истории") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true, shape = RoundedCornerShape(18.dp))
                         val filtered = history.filter { search.isBlank() || it.title.contains(search, true) || it.messages.any { m -> m.text.contains(search, true) } }
-                        if (filtered.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Forum, null, tint = muted, modifier = Modifier.size(42.dp)); Text("Пока нет диалогов", color = fg); Button(onClick = ::startNew) { Text("Начать новый диалог") } } }
+                        if (filtered.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Forum, null, tint = muted, modifier = Modifier.size(42.dp)); Text("Пока нет диалогов", color = fg); OutlinedButton(onClick = ::startNew) { Text("Начать новый диалог") } } }
                         else LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(filtered, key = { it.id }) { item ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cardSurface).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -677,7 +677,7 @@ fun AssistantHome(
                             "Приватность" -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Хранить историю диалогов", color = fg, modifier = Modifier.weight(1f)); Switch(saveHistory, { saveHistory = it; prefs.edit().putBoolean("history", it).apply() }) }
                                 Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
-                                Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
+                                OutlinedButton(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
                             "Сценарии" -> {
                                 SectionHeader(title = "Сценарии действий")
@@ -700,7 +700,7 @@ fun AssistantHome(
                                     label = { Text("Команды, по одной на строку") },
                                     placeholder = { Text("Открой Spotify\nОткрой календарь\nОткрой погоду") }
                                 )
-                                Button(
+                                OutlinedButton(
                                     onClick = {
                                         runCatching { scenarioStore.upsert(scenarioNameDraft, scenarioStepsDraft.lines()); scenarioItems = scenarioStore.all(); selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = "" }
                                     },
@@ -779,7 +779,7 @@ fun AssistantHome(
                             "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.15.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
-                                PrimaryGradientButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
+                                PrimaryGradientOutlinedButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
                                 OutlinedButton(onClick = { showAutonomy = true }, modifier = Modifier.fillMaxWidth()) { Text("Автономность и разрешения") }
                                 OutlinedButton(onClick = { workspacePicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(if (workspaceConfigured) "Изменить рабочую папку" else "Выбрать рабочую папку") }
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к уведомлениям") }
@@ -940,7 +940,7 @@ fun AssistantHome(
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
         if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
         if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
-        if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { Button(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { Button(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
+        if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { OutlinedButton(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { OutlinedButton(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
     }
     }
 }
@@ -986,7 +986,7 @@ private fun SectionHeader(
 }
 
 @Composable
-private fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PrimaryGradientOutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF172233).copy(alpha = 0.78f))
