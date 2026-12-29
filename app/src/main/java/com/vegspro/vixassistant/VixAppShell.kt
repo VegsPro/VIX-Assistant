@@ -761,7 +761,7 @@ fun AssistantHome(
                     val totalMessages = history.sumOf { it.messages.size }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(12.dp))
-                        Box(contentAlignment = Alignment.BottomEnd) {
+                        Box(contentAlignment = Alignment.Center) {
                             Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF172233)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape).then(rememberVixGlass(56.dp)), contentAlignment = Alignment.Center) {
                                 val avatarBitmap = remember(profileAvatarUri) {
                                     profileAvatarUri?.let { uri -> runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
@@ -769,7 +769,6 @@ fun AssistantHome(
                                 if (avatarBitmap != null) Image(avatarBitmap, contentDescription = "Аватар профиля", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(54.dp))
                             }
-                            Icon(Icons.Default.CheckCircle, null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(22.dp).padding(2.dp))
                         }
                         Text("ТВОЙ ПРОФИЛЬ", color = muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
                         Text(profileName.ifBlank { "Мой профиль" }, color = fg, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
@@ -780,10 +779,7 @@ fun AssistantHome(
                             MetricCard(label = "Диалоги", value = count.toString(), modifier = Modifier.weight(1f))
                             MetricCard(label = "Сообщения", value = totalMessages.toString(), modifier = Modifier.weight(1f))
                         }
-                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.Settings, null); Spacer(Modifier.width(6.dp)); Text("Настройки") }
-                            OutlinedButton(onClick = { page = "history" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("История") }
-                        }
+                        OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("История диалогов") }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
                         Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.14.1", color = muted, fontSize = 10.sp)
                     }
