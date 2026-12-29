@@ -51,6 +51,56 @@ class WorkspaceManager(private val context: Context) {
         return "Сохранено: $safeName"
     }
 
+    fun createFolder(name: String): String {
+        val safe = safeName(name)
+        val root = root() ?: error("Рабочая папка не подключена.")
+        if (root.findFile(safe) != null) error("Объект с таким именем уже существует.")
+        val folder = root.createDirectory(safe) ?: error("Не удалось создать папку.")
+        return "Папка создана: ${folder.name}"
+    }
+
+    fun delete(name: String): String {
+        val file = findFile(name) ?: error("Объект не найден: $name")
+        require(file.uri != treeUri()) { "Нельзя удалить корневую рабочую папку." }
+        require(file.delete()) { "Android не разрешил удалить объект." }
+        return "Удалено: $name"
+    }
+
+    fun rename(oldName: String, newName: String): String {
+        val file = findFile(oldName) ?: error("Объект не найден: $oldName")
+        val safe = safeName(newName)
+        require(root()?.findFile(safe) == null) { "Новое имя уже занято." }
+        require(file.renameTo(safe)) { "Android не разрешил переименовать объект." }
+        return "Переименовано: $oldName → $safe"
+    }
+
+    fun search(query: String): String {
+        val q = query.trim()
+        require(q.isNotBlank())
+        val root = root() ?: error("Рабочая папка не подключена.")
+        val found = mutableListOf<String>()
+        val queue = ArrayDeque<Pair<DocumentFile,String>>()
+        queue.add(root to "")
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 500 && found.size < 60) {
+            val (dir,prefix) = queue.removeFirst()
+            for (child in dir.listFiles()) {
+                visited++
+                val name = child.name ?: continue
+                val relative = if (prefix.isBlank()) name else "$prefix/$name"
+                if (name.contains(q,true)) found += (if (child.isDirectory) "[ПАПКА] " else "[ФАЙЛ] ") + relative
+                if (child.isDirectory && visited < 500) queue.add(child to relative)
+            }
+        }
+        return found.joinToString("\\n").ifBlank { "Совпадений не найдено." }
+    }
+
+    private fun safeName(value: String): String {
+        val name = value.trim()
+        require(name.isNotBlank() && name.length <= 120 && !name.contains("/") && !name.contains("\\\\") && name != "." && name != "..") { "Недопустимое имя." }
+        return name
+    }
+
     fun verifyText(name: String, expected: String): Boolean = runCatching { readText(name) == expected }.getOrDefault(false)
 
     private fun findFile(name: String): DocumentFile? {
