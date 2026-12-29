@@ -18,10 +18,11 @@ import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryTool
 import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
+import com.vegspro.vixassistant.core.voice.ScenarioStore
 
 class AssistantEngine(
     private val context: Context,
-    localExecutor: LocalCommandExecutor,
+    private val localExecutor: LocalCommandExecutor,
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
     private val autonomyStore: AutonomySettingsStore,
@@ -36,6 +37,7 @@ class AssistantEngine(
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
+    private val scenarioStore = ScenarioStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
@@ -44,6 +46,7 @@ class AssistantEngine(
     fun run(request: String): String {
         cancelRequested = false
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
+        scenarioStore.handleCommand(request, localExecutor)?.let { return rememberAnswer(it) }
         val localPlan = offlinePlanner.plan(request)
         val plan = if (localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
             val configuration = modelConfig.load()
