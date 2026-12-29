@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
         toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65) }.getOrNull()
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
-        engine = AssistantEngine(executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
+        engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
             runOnUiThread {
                 val line = event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: "")
                 if (agentLog.lastOrNull() != line) agentLog = (agentLog + line).takeLast(8)
