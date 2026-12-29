@@ -43,7 +43,7 @@ class AssistantEngine(
 
     fun run(request: String): String {
         cancelRequested = false
-        if (assistantSettings.memoryEnabled) memory.append("user", request)
+        if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         val localPlan = offlinePlanner.plan(request)
         val plan = if (localPlan.requiresModelReasoning) {
             val configuration = modelConfig.load()
