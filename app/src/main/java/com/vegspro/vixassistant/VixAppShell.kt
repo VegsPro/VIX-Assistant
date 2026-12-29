@@ -276,7 +276,7 @@ fun AssistantHome(
         )
     ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = accentPanel, onSurface = fg, onBackground = fg, primaryContainer = accentPanelStrong, onPrimaryContainer = fg)) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(UiBg, Color(0xFF070C13))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(UiBg, Color(0xFF070C13)))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
@@ -705,7 +705,7 @@ fun AssistantHome(
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(if (useDarkTheme) Color(0xE6101D31) else Color(0xF5FFFFFF))
+                        .background(if (useDarkTheme) cardSurface else cardSurface)
                         .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(24.dp))
                         .then(rememberVixGlass(24.dp))
                         .padding(horizontal = 7.dp, vertical = 6.dp),
@@ -717,7 +717,7 @@ fun AssistantHome(
                         val navScale by animateFloatAsState(if (selected) 1.08f else 1f, spring(stiffness = 420f), label = "nav-icon-scale")
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
-                                .background(if (selected) { if (useDarkTheme) Color(0xFF173B68) else accentColor.copy(alpha = 0.13f) } else Color.Transparent)
+                                .background(if (selected) { accentColor.copy(alpha = 0.18f) } else Color.Transparent)
                                 .clickable { page = route }
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
