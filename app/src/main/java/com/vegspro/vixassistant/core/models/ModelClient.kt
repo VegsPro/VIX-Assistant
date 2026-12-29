@@ -22,10 +22,11 @@ class ModelClient {
         configuration: ModelConfiguration,
         systemPrompt: String,
         userPrompt: String,
-        onReplyUpdate: (String) -> Unit
+        onReplyUpdate: (String) -> Unit,
+        imageDataUrl: String? = null
     ): String {
         if (configuration.provider == ModelProvider.GEMINI) {
-            return completeGemini(configuration, systemPrompt, userPrompt)
+            return completeGemini(configuration, systemPrompt, userPrompt, imageDataUrl)
         }
         val endpoint = configuration.baseUrl.trimEnd('/') + "/chat/completions"
         val body = JSONObject().put("model", configuration.model)
@@ -34,7 +35,9 @@ class ModelClient {
             .put("stream", true)
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", systemPrompt))
-                .put(JSONObject().put("role", "user").put("content", userPrompt)))
+                .put(JSONObject().put("role", "user").put("content", if (imageDataUrl == null) userPrompt else JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", userPrompt))
+                    .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", imageDataUrl))))))
         val headers = mutableMapOf("Content-Type" to "application/json", "Accept" to "text/event-stream")
         if (configuration.apiKey.isNotBlank()) headers["Authorization"] = "Bearer " + configuration.apiKey
 
@@ -104,12 +107,18 @@ class ModelClient {
         return content
     }
 
-    private fun completeGemini(config: ModelConfiguration, system: String, user: String): String {
+    private fun completeGemini(config: ModelConfiguration, system: String, user: String, imageDataUrl: String? = null): String {
         require(config.apiKey.isNotBlank()) { "Для Gemini нужен API key." }
         val endpoint = config.baseUrl.trimEnd('/') + "/models/" + config.model + ":generateContent?key=" + config.apiKey
+        val parts = JSONArray().put(JSONObject().put("text", user))
+        if (imageDataUrl != null) {
+            val encoded = imageDataUrl.substringAfter("base64,", "")
+            require(encoded.isNotBlank() && encoded.length <= 5_000_000) { "Изображение слишком большое." }
+            parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", encoded)))
+        }
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
-            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", user)))))
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
             .put("generationConfig", JSONObject().put("temperature", config.temperature).put("maxOutputTokens", config.maxOutputTokens))
         val response = request(endpoint, body, mapOf("Content-Type" to "application/json"))
         val answer = response.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
