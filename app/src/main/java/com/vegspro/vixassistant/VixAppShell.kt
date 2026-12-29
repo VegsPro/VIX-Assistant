@@ -581,13 +581,20 @@ fun AssistantHome(
                         ) { activeSettingsPage ->
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
-                            listOf("Глобальные", "Ассистент", "О приложении").forEachIndexed { index, label ->
-                                val icons = listOf(Icons.Default.Tune, Icons.Default.SmartToy, Icons.Default.Info)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).then(rememberVixGlass(16.dp)).clickable { settingsPage = if (label == "Ассистент") "Настройки ассистента" else label }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = accentColor) }
+                            val settingsEntries = listOf(
+                                Triple("Глобальные", Icons.Default.Tune, "Внешний вид, уведомления и приватность"),
+                                Triple("Голос", Icons.Default.Mic, "Распознавание, голос, сигналы и пробуждение"),
+                                Triple("Параметры ассистента", Icons.Default.SmartToy, "Имя, характер, память и контекст"),
+                                Triple("ИИ и автономность", Icons.Default.Memory, "Провайдеры, модели, инструменты и разрешения"),
+                                Triple("Сценарии", Icons.Default.AccountTree, "Сохранённые последовательности действий"),
+                                Triple("О приложении", Icons.Default.Info, "Версия, сведения и лицензии")
+                            )
+                            settingsEntries.forEach { (label, icon, description) ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                        Text(when(label) { "Глобальные" -> "Внешний вид, уведомления и приватность"; "Ассистент" -> "Голос, имя, память и возможности ИИ"; else -> "Версия и сведения о приложении" }, color = muted, fontSize = 10.sp)
+                                        Text(description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
                                     }
                                     Icon(Icons.Default.ChevronRight, null, tint = muted)
                                 }
@@ -605,7 +612,7 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
                                 listOf("Голос", "Параметры ассистента", "Сценарии", "ИИ и автономность").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { settingsPage = label }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
                                     }
