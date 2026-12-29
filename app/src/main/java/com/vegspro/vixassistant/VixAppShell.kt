@@ -384,7 +384,7 @@ fun AssistantHome(
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
                                 shape = RoundedCornerShape(22.dp),
-                                color = Color(0xCC102039),
+                                color = if (useDarkTheme) Color(0xCC102039) else Color.White,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334D9FFF))
                             ) {
                                 Text(response, color = fg, fontSize = 14.sp, lineHeight = 20.sp,
@@ -705,13 +705,13 @@ fun AssistantHome(
                         val navScale by animateFloatAsState(if (selected) 1.08f else 1f, spring(stiffness = 420f), label = "nav-icon-scale")
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
-                                .background(if (selected) Color(0xFF173B68) else Color.Transparent)
+                                .background(if (selected) { if (useDarkTheme) Color(0xFF173B68) else accentColor.copy(alpha = 0.13f) } else Color.Transparent)
                                 .clickable { page = route }
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Icon(icon, null, tint = if (selected) Color(0xFF8FC5FF) else muted, modifier = Modifier.size(20.dp).graphicsLayer { scaleX = navScale; scaleY = navScale })
+                            Icon(icon, null, tint = if (selected) accentColor else muted, modifier = Modifier.size(20.dp).graphicsLayer { scaleX = navScale; scaleY = navScale })
                             Text(label, color = if (selected) fg else muted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
