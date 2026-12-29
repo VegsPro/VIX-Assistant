@@ -24,8 +24,11 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             Внешняя отправка, удаление, покупки, изменение разрешений и разрушительные действия
             всегда должны получить соответствующую категорию, не маскируй их под безопасные.
         """.trimIndent()
-        val prompt = "Недавний контекст диалога:\n" + memoryContext + "\n\nТекущий запрос:\n" + request
-        val raw = client.completeStreaming(configuration, system, prompt, onReplyUpdate)
+        val imageMatch = Regex("\\[VIX_IMAGE_DATA:(data:image/[^;]+;base64,[A-Za-z0-9+/=]+)\\]").find(request)
+        val imageDataUrl = imageMatch?.groupValues?.getOrNull(1)
+        val cleanRequest = request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "").trim()
+        val prompt = "Недавний контекст диалога:\\n" + memoryContext + "\\n\\nТекущий запрос:\\n" + cleanRequest
+        val raw = client.completeStreaming(configuration, system, prompt, onReplyUpdate, imageDataUrl)
         val jsonText = raw.substringAfter("```" + "json", raw).substringBefore("```").trim()
         val json = runCatching { JSONObject(jsonText) }.getOrNull()
             ?: return TaskPlan(emptyList(), assistantReply = raw.trim().takeIf { it.isNotBlank() } ?: "Я получил ответ, но не смог его разобрать. Повтори запрос.")
