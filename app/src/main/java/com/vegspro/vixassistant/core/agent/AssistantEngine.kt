@@ -138,7 +138,7 @@ class AssistantEngine(
                 scenarioStore.setExecutionIndex(scenario.name, index)
                 return rememberAnswer("Сценарий «${scenario.name}» ждёт разрешение перед шагом ${index + 1}:\n$result\nПосле включения доступа продолжу с этого шага.")
             }
-            val failed = listOf("Пока не умею", "Не удалось", "Ошибка", "Действие заблокировано", "Действие отклонено", "Задача остановлена", "сначала выбери языковую модель")
+            val failed = listOf("Пока не умею", "Не удалось", "Ошибка", "Действие заблокировано", "Действие отклонено", "Задача остановлена", "Чтобы отвечать", "сначала выбери языковую модель")
                 .any { result.startsWith(it, ignoreCase = true) }
             if (failed) {
                 scenarioStore.clearExecution()
