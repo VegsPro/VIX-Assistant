@@ -44,3 +44,8 @@ The offline Android assistant is addressed as **«Векс»**.
 
 ### Build
 Open in Android Studio and run the `app` configuration. Gradle 8.9, Android Gradle Plugin 8.7.3, Kotlin 2.0.21.
+
+
+## Third-party acknowledgements
+
+VIX Assistant adapts selected Android interaction and UX concepts from [JARVIS for Android](https://github.com/AnaaySampat/jarvis) by AnaaySampat and contributors. The upstream project is distributed under the MIT License. The applicable notice is preserved in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). VIX's Kotlin/Jetpack Compose implementation remains a native adaptation; upstream Tauri, Rust and Web UI modules are not copied wholesale.
