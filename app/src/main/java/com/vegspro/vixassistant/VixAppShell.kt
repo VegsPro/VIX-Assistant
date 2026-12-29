@@ -486,7 +486,7 @@ fun AssistantHome(
                                 }
                             )
                             IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = MaterialTheme.colorScheme.primary) }
-                            IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = UiBlue) }
+                            IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = MaterialTheme.colorScheme.primary) }
                         }
                     }
                 }
@@ -513,7 +513,7 @@ fun AssistantHome(
                             SectionHeader(title = "Персонализация")
                             listOf("Глобальные", "Ассистент", "О приложении").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.Tune, Icons.Default.SmartToy, Icons.Default.Info)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(accentPanel).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).then(rememberVixGlass(16.dp)).clickable { settingsPage = label }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(accentPanel).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).then(rememberVixGlass(16.dp)).clickable { settingsPage = if (label == "Ассистент") "Настройки ассистента" else label }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accentColor.copy(alpha = if (useDarkTheme) 0.22f else 0.12f)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -532,9 +532,9 @@ fun AssistantHome(
                                     }
                                 }
                             }
-                            "Ассистент" -> {
+                            "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
-                                listOf("Голос", "Ассистент", "ИИ и автономность").forEach { label ->
+                                listOf("Голос", "Параметры ассистента", "ИИ и автономность").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { settingsPage = label }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
@@ -549,7 +549,7 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
                                 OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
-                                OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text("Модели распознавания речи • " + selectedSttModel.name) }
+                                OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text("Модели распознавания речи • " + when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
@@ -606,7 +606,7 @@ fun AssistantHome(
                                 Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
                                 Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
-                            "Ассистент" -> {
+                            "Параметры ассистента" -> {
                                 Text("Свой контекст и характер", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                                 Text("Местоположение для погоды и локального поиска", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                                 OutlinedTextField(
