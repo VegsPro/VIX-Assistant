@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -302,18 +303,27 @@ fun AssistantHome(
     ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = accentPanel, onSurface = fg, onBackground = fg, primaryContainer = accentPanelStrong, onPrimaryContainer = fg)) {
         Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().sky(sky)) {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF080E18), Color(0xFF0A1422), UiBg)))
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.30f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
-                radius = size.width * 0.82f,
-                center = Offset(size.width * 0.86f, size.height * 0.12f)
+        Box(Modifier.fillMaxSize().sky(sky)) {
+            Image(
+                painter = painterResource(R.drawable.vix_tech_background),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = 0.42f
             )
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
-                radius = size.width * 0.72f,
-                center = Offset(size.width * 0.12f, size.height * 0.72f)
-            )
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF080E18).copy(alpha = 0.42f), Color(0xFF050A13).copy(alpha = 0.62f))))
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
+                    radius = size.width * 0.82f,
+                    center = Offset(size.width * 0.86f, size.height * 0.12f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
+                    radius = size.width * 0.72f,
+                    center = Offset(size.width * 0.12f, size.height * 0.72f)
+                )
+            }
         }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 320f))) {
             if (page != "voice") {
