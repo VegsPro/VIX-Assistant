@@ -111,7 +111,7 @@ class LocalSpeechEngine(
         onStatus("Подготавливаю локальную модель речи…")
         val modelDir = ModelManager.ensureModels(
             context = appContext,
-            sttModel = SttModel.PARAKEET_EOU,
+            sttModel = SttModel.PARAKEET,
             ttsModel = TtsModel.POCKET,
             enableSmartTurn = true,
             enableEnhancer = true,
@@ -130,11 +130,10 @@ class LocalSpeechEngine(
                 ttsModel = TtsModel.POCKET,
                 pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
                 emitPartialTranscriptions = true,
-                endOfSpeechSilenceSec = 0.9f,
+                endOfSpeechSilenceSec = 1.0f,
                 enableSmartTurn = true,
                 turnCompletionThreshold = 0.5f,
                 turnCompletionMaxSilenceSec = 2.5f,
-                continueAfterEou = true,
                 enableEnhancer = true,
             )
         )
