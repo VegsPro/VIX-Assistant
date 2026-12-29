@@ -553,7 +553,14 @@ fun AssistantHome(
                                     Icon(Icons.Default.ChevronRight, null, tint = muted)
                                 }
                             }
-                        } else when(settingsPage) {
+                        } else androidx.compose.animation.AnimatedContent(
+                            targetState = settingsPage,
+                            label = "settings-detail-transition",
+                            transitionSpec = {
+                                (androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.scaleIn(initialScale = 0.985f, animationSpec = tween(240))) togetherWith
+                                    (androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(targetScale = 0.99f, animationSpec = tween(150)))
+                            }
+                        ) { activeSettingsPage -> when(activeSettingsPage) {
                             "Глобальные" -> {
                                 SectionHeader(title = "Глобальные настройки")
                                 listOf("Внешний вид", "Уведомления", "Приватность").forEach { label ->
@@ -743,6 +750,7 @@ fun AssistantHome(
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к уведомлениям") }
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к экрану") }
                             }
+                        }
                         }
                     }
                 }
