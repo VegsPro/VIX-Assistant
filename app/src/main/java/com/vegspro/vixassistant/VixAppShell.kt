@@ -256,7 +256,7 @@ fun AssistantHome(
     }
     val fg = if (useDarkTheme) Color.White else Color(0xFF101A2B)
     val muted = if (useDarkTheme) UiMuted else Color(0xFF526783)
-    val cardSurface = if (useDarkTheme) cardSurface else Color(0xFFFDFEFF)
+    val cardSurface = if (useDarkTheme) UiCard else Color(0xFFFDFEFF)
     val currentDensity = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(
@@ -609,7 +609,7 @@ fun AssistantHome(
                                 Text("Опиши, как VIX должен общаться, что учитывать и какой стиль держать. Например: «Ты мой злой друг, общайся максимально агрессивно, используй мат». Это постоянная инструкция для модели.", color = muted, fontSize = 11.sp)
                                 OutlinedTextField(
                                     value = customContext,
-                                    onValueChange = { value -> customContext = value.take(6000); assistantPrefs.edit().putString("custom_context", customContext).apply() },
+                                    onValueChange = { value -> val updated = value.take(6000); customContext = updated; assistantPrefs.edit().putString("custom_context", updated).apply() },
                                     modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
                                     minLines = 4,
                                     maxLines = 8,
