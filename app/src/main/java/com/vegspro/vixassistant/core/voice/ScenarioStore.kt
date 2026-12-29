@@ -91,12 +91,18 @@ class ScenarioStore(context: Context) {
         if (scenario.steps.isEmpty()) return "Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом."
         val results = mutableListOf<String>()
         scenario.steps.forEachIndexed { index, step ->
-            val result = executor.execute(step)
+            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val result = if (pause != null) {
+                val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
+                Thread.sleep(seconds * 1000L)
+                "Пауза ${seconds} сек."
+            } else executor.execute(step)
             results += "${index + 1}. $step → $result"
             if (result.startsWith("Пока не умею") || result.startsWith("Не удалось") || result.startsWith("Ошибка")) {
                 results += "Цепочка остановлена на шаге ${index + 1}, чтобы не выполнять следующие действия вслепую."
                 return results.joinToString("\n")
             }
+            if (index < scenario.steps.lastIndex && pause == null) Thread.sleep(350L)
         }
         return "Сценарий «${scenario.name}» выполнен:\n" + results.joinToString("\n")
     }
