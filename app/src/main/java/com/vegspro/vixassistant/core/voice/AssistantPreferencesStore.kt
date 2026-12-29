@@ -23,6 +23,10 @@ class AssistantPreferencesStore(context: Context) {
         get() = prefs.getInt("context_messages", 12).coerceIn(2, 40)
         set(value) { prefs.edit().putInt("context_messages", value.coerceIn(2, 40)).apply() }
 
+    var customContext: String
+        get() = prefs.getString("custom_context", "")?.take(6000).orEmpty()
+        set(value) { prefs.edit().putString("custom_context", value.take(6000)).apply() }
+
     var memoryEnabled: Boolean
         get() = prefs.getBoolean("memory_enabled", true)
         set(value) { prefs.edit().putBoolean("memory_enabled", value).apply() }
