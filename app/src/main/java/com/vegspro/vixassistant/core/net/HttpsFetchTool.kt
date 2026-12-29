@@ -19,9 +19,30 @@ class HttpsFetchTool : AssistantTool {
             "search" -> {
                 val query = req.getString("query").trim()
                 require(query.isNotBlank() && query.length <= 300)
-                val html = fetch(URL("https://html.duckduckgo.com/html/?q=" + java.net.URLEncoder.encode(query, "UTF-8")))
-                val results = Regex("(?is)<a[^>]*class=[\"'][^\"']*result__a[^\"']*[\"'][^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>").findAll(html).take(8).map { strip(it.groupValues[2]) + "\n" + decode(it.groupValues[1]) }.toList()
-                ToolResult(true, results.joinToString("\n\n").ifBlank { strip(html).take(9000) })
+                val searchUrl = URL("https://html.duckduckgo.com/html/?q=" + java.net.URLEncoder.encode(query, "UTF-8"))
+                val html = fetch(searchUrl)
+                val anchors = Regex("(?is)<a[^>]*class=[\"'][^\"']*result__a[^\"']*[\"'][^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>").findAll(html).take(5).toList()
+                val snippets = Regex("(?is)<a[^>]*class=[\"'][^\"']*result__snippet[^\"']*[\"'][^>]*>(.*?)</a>").findAll(html).map { strip(it.groupValues[1]) }.toList()
+                val results = anchors.take(3).mapIndexed { index, match ->
+                    val title = strip(match.groupValues[2])
+                    val rawUrl = decode(match.groupValues[1])
+                    val target = runCatching { URL(searchUrl, rawUrl) }.getOrNull()
+                    val pageText = target?.let { pageUrl ->
+                        runCatching {
+                            val body = fetch(pageUrl)
+                            if (lastContentType.contains("html", true)) {
+                                strip(body.replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header|form)[^>]*>.*?</\\1>"), " ")
+                                    .replace(Regex("(?is)<(br|/p|/div|/article|/section|/h[1-6]|/li|/tr)[^>]*>"), "\\n"))
+                            } else strip(body)
+                        }.getOrNull()
+                    }.orEmpty()
+                    buildString {
+                        append(title).append("\\n").append(rawUrl)
+                        snippets.getOrNull(index)?.takeIf { it.isNotBlank() }?.let { append("\\n").append(it) }
+                        if (pageText.isNotBlank()) append("\\nСодержимое страницы:\\n").append(pageText.take(5000))
+                    }
+                }
+                ToolResult(true, results.joinToString("\\n\\n").ifBlank { strip(html).take(9000) })
             }
             "weather" -> {
                 val location = req.getString("location").trim()
