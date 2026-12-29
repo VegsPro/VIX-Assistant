@@ -52,8 +52,9 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             }.getOrDefault(ActionCategory.UNKNOWN)
             "android.workspace" -> runCatching {
                 when (JSONObject(input).optString("operation")) {
-                    "list", "read" -> ActionCategory.READ_LOCAL_DATA
-                    "write" -> ActionCategory.CREATE_OR_EDIT_LOCAL
+                    "list", "read", "search" -> ActionCategory.READ_LOCAL_DATA
+                    "write", "mkdir", "rename" -> ActionCategory.CREATE_OR_EDIT_LOCAL
+                    "delete" -> ActionCategory.DELETE_OR_BULK_MODIFY
                     else -> ActionCategory.UNKNOWN
                 }
             }.getOrDefault(ActionCategory.UNKNOWN)
