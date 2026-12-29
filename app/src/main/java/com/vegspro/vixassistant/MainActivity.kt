@@ -420,6 +420,8 @@ class MainActivity : ComponentActivity() {
                 override fun onEndOfSpeech() { statusText = "Обрабатываю фразу…" }
                 override fun onError(error: Int) {
                     recognitionRequested = false
+                    recognizer?.destroy()
+                    recognizer = null
                     val message = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH -> "Не удалось разобрать фразу. Попробуй сказать ещё раз."
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "Русский язык не поддерживается системным распознавателем. Установи русский языковой пакет."
@@ -453,7 +455,6 @@ class MainActivity : ComponentActivity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
-                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
