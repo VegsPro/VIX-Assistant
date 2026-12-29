@@ -589,7 +589,7 @@ fun AssistantHome(
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
                         // Settings details switch immediately. AnimatedContent kept both
                         // long text layouts alive during transitions and caused visible overlap.
-                        Box(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
                             val activeSettingsPage = settingsPage
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
