@@ -1,9 +1,6 @@
 package com.vegspro.vixassistant.core.voice
 
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import android.Manifest
-import android.content.pm.PackageManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,9 +12,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
@@ -25,31 +19,27 @@ import com.vegspro.vixassistant.MainActivity
 import com.vegspro.vixassistant.core.agent.AndroidAppsTool
 import org.json.JSONObject
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
-import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
 /**
- * User-started foreground wake listener.
- *
- * This uses Android's on-device speech recognizer in short listening sessions.
- * It is not a dedicated low-power keyword-spotting engine and can use noticeable
- * battery. Android may still stop microphone work under system restrictions.
+ * User-enabled microphone foreground service. It uses the same local Soniqo
+ * recognizer as the main assistant, so wake detection does not depend on
+ * Google's optional on-device SpeechRecognizer service.
  */
 class WakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
-    private var recognizer: SpeechRecognizer? = null
     private var listening = false
-    private var restarting = false
     private var stopped = false
-    private var wakeHandledForSession = false
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var awaitingFollowUpCommand = false
     private var followUpExpiresAt = 0L
+    private var localSpeechEngine: LocalSpeechEngine? = null
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildNotification("Подготавливаю локальное распознавание…"))
         textToSpeech = TextToSpeech(this) { status ->
             handler.post {
                 val tts = textToSpeech
@@ -59,7 +49,30 @@ class WakeWordService : Service() {
                 ttsReady = status == TextToSpeech.SUCCESS && languageStatus >= 0
             }
         }
-        startForeground(NOTIFICATION_ID, buildNotification("Фоновое распознавание речи включено"))
+        localSpeechEngine = LocalSpeechEngine(
+            context = this,
+            initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
+            onStatus = { value ->
+                if (value.contains("Слушаю", true)) updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
+                if (value.contains("Загружаю", true)) updateNotification(value)
+            },
+            onPartial = { },
+            onFinal = { phrase ->
+                handler.post {
+                    listening = false
+                    localSpeechEngine?.stopListening()
+                    if (phrase.isNotBlank()) handleWakePhrase(phrase)
+                    if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
+                }
+            },
+            onError = { message ->
+                handler.post {
+                    listening = false
+                    updateNotification("Ошибка распознавания: " + message.take(100))
+                    if (!stopped) handler.postDelayed({ startListening() }, 1800)
+                }
+            }
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -68,14 +81,8 @@ class WakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!WakeListenerSettings(this).backgroundAllowed || !WakeListenerSettings(this).enabled) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            WakeListenerSettings(this).enabled = false
-            updateNotification("Нет локального распознавания речи на устройстве")
+        val settings = WakeListenerSettings(this)
+        if (!settings.backgroundAllowed || !settings.enabled) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -84,79 +91,9 @@ class WakeWordService : Service() {
     }
 
     private fun startListening() {
-        if (listening || restarting || stopped) return
-        try {
-            wakeHandledForSession = false
-            recognizer?.destroy()
-            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
-                speech.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: android.os.Bundle?) {
-                        listening = true
-                    }
-
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { listening = false }
-
-                    override fun onError(error: Int) {
-                        listening = false
-                        val delay = when (error) {
-                            SpeechRecognizer.ERROR_CLIENT -> 900L
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1600L
-                            SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> 2200L
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> 0L
-                            else -> 1100L
-                        }
-                        if (delay > 0) scheduleRestart(delay)
-                        else {
-                            WakeListenerSettings(this@WakeWordService).enabled = false
-                            updateNotification("Нет разрешения на микрофон")
-                            stopSelf()
-                        }
-                    }
-
-                    override fun onResults(results: android.os.Bundle?) {
-                        listening = false
-                        val phrase = results
-                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty().trim()
-                        if (phrase.isNotBlank() && !wakeHandledForSession) {
-                            wakeHandledForSession = handleWakePhrase(phrase)
-                        }
-                        scheduleRestart(350)
-                    }
-
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {
-                        if (wakeHandledForSession) return
-                        val partial = partialResults
-                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty().trim()
-                        if (partial.isNotBlank() && WakePhraseParser.isAddressedToVex(
-                                partial, AssistantPreferencesStore(this@WakeWordService).assistantName
-                            )) {
-                            wakeHandledForSession = handleWakePhrase(partial)
-                            if (wakeHandledForSession) {
-                                recognizer?.cancel()
-                                listening = false
-                            }
-                        }
-                    }
-                    override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
-                })
-                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                }
-                speech.startListening(request)
-            }
-        } catch (_: Exception) {
-            listening = false
-            scheduleRestart(1800)
-        }
+        if (listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
+        listening = true
+        localSpeechEngine?.startListening()
     }
 
     private fun handleWakePhrase(phrase: String): Boolean {
@@ -190,26 +127,25 @@ class WakeWordService : Service() {
     }
 
     private fun speakAndResume(message: String) {
+        localSpeechEngine?.stopListening()
         if (!ttsReady || textToSpeech == null || stopped) {
-            scheduleRestart(700)
+            awaitingFollowUpCommand = false
+            handler.postDelayed({ startListening() }, 700)
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { scheduleRestart(450) }
+            override fun onDone(utteranceId: String?) {
+                awaitingFollowUpCommand = true
+                handler.postDelayed({ startListening() }, 450)
+            }
             @Deprecated("Deprecated in Android")
-            override fun onError(utteranceId: String?) { scheduleRestart(700) }
+            override fun onError(utteranceId: String?) {
+                awaitingFollowUpCommand = true
+                handler.postDelayed({ startListening() }, 700)
+            }
         })
         textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-background-response")
-    }
-
-    private fun scheduleRestart(delay: Long) {
-        if (restarting) return
-        restarting = true
-        handler.postDelayed({
-            restarting = false
-            if (!stopped) startListening()
-        }, delay)
     }
 
     private fun runBackgroundAppCommand(command: String): String? {
@@ -249,15 +185,9 @@ class WakeWordService : Service() {
         manager.notify(NOTIFICATION_ID, buildNotification(result?.take(120) ?: "Услышал: «$utterance»", openPending))
     }
 
-    private fun buildNotification(
-        message: String,
-        contentIntent: PendingIntent? = null
-    ): Notification {
+    private fun buildNotification(message: String, contentIntent: PendingIntent? = null): Notification {
         val stopIntent = Intent(this, WakeWordService::class.java).setAction(ACTION_STOP)
-        val stopPending = PendingIntent.getService(
-            this, 21, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopPending = PendingIntent.getService(this, 21, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.vegspro.vixassistant.R.drawable.ic_vix_notification)
             .setContentTitle("VIX Assistant • " + AssistantPreferencesStore(this).assistantName)
@@ -269,18 +199,13 @@ class WakeWordService : Service() {
     }
 
     private fun updateNotification(message: String) {
-        getSystemService(NotificationManager::class.java).notify(
-            NOTIFICATION_ID, buildNotification(message)
-        )
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "Фоновое распознавание речи", NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Постоянное уведомление при включённом фоновом распознавании речи"
-            }
+            val channel = NotificationChannel(CHANNEL_ID, "Фоновое пробуждение VIX", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Постоянное уведомление при включённом фоновом ожидании имени ассистента" }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -288,9 +213,8 @@ class WakeWordService : Service() {
     override fun onDestroy() {
         stopped = true
         handler.removeCallbacksAndMessages(null)
-        recognizer?.cancel()
-        recognizer?.destroy()
-        recognizer = null
+        localSpeechEngine?.close()
+        localSpeechEngine = null
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
