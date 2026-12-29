@@ -129,7 +129,7 @@ class WakeWordService : Service() {
     private fun speakAndResume(message: String) {
         localSpeechEngine?.stopListening()
         if (!ttsReady || textToSpeech == null || stopped) {
-            awaitingFollowUpCommand = false
+            awaitingFollowUpCommand = true
             handler.postDelayed({ startListening() }, 700)
             return
         }
