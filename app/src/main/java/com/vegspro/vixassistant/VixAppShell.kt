@@ -311,7 +311,7 @@ fun AssistantHome(
                         else -> "Привет"
                     }
                     Column(
-                        Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 8.dp),
+                        Modifier.fillMaxSize().imePadding().background(if (useDarkTheme) UiBg else Color(0xFFF4F7FC)).padding(horizontal = 18.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -480,7 +480,7 @@ fun AssistantHome(
                             listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "Ассистент", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.SmartToy, Icons.Default.Info, Icons.Default.Memory)
                                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp)).background(if (useDarkTheme) Color(0xB8142742) else Color(0xEFFFFFFF)).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF153D6C)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = Color(0xFF8FC5FF)) }
+                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accentColor.copy(alpha = if (useDarkTheme) 0.22f else 0.12f)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                         Text("Настроить параметры раздела", color = muted, fontSize = 10.sp)
@@ -503,7 +503,7 @@ fun AssistantHome(
                                 Text("Тема оформления", color = fg, fontWeight = FontWeight.SemiBold)
                                 listOf("dark" to "Тёмная", "light" to "Светлая", "system" to "Системная").forEach { (key, label) -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(theme == key, { theme = key; prefs.edit().putString("theme", key).apply() }, colors = RadioButtonDefaults.colors(selectedColor = accentColor)); Text(label, color = fg) } }
                                 Text("Акцентный цвет", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                                val accentOptions = listOf("#438FFF" to "Синий", "#20B8FF" to "Голубой", "#8B78FF" to "Фиолетовый", "#19BFA5" to "Бирюзовый", "#E05C9D" to "Розовый", "#E0A83B" to "Золотой")
+                                val accentOptions = listOf("#438FFF" to "Синий", "#20B8FF" to "Голубой", "#8B78FF" to "Фиолетовый", "#19BFA5" to "Бирюзовый", "#E05C9D" to "Розовый", "#E0A83B" to "Золотой", "#F07835" to "Оранжевый", "#E34B4B" to "Красный")
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     accentOptions.forEach { (hex, label) ->
                                         val swatch = Color(android.graphics.Color.parseColor(hex))
