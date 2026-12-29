@@ -212,6 +212,7 @@ fun AssistantHome(
         val next = messages + UiMessage("user", value, now) + UiMessage("assistant", "", assistantSlot)
         addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
         draft = ""
+        page = "chat"
         val image = pendingImageDataUrl
         pendingImageDataUrl = null
         onCommand(if (image != null) "$value\n[VIX_IMAGE_DATA:$image]" else value)
@@ -281,134 +282,169 @@ fun AssistantHome(
                         status.contains("говор", true) -> SiriAnimationState.SPEAKING
                         else -> SiriAnimationState.IDLE
                     }
-                    val orbActive = orbState != SiriAnimationState.IDLE
-                    val orbMotion = rememberInfiniteTransition(label = "vix-orb-motion")
+                    val orbMotion = rememberInfiniteTransition(label = "vix-home-orb")
                     val orbPulse by orbMotion.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
-                        label = "vix-orb-pulse"
+                        initialValue = 0f, targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(1450), RepeatMode.Reverse),
+                        label = "vix-home-pulse"
                     )
+                    val hour = SimpleDateFormat("HH", Locale.getDefault()).format(Date()).toIntOrNull() ?: 12
+                    val greeting = when (hour) {
+                        in 5..11 -> "Доброе утро"
+                        in 12..17 -> "Добрый день"
+                        in 18..22 -> "Добрый вечер"
+                        else -> "Привет"
+                    }
                     Column(
-                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 5.dp),
+                        Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(assistantName, color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                                Text("ГОЛОСОВОЙ ПОМОЩНИК", color = muted, fontSize = 9.sp, letterSpacing = 1.25.sp)
+                                Text(greeting, color = fg, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Я готов помочь. Что сделаем?", color = muted, fontSize = 13.sp)
                             }
-                            IconButton(onClick = { page = "profile" }, modifier = Modifier.size(42.dp)) {
-                                Icon(Icons.Default.AccountCircle, "Профиль", tint = muted, modifier = Modifier.size(21.dp))
+                            IconButton(onClick = { page = "history" }) {
+                                Icon(Icons.Default.History, "История", tint = muted)
                             }
-                            IconButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.size(42.dp)) {
-                                Icon(Icons.Default.Settings, "Настройки", tint = muted, modifier = Modifier.size(21.dp))
+                            IconButton(onClick = { page = "profile" }) {
+                                Icon(Icons.Default.AccountCircle, "Профиль", tint = muted)
+                            }
+                            IconButton(onClick = { page = "settings"; settingsPage = "root" }) {
+                                Icon(Icons.Default.Settings, "Настройки", tint = muted)
                             }
                         }
-                        Column(
-                            Modifier.weight(1f).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 330.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Box(
-                                Modifier.fillMaxWidth().height(310.dp),
+                                Modifier.size(300.dp).clip(CircleShape)
+                                    .then(if (isListening) Modifier
+                                        .background(Brush.radialGradient(listOf(Color(0x553A9BFF), Color(0x223A9BFF), Color.Transparent)))
+                                        .border(3.dp, Brush.sweepGradient(listOf(Color(0xFF39A8FF), Color(0x884A6CFF), Color(0xFF35D8FF), Color(0xFF39A8FF))), CircleShape)
+                                    else Modifier)
+                                    .clickable {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    Modifier.size(300.dp)
-                                        .clip(CircleShape)
-                                        .then(
-                                            if (isListening) Modifier
-                                                .background(Brush.radialGradient(listOf(Color(0x443A9BFF), Color(0x223A9BFF), Color.Transparent)))
-                                                .border(5.dp, Brush.sweepGradient(listOf(Color(0xFF39A8FF), Color(0x884A6CFF), Color(0xFF35D8FF), Color(0xFF39A8FF))), CircleShape)
-                                            else Modifier
-                                        )
-                                        .clickable {
-                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
-                                            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    SiriAnimation(
-                                        style = SiriAnimationStyle.ORB,
-                                        state = orbState,
-                                        modifier = Modifier.size(278.dp).graphicsLayer {
-                                            val scale = if (orbActive) 1f + orbPulse * 0.025f else 1f
-                                            scaleX = scale
-                                            scaleY = scale
-                                        }
-                                    )
-                                }
-                            }
-                            Text(
-                                when {
-                                isListening -> "Слушаю тебя"
-                                orbState == SiriAnimationState.THINKING -> "Думаю над запросом"
-                                orbState == SiriAnimationState.SPEAKING -> "Отвечаю"
-                                else -> "Чем помочь?"
-                            },
-                            color = fg, fontSize = 18.sp, fontWeight = FontWeight.Medium
-                        )
-                            if (status.startsWith("Загружаю речевую модель:")) {
-                                val progressMatch = Regex("([0-9]+(?:\\.[0-9]+)?) / ([0-9]+(?:\\.[0-9]+)?) МБ • ([0-9]+)%").find(status)
-                                val downloaded = progressMatch?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
-                                val total = progressMatch?.groupValues?.getOrNull(2)?.toFloatOrNull() ?: 0f
-                                val percent = progressMatch?.groupValues?.getOrNull(3)?.toIntOrNull() ?: 0
-                                Column(Modifier.fillMaxWidth().padding(top = 14.dp, start = 20.dp, end = 20.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Загрузка речевой модели", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                        Text("$percent%", color = UiBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                SiriAnimation(
+                                    style = SiriAnimationStyle.ORB,
+                                    state = orbState,
+                                    modifier = Modifier.size(276.dp).graphicsLayer {
+                                        val scale = if (orbState == SiriAnimationState.IDLE) 1f else 1f + orbPulse * 0.022f
+                                        scaleX = scale
+                                        scaleY = scale
                                     }
-                                    LinearProgressIndicator(progress = { (percent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp).height(7.dp).clip(CircleShape), color = UiBlue, trackColor = Color(0xFF1A2B43))
-                                    Text("%.1f / %.1f МБ".format(Locale.US, downloaded, total), color = muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
-                                }
+                                )
                             }
                         }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = response.isNotBlank(),
-                            enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.expandVertically(tween(180)),
-                            exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(120))
-                        ) {
-                            GlassmorphismCard(
-                                title = "ОТВЕТ",
-                                subtitle = response,
-                                modifier = Modifier.fillMaxWidth().padding(top = 9.dp)
+                        Text(
+                            when {
+                                isListening -> "Слушаю"
+                                orbState == SiriAnimationState.THINKING -> "Думаю"
+                                orbState == SiriAnimationState.SPEAKING -> "Отвечаю"
+                                else -> "Нажми на сферу и говори"
+                            },
+                            color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(top = 5.dp)
+                        )
+                        if (status.startsWith("Загружаю речевую модель:")) {
+                            val progressMatch = Regex("([0-9]+(?:\\.[0-9]+)?) / ([0-9]+(?:\\.[0-9]+)?) МБ • ([0-9]+)%").find(status)
+                            val downloaded = progressMatch?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
+                            val total = progressMatch?.groupValues?.getOrNull(2)?.toFloatOrNull() ?: 0f
+                            val percent = progressMatch?.groupValues?.getOrNull(3)?.toIntOrNull() ?: 0
+                            Column(Modifier.fillMaxWidth().padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Загрузка речевой модели", color = fg, fontSize = 12.sp)
+                                    Text("$percent%", color = UiBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                LinearProgressIndicator(progress = { (percent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape), color = UiBlue, trackColor = Color(0xFF1A2B43))
+                                Text("%.1f / %.1f МБ".format(Locale.US, downloaded, total), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                            }
+                        }
+                        if (response.isNotBlank()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
+                                shape = RoundedCornerShape(22.dp),
+                                color = Color(0xCC102039),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334D9FFF))
+                            ) {
+                                Text(response, color = fg, fontSize = 14.sp, lineHeight = 20.sp,
+                                    maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
+                            }
+                        }
+                        if (transcript.isNotBlank() || isListening) {
+                            Text(
+                                transcript.ifBlank { "Слушаю..." },
+                                color = if (transcript.isBlank()) muted else Color(0xFFDCEBFF),
+                                fontSize = 12.sp, lineHeight = 17.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 12.dp, end = 12.dp)
                             )
                         }
-                        if (agentLog.isNotEmpty()) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(top = 8.dp)
-                                    .clip(RoundedCornerShape(14.dp)).background(UiCard)
-                                    .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(14.dp))
-                                    .padding(10.dp)
-                            ) {
-                                Text("ХОД РАБОТЫ", color = UiBlue, fontSize = 9.sp, letterSpacing = 1.sp)
-                                agentLog.takeLast(3).forEach {
-                                    Text(it, color = muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
-                                }
+                        if (taskRunning) {
+                            TextButton(onClick = onCancelTask, modifier = Modifier.padding(top = 2.dp)) {
+                                Icon(Icons.Default.StopCircle, null, tint = Color(0xFF7FB8FF))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Остановить задачу")
                             }
                         }
-                        if (taskRunning) {
-                            TextButton(onClick = onCancelTask, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
-                                Text("Остановить", fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
+                                .heightIn(min = 56.dp, max = 116.dp)
+                                .clip(RoundedCornerShape(25.dp))
+                                .background(Color(0xDD102039))
+                                .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(25.dp))
+                                .then(rememberVixGlass(25.dp))
+                                .padding(horizontal = 5.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
+                                Icon(Icons.Default.Add, "Прикрепить файл", tint = muted)
+                            }
+                            BasicTextField(
+                                value = draft,
+                                onValueChange = { draft = it },
+                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                                textStyle = TextStyle(color = fg, fontSize = 14.sp, lineHeight = 19.sp),
+                                maxLines = 3,
+                                decorationBox = { inner ->
+                                    Box(Modifier.fillMaxWidth()) {
+                                        if (draft.isEmpty()) Text("Спроси VIX о чём угодно…", color = muted, fontSize = 13.sp)
+                                        inner()
+                                    }
+                                }
+                            )
+                            IconButton(onClick = {
+                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }) { Icon(Icons.Default.Mic, "Говорить", tint = UiBlue) }
+                            IconButton(onClick = ::send, enabled = draft.isNotBlank()) {
+                                Icon(Icons.Default.ArrowUpward, "Отправить", tint = if (draft.isNotBlank()) UiBlue else muted)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("Открой приложение", "Найди в интернете", "Работа с файлами").forEach { starter ->
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable { draft = starter; page = "chat" },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0x66162B48),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x223E8FEA))
+                                ) {
+                                    Text(starter, color = muted, fontSize = 10.sp, lineHeight = 13.sp,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp))
+                                }
                             }
                         }
                     }
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = transcript.ifBlank { if (isListening) "Слушаю..." else "" },
-                            label = "live-transcript-bottom",
-                            transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
-                        ) { liveText ->
-                            Text(
-                                liveText,
-                                color = if (transcript.isBlank()) muted else Color(0xFFDCEBFF),
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                maxLines = 2,
-                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 8.dp, start = 12.dp, end = 12.dp)
-                            )
-                        }
                 }
                 "chat" -> {
                     Column(
