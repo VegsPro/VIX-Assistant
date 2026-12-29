@@ -12,6 +12,10 @@ class SpeechRecognitionSettingsStore(context: Context) {
             .getOrDefault(SttModel.PARAKEET_EOU)
         set(value) { prefs.edit().putString("stt_model", value.name).apply() }
 
+    var cloudEnabled: Boolean
+        get() = prefs.getBoolean("cloud_enabled", false)
+        set(value) { prefs.edit().putBoolean("cloud_enabled", value).apply() }
+
     var cloudEndpoint: String
         get() = prefs.getString("cloud_endpoint", "")?.trim().orEmpty()
         set(value) { prefs.edit().putString("cloud_endpoint", value.trim().take(500)).apply() }
