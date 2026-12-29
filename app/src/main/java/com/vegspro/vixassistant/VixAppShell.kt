@@ -63,6 +63,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -332,23 +333,38 @@ fun AssistantHome(
                             Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 330.dp),
                             contentAlignment = Alignment.Center
                         ) {
+                            val glowAlpha by animateFloatAsState(
+                                targetValue = if (isListening) 1f else 0f,
+                                animationSpec = tween(420),
+                                label = "vix-orb-glow-alpha"
+                            )
                             Box(
-                                Modifier.size(300.dp).clip(CircleShape)
-                                    .then(if (isListening) Modifier
-                                        .background(Brush.radialGradient(listOf(Color(0x553A9BFF), Color(0x223A9BFF), Color.Transparent)))
-                                        .border(3.dp, Brush.sweepGradient(listOf(accentColor, accentColor.copy(alpha = 0.55f), Color(0xFF35D8FF), accentColor)), CircleShape)
-                                    else Modifier)
-                                    .clickable {
-                                        if (isListening) onStopListening()
-                                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
-                                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                    },
+                                Modifier.size(340.dp).clickable {
+                                    if (isListening) onStopListening()
+                                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                },
                                 contentAlignment = Alignment.Center
                             ) {
+                                Box(
+                                    Modifier.size(340.dp).blur(24.dp).graphicsLayer { alpha = glowAlpha }
+                                        .background(
+                                            Brush.radialGradient(
+                                                colorStops = arrayOf(
+                                                    0.0f to Color.Transparent,
+                                                    0.68f to Color.Transparent,
+                                                    0.80f to accentColor.copy(alpha = 0.10f),
+                                                    0.91f to Color(0xFF38B9FF).copy(alpha = 0.42f),
+                                                    1.0f to Color.Transparent
+                                                )
+                                            ),
+                                            CircleShape
+                                        )
+                                )
                                 SiriAnimation(
                                     style = SiriAnimationStyle.ORB,
                                     state = orbState,
-                                    modifier = Modifier.size(276.dp).graphicsLayer {
+                                    modifier = Modifier.size(300.dp).graphicsLayer {
                                         val scale = if (orbState == SiriAnimationState.IDLE) 1f else 1f + orbPulse * 0.022f
                                         scaleX = scale
                                         scaleY = scale
@@ -356,108 +372,15 @@ fun AssistantHome(
                                 )
                             }
                         }
-                        Text(
-                            when {
-                                isListening -> "Слушаю"
-                                orbState == SiriAnimationState.THINKING -> "Думаю"
-                                orbState == SiriAnimationState.SPEAKING -> "Отвечаю"
-                                else -> "Нажми на сферу и говори"
-                            },
-                            color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(top = 5.dp)
-                        )
-                        if (status.startsWith("Загружаю речевую модель:")) {
-                            val progressMatch = Regex("([0-9]+(?:\\.[0-9]+)?) / ([0-9]+(?:\\.[0-9]+)?) МБ • ([0-9]+)%").find(status)
-                            val downloaded = progressMatch?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
-                            val total = progressMatch?.groupValues?.getOrNull(2)?.toFloatOrNull() ?: 0f
-                            val percent = progressMatch?.groupValues?.getOrNull(3)?.toIntOrNull() ?: 0
-                            Column(Modifier.fillMaxWidth().padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Загрузка речевой модели", color = fg, fontSize = 12.sp)
-                                    Text("$percent%", color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                                LinearProgressIndicator(progress = { (percent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape), color = accentColor, trackColor = Color(0xFF1A2B43))
-                                Text("%.1f / %.1f МБ".format(Locale.US, downloaded, total), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
-                            }
-                        }
-                        if (response.isNotBlank()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                color = if (useDarkTheme) Color(0xCC102039) else Color.White,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334D9FFF))
-                            ) {
-                                Text(response, color = fg, fontSize = 14.sp, lineHeight = 20.sp,
-                                    maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
-                            }
-                        }
-                        if (transcript.isNotBlank() || isListening) {
+                        if (orbState == SiriAnimationState.THINKING || orbState == SiriAnimationState.SPEAKING) {
                             Text(
-                                transcript.ifBlank { "Слушаю..." },
-                                color = if (transcript.isBlank()) muted else Color(0xFFDCEBFF),
-                                fontSize = 12.sp, lineHeight = 17.sp,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                maxLines = 2,
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 12.dp, end = 12.dp)
+                                if (orbState == SiriAnimationState.THINKING) "Думаю…" else " ",
+                                color = muted,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 8.dp)
                             )
-                        }
-                        if (taskRunning) {
-                            TextButton(onClick = onCancelTask, modifier = Modifier.padding(top = 2.dp)) {
-                                Icon(Icons.Default.StopCircle, null, tint = Color(0xFF7FB8FF))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Остановить задачу")
-                            }
                         }
                         Spacer(Modifier.weight(1f))
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
-                                .heightIn(min = 56.dp, max = 116.dp)
-                                .clip(RoundedCornerShape(25.dp))
-                                .background(if (useDarkTheme) Color(0xDD102039) else Color(0xFFFFFFFF))
-                                .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(25.dp))
-                                .then(rememberVixGlass(25.dp))
-                                .padding(horizontal = 5.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
-                                Icon(Icons.Default.Add, "Прикрепить файл", tint = muted)
-                            }
-                            BasicTextField(
-                                value = draft,
-                                onValueChange = { draft = it },
-                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                                textStyle = TextStyle(color = fg, fontSize = 14.sp, lineHeight = 19.sp),
-                                maxLines = 3,
-                                decorationBox = { inner ->
-                                    Box(Modifier.fillMaxWidth()) {
-                                        if (draft.isEmpty()) Text("Спроси VIX о чём угодно…", color = muted, fontSize = 13.sp)
-                                        inner()
-                                    }
-                                }
-                            )
-                            IconButton(onClick = {
-                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
-                                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                            }) { Icon(Icons.Default.Mic, "Говорить", tint = UiBlue) }
-                            IconButton(onClick = ::send, enabled = draft.isNotBlank()) {
-                                Icon(Icons.Default.ArrowUpward, "Отправить", tint = if (draft.isNotBlank()) UiBlue else muted)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf("Открой приложение", "Найди в интернете", "Работа с файлами").forEach { starter ->
-                                Surface(
-                                    modifier = Modifier.weight(1f).clickable { draft = starter; page = "chat" },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0x66162B48),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x223E8FEA))
-                                ) {
-                                    Text(starter, color = muted, fontSize = 10.sp, lineHeight = 13.sp,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp))
-                                }
-                            }
-                        }
                     }
                 }
                 "chat" -> {
