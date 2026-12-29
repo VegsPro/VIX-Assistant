@@ -7,6 +7,7 @@ android {
     namespace = "com.vegspro.vixassistant"
     compileSdk = 36
     defaultConfig {
+        ndk { abiFilters += setOf("arm64-v8a") }
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
@@ -27,7 +28,9 @@ android {
     buildTypes {
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
     buildFeatures { compose = true }
