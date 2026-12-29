@@ -522,6 +522,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun executeLocalCommand(command: String) {
+        val uiPreferences = getSharedPreferences("vix_assistant_ui", MODE_PRIVATE)
+        if (uiPreferences.getBoolean("voice_chat_mode", false)) {
+            val selectedChat = uiPreferences.getString("voice_chat_context", "").orEmpty()
+            if (selectedChat.isNotBlank()) conversationMemory.append("system", "ИСТОРИЯ ВЫБРАННОГО ТЕКСТОВОГО ЧАТА (используй как контекст текущего разговора):\\n" + selectedChat)
+        }
         responseText = ""
         partialTranscript = command
         if ((command.contains("фонар") || command.contains("вспышк")) &&
