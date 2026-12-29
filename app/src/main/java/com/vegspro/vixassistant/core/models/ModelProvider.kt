@@ -4,7 +4,8 @@ enum class ModelProvider(val displayName: String, val defaultBaseUrl: String, va
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1", true),
     OPENAI("OpenAI", "https://api.openai.com/v1", true),
     GROK("Grok", "https://api.x.ai/v1", true),
-    OLLAMA("Ollama", "http://127.0.0.1:11434/v1", true),
+    OLLAMA("Локальная модель (Ollama)", "http://127.0.0.1:11434/v1", true),
+    CUSTOM_SERVER("Облачный сервер / свой API", "", true),
     GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta", false)
 }
 
