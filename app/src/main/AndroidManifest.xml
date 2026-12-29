@@ -18,6 +18,9 @@
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.google.android.music" />
         <package android:name="com.sec.android.app.music" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
     <application
         android:icon="@mipmap/vix_launcher"
