@@ -1,5 +1,8 @@
 package com.vegspro.vixassistant
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
@@ -139,6 +142,13 @@ fun SpeechRecognitionSettingsDialog(
                         Button(onClick = onSelectSystemRussian, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
                             Text(if (initialSystemRussian) "Выбрано" else "Выбрать русский распознаватель")
                         }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:com.google.android.tts")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.onFailure {
+                                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }, modifier = Modifier.fillMaxWidth(), enabled = !downloading) { Text("Настроить русский офлайн-пакет") }
                     }
                 }
                 speechModelOptions.forEach { option ->
