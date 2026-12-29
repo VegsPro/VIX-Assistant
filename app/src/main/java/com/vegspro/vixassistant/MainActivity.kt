@@ -122,12 +122,13 @@ class MainActivity : ComponentActivity() {
     private var taskRunning by mutableStateOf(false)
     private var pendingTorchCommand: String? = null
     private var permissionPrompt by mutableStateOf("")
+    private var pendingPermissionCommand: String? = null
     private var pendingApproval by mutableStateOf<PlannedAction?>(null)
     private var approvalFuture: CompletableFuture<Boolean>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(5, 10, 19)
+        window.statusBarColor = android.graphics.Color.rgb(8, 14, 24)
         window.navigationBarColor = android.graphics.Color.rgb(5, 10, 19)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) window.decorView.systemUiVisibility = 0
         executor = LocalCommandExecutor(this)
@@ -530,6 +531,7 @@ class MainActivity : ComponentActivity() {
                     else -> ""
                 }
                 if (requiredPermission.isNotBlank()) {
+                    pendingPermissionCommand = command
                     permissionPrompt = requiredPermission
                     responseText = if (requiredPermission == "accessibility") "Чтобы управлять элементами на экране, включи специальный доступ VIX в Android." else "Чтобы читать уведомления и управлять медиасессиями, включи доступ VIX к уведомлениям."
                     statusText = "Нужно разрешение Android"
@@ -705,6 +707,22 @@ class MainActivity : ComponentActivity() {
         localSpeechEngine.stopListening()
         playVoiceCue(ToneGenerator.TONE_PROP_ACK)
         if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val pending = pendingPermissionCommand ?: return
+        val granted = when (permissionPrompt) {
+            "accessibility" -> com.vegspro.vixassistant.core.accessibility.VixAccessibilityService.instance() != null
+            "notification_access" -> VixNotificationListenerService.isConnected()
+            else -> false
+        }
+        if (granted) {
+            pendingPermissionCommand = null
+            permissionPrompt = ""
+            statusText = "Доступ включён. Продолжаю задачу…"
+            executeLocalCommand(pending)
+        }
     }
 
     override fun onDestroy() {
