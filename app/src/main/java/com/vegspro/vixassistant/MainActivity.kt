@@ -124,6 +124,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(5, 10, 19)
+        window.navigationBarColor = android.graphics.Color.rgb(5, 10, 19)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) window.decorView.systemUiVisibility = 0
         executor = LocalCommandExecutor(this)
         modelConfigStore = ModelConfigStore(this)
         autonomySettingsStore = AutonomySettingsStore(this)
@@ -223,19 +226,23 @@ class MainActivity : ComponentActivity() {
 
     private fun setBackgroundWake(enabled: Boolean): Boolean {
         if (enabled) {
+            if (!wakeSettings.backgroundAllowed) {
+                statusText = "Сначала включи «Разрешить фоновую работу» в настройках голоса."
+                return false
+            }
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 statusText = "Сначала разреши доступ к микрофону"
                 return false
             }
             if (!isOfflineRecognitionAvailable()) {
-                statusText = "Фоновое пробуждение недоступно"
-                responseText = "Нужен встроенный локальный распознаватель речи Android 12 или новее."
+                statusText = "Фоновое распознавание недоступно"
+                responseText = "Для фонового распознавания требуется Android 8 или новее."
                 return false
             }
             try {
                 wakeSettings.enabled = true
                 ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
-                statusText = "Фоновое ожидание фразы «Векс» включено"
+                statusText = "Фоновое ожидание имени «" + assistantPreferencesStore.assistantName + "» включено"
                 return true
             } catch (_: Exception) {
                 wakeSettings.enabled = false
@@ -311,7 +318,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun isOfflineRecognitionAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     private fun startOfflineListening() = startOfflineListening(retry = false)
 
@@ -344,7 +351,7 @@ class MainActivity : ComponentActivity() {
         interruptRecognizerActive = false
         interruptMonitorRetries = 0
         partialTranscript = ""
-        statusText = if (wakeSettings.enabled) "Ожидаю фразу «Векс»" else "Готов к активации"
+        statusText = if (wakeSettings.enabled) "Ожидаю имя «" + assistantPreferencesStore.assistantName + "»" else "Готов к активации"
     }
 
     private fun processCommand(utterance: String) {
