@@ -45,9 +45,10 @@ class AssistantEngine(
         cancelRequested = false
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         val localPlan = offlinePlanner.plan(request)
-        val plan = if (localPlan.requiresModelReasoning) {
+        val plan = if (localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
             val configuration = modelConfig.load()
-                ?: return rememberAnswer("Для этой задачи нужна выбранная модель. Пока могу выполнять встроенные офлайн-команды.")
+                ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
+                    ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
             val context = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
             runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
