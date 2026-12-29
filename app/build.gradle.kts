@@ -52,7 +52,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7") {
         version { strictly("2.8.7") }
     }
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.15.0") { version { strictly("1.15.0") } }
+    implementation("androidx.core:core:1.15.0") { version { strictly("1.15.0") } }
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.github.slaviboy:SiriAnimation:1.0.0")
     implementation("com.github.skydoves:cloudy:0.5.0")
