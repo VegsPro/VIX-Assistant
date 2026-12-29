@@ -419,7 +419,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startInterruptionMonitor() {
-        if (!voiceSettings.interruptVix || !ttsSpeaking ||
+        if (textInteractionActive || !voiceSettings.interruptVix || !ttsSpeaking ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         recognitionRequested = true
         statusText = "Можешь перебить VIX голосом..."
