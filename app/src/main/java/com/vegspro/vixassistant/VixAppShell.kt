@@ -563,7 +563,15 @@ fun AssistantHome(
                 }
                 "settings" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
-                        if (settingsPage == "root") {
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = settingsPage,
+                            label = "settings-detail-transition",
+                            transitionSpec = {
+                                (androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.scaleIn(initialScale = 0.985f, animationSpec = tween(240))) togetherWith
+                                    (androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(targetScale = 0.99f, animationSpec = tween(150)))
+                            }
+                        ) { activeSettingsPage ->
+                        if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
                             listOf("Глобальные", "Ассистент", "О приложении").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.Tune, Icons.Default.SmartToy, Icons.Default.Info)
@@ -576,14 +584,7 @@ fun AssistantHome(
                                     Icon(Icons.Default.ChevronRight, null, tint = muted)
                                 }
                             }
-                        } else androidx.compose.animation.AnimatedContent(
-                            targetState = settingsPage,
-                            label = "settings-detail-transition",
-                            transitionSpec = {
-                                (androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.scaleIn(initialScale = 0.985f, animationSpec = tween(240))) togetherWith
-                                    (androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(targetScale = 0.99f, animationSpec = tween(150)))
-                            }
-                        ) { activeSettingsPage -> when(activeSettingsPage) {
+                        } else when(activeSettingsPage) {
                             "Глобальные" -> {
                                 SectionHeader(title = "Глобальные настройки")
                                 listOf("Внешний вид", "Уведомления", "Приватность").forEach { label ->
