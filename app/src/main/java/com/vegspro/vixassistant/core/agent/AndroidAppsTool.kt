@@ -73,13 +73,13 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
         val q = normalize(query)
         if (q.isBlank()) return null
         val queryWords = query.lowercase(Locale.ROOT)
-            .split(Regex("[^\p{L}\p{N}]+"))
+            .split(Regex("[^\\p{L}\\p{N}]+"))
             .map(::normalize).filter { it.length >= 2 }
         return candidates.map { candidate ->
             val label = normalize(candidate.label)
             val packageName = normalize(candidate.packageName.substringAfterLast('.'))
             val labelWords = candidate.label.lowercase(Locale.ROOT)
-                .split(Regex("[^\p{L}\p{N}]+"))
+                .split(Regex("[^\\p{L}\\p{N}]+"))
                 .map(::normalize).filter { it.isNotBlank() }
             val candidateWords = (labelWords + packageName).distinct()
             val exact = when {
