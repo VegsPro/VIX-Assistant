@@ -830,7 +830,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(UiCard).then(rememberVixGlass(16.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).then(rememberVixGlass(16.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
 @Composable
 private fun rememberVixGlass(cornerRadius: Dp): Modifier {
