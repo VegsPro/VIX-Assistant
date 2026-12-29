@@ -633,7 +633,30 @@ private fun AssistantHomeLegacy(
             Spacer(Modifier.height(5.dp))
             Text(status, color = Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
-            Text(response, Modifier.fillMaxWidth().padding(horizontal = 3.dp), color = Color.White, fontSize = 15.sp, lineHeight = 23.sp)
+            val codeLike = response.length > 900 || response.contains("```") ||
+                response.lines().count { it.trimStart().startsWith("import ") || it.trimStart().startsWith("fun ") || it.trimStart().startsWith("class ") } >= 3
+            var expandedResponse by remember(response) { mutableStateOf(false) }
+            if (codeLike) {
+                Column(Modifier.fillMaxWidth().background(Panel.copy(alpha = .58f), RoundedCornerShape(14.dp)).padding(12.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("ДЛИННЫЙ ТЕКСТ / КОД", color = Blue, fontSize = 10.sp, letterSpacing = 1.1.sp)
+                        TextButton(onClick = { expandedResponse = !expandedResponse }) {
+                            Text(if (expandedResponse) "Свернуть" else "Показать")
+                        }
+                    }
+                    if (expandedResponse) {
+                        Text(response, color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
+                    } else {
+                        Text("Содержимое скрыто. Нажми «Показать», чтобы развернуть.", color = Muted, fontSize = 13.sp)
+                    }
+                }
+            } else {
+                Text(response, Modifier.fillMaxWidth().padding(horizontal = 3.dp), color = Color.White, fontSize = 15.sp, lineHeight = 23.sp)
+            }
             if (agentLog.isNotEmpty()) {
                 Spacer(Modifier.height(22.dp))
                 Column(Modifier.fillMaxWidth().background(Panel.copy(alpha = .58f), RoundedCornerShape(12.dp)).padding(14.dp)) {
