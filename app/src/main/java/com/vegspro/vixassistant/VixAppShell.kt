@@ -1105,9 +1105,11 @@ private fun writeUiHistory(prefs: android.content.SharedPreferences, list: List<
     prefs.edit().putString("history_json", root.toString()).apply()
 }
 private fun addUiMessage(prefs: android.content.SharedPreferences, old: List<UiConversation>, id: Long, msgs: List<UiMessage>, enabled: Boolean, done: (Pair<List<UiConversation>, List<UiMessage>>) -> Unit) {
+    if (prefs.getBoolean("voice_chat_mode", false)) {
+        prefs.edit().putString("voice_chat_context", msgs.takeLast(40).joinToString("\n") { "${it.role}: ${it.text}" }.take(12000)).apply()
+    }
     if (!enabled) { done(old to msgs); return }
     val title = msgs.firstOrNull { it.role == "user" }?.text?.take(48) ?: "Новый диалог"
-    prefs.edit().putString("voice_chat_context", msgs.takeLast(40).joinToString("\n") { "${it.role}: ${it.text}" }.take(12000)).apply()
     val updated = (old.filterNot { it.id == id } + UiConversation(id, title, System.currentTimeMillis(), msgs)).sortedByDescending { it.updated }.take(100)
     writeUiHistory(prefs, updated)
     done(updated to msgs)
