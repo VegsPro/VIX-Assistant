@@ -1,6 +1,6 @@
 # VIX Assistant
 
-## VIX Assistant 0.16.0
+## VIX Assistant 0.17.0
 
 The offline Android assistant is addressed as **«Векс»**.
 
