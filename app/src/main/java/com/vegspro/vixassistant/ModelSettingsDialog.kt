@@ -1,5 +1,8 @@
 package com.vegspro.vixassistant
 
+import android.os.Handler
+import android.os.Looper
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,6 +63,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
         if (downloading) return
         downloading = true
         downloadStatus = "Подключаюсь к Ollama…"
+        val main = Handler(Looper.getMainLooper())
         Thread {
             var connection: HttpURLConnection? = null
             try {
@@ -72,19 +76,30 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                 }
-                val payload = JSONObject().put("name", tag).put("stream", false).toString()
+                val payload = JSONObject().put("name", tag).put("stream", true).toString()
                 connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val status = connection.responseCode
-                val response = (if (status in 200..299) connection.inputStream else connection.errorStream)
-                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                if (status !in 200..299) error("Ollama вернула HTTP $status: ${response.take(220)}")
-                model = tag
-                downloadStatus = "Модель $tag скачана. Нажми «Сохранить», чтобы использовать её."
+                if (status !in 200..299) {
+                    val errorBody = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    error("Ollama вернула HTTP $status: ${errorBody.take(220)}")
+                }
+                connection.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.forEach { line ->
+                        val item = runCatching { JSONObject(line) }.getOrNull() ?: return@forEach
+                        val phase = item.optString("status", "Скачивание")
+                        val total = item.optLong("total", 0L)
+                        val completed = item.optLong("completed", 0L)
+                        val percent = if (total > 0) " • ${(completed * 100 / total).coerceIn(0, 100)}%" else ""
+                        main.post { downloadStatus = phase + percent }
+                        if (item.has("error")) error(item.optString("error"))
+                    }
+                }
+                main.post { model = tag; downloadStatus = "Модель $tag скачана. Нажми «Сохранить», чтобы использовать её." }
             } catch (error: Exception) {
-                downloadStatus = "Не удалось скачать: ${error.message ?: "ошибка соединения"}"
+                main.post { downloadStatus = "Не удалось скачать: ${error.message ?: "ошибка соединения"}" }
             } finally {
                 connection?.disconnect()
-                downloading = false
+                main.post { downloading = false }
             }
         }.start()
     }
