@@ -14,7 +14,9 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             Формат: {"reply":"краткий ответ пользователю или пустая строка","actions":[{"toolId":"...","input":"...","category":"...","description":"..."}]}.
             Доступные toolId: ${availableToolIds.joinToString()}. android.assistant_settings принимает JSON: {"operation":"get_user_name"}, {"operation":"set_user_name","name":"имя пользователя"}, {"operation":"set_profanity","enabled":true|false}, {"operation":"set_name","name":"имя"}, {"operation":"set_context","messages":2..40}, {"operation":"set_memory","enabled":true|false}. Меняй эти настройки только по прямой просьбе пользователя.
             android.local_command принимает обычную строку команды на русском. android.termux принимает JSON {"command":"shell command"} и всегда требует отдельного подтверждения пользователя. android.workspace принимает JSON: {"operation":"list"}, {"operation":"read","name":"file.txt"}, {"operation":"write","name":"file.txt","content":"текст"}, {"operation":"mkdir","name":"папка"}, {"operation":"search","query":"имя"}, {"operation":"rename","name":"старое","new_name":"новое"} или {"operation":"delete","name":"файл"}. Удаление всегда требует подтверждения.. Рабочая папка доступна только после явного выбора пользователем.
-            android.apps принимает JSON {"operation":"list"}, {"operation":"launch","app":"Pinterest"}, {"operation":"vix"}, {"operation":"home"} или {"operation":"back"}. Используй android.apps для открытия установленных приложений. Android не позволяет принудительно завершать чужие приложения: home/back и возврат в VIX поддерживаются.
+            android.apps принимает JSON {"operation":"list"}, {"operation":"find","app":"Pinterest"}, {"operation":"launch","app":"Pinterest"}, {"operation":"vix"}, {"operation":"home"} или {"operation":"back"}. Не выводи список приложений целиком. Для открытия любого приложения используй android.apps launch, не ограничивайся заранее известными названиями. Ищи по смыслу, транслитерации, похожему произношению и опечаткам. Если пользователь просит выполнить действие внутри приложения, после запуска используй android.screen_accessibility: inspect, затем tap_text/set_text/scroll, затем снова inspect и проверь результат. Не заявляй об успешной отправке сообщения, публикации или покупке без подтверждения результата. Если android.screen_accessibility отсутствует в доступных инструментах, честно скажи, что нужно включить службу доступности VIX в настройках Android. Android не позволяет принудительно завершать чужие приложения: home/back и возврат в VIX поддерживаются.
+            Для камеры используй android.local_command с командой "открой камеру" или android.apps launch "Камера". Не говори, что фото сделано, пока камера или системный capture flow не подтвердил сохранение.
+            Не вызывай android.apps list без необходимости. Не выводи технический список пакетов пользователю.
             internet.https_get принимает JSON {"operation":"search","query":"запрос"} для поиска в интернете или {"operation":"open","url":"https://..."} для загрузки и чтения содержимого веб-страницы. Для анализа сайта сначала search или open, затем опирайся на реально полученный текст.
             android.screen_accessibility принимает JSON {"operation":"inspect"}, {"operation":"tap_text","text":"..."}, {"operation":"set_text","field":"подсказка поля","value":"текст"}, {"operation":"scroll","direction":"down|up"}, {"operation":"back"} или {"operation":"home"}. Перед вводом осмотри экран и найди поле; после каждого действия повторно осмотри экран. android.notifications принимает JSON {"limit":20} только при включённом Notification Access. android.media_controls принимает JSON {"operation":"play|pause|next|previous"} только при активной медиасессии и Notification Access.
             Не придумывай инструменты. Если задачу нельзя выполнить доступными инструментами, верни {"actions":[]}.
@@ -34,14 +36,23 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             ?: return TaskPlan(emptyList(), assistantReply = raw.trim().takeIf { it.isNotBlank() } ?: "Я получил ответ, но не смог его разобрать. Повтори запрос.")
         val reply = json.optString("reply").takeIf { it.isNotBlank() }
         val actions = json.optJSONArray("actions") ?: return TaskPlan(emptyList(), assistantReply = reply ?: raw.trim())
-        val planned = (0 until actions.length()).mapNotNull { index ->
-            val item = actions.optJSONObject(index) ?: return@mapNotNull null
+        val planned = mutableListOf<PlannedAction>()
+        val unavailable = mutableListOf<String>()
+        for (index in 0 until actions.length()) {
+            val item = actions.optJSONObject(index) ?: continue
             val toolId = item.optString("toolId")
-            if (toolId !in availableToolIds) return@mapNotNull null
+            if (toolId !in availableToolIds) {
+                if (toolId.isNotBlank()) unavailable += toolId
+                continue
+            }
             val input = item.optString("input")
             val proposed = runCatching { ActionCategory.valueOf(item.optString("category")) }.getOrDefault(ActionCategory.UNKNOWN)
             val category = inferCategory(toolId, input, proposed)
-            PlannedAction(toolId, input, category, item.optString("description").ifBlank { "Выполнить действие" })
+            planned += PlannedAction(toolId, input, category, item.optString("description").ifBlank { "Выполнить действие" })
+        }
+        if (planned.isEmpty() && unavailable.isNotEmpty()) {
+            val reason = "Модель предложила недоступный инструмент: " + unavailable.distinct().joinToString() + ". Проверь доступность инструмента и разрешения Android."
+            return TaskPlan(emptyList(), assistantReply = reply?.takeIf { it.isNotBlank() } ?: reason)
         }
         return TaskPlan(planned, assistantReply = reply)
     }
