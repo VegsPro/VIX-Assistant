@@ -256,6 +256,7 @@ fun AssistantHome(
     }
     val fg = if (useDarkTheme) Color.White else Color(0xFF101A2B)
     val muted = if (useDarkTheme) UiMuted else Color(0xFF526783)
+    val cardSurface = if (useDarkTheme) cardSurface else Color(0xFFFDFEFF)
     val currentDensity = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(
@@ -263,7 +264,7 @@ fun AssistantHome(
             fontScale = (currentDensity.fontScale * fontSize).coerceIn(0.75f, 1.5f)
         )
     ) {
-    MaterialTheme(colorScheme = if (!useDarkTheme) lightColorScheme(primary = accentColor, secondary = accentColor, background = Color(0xFFF3F6FC), surface = Color.White, surfaceVariant = Color(0xFFE7EEF8), onSurface = Color(0xFF142238), onBackground = Color(0xFF142238), primaryContainer = Color(0xFFDCEAFF), onPrimaryContainer = Color(0xFF12345A)) else darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
+    MaterialTheme(colorScheme = if (!useDarkTheme) lightColorScheme(primary = accentColor, secondary = accentColor, background = Color(0xFFF3F6FC), surface = Color.White, surfaceVariant = Color(0xFFE7EEF8), onSurface = Color(0xFF142238), onBackground = Color(0xFF142238), primaryContainer = Color(0xFFDCEAFF), onPrimaryContainer = Color(0xFF12345A)) else darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (!useDarkTheme) Color(0xFFF7F9FD) else Color(0xFF0A1930), if (!useDarkTheme) Color(0xFFEAF0F8) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +336,7 @@ fun AssistantHome(
                                 Modifier.size(300.dp).clip(CircleShape)
                                     .then(if (isListening) Modifier
                                         .background(Brush.radialGradient(listOf(Color(0x553A9BFF), Color(0x223A9BFF), Color.Transparent)))
-                                        .border(3.dp, Brush.sweepGradient(listOf(Color(0xFF39A8FF), Color(0x884A6CFF), Color(0xFF35D8FF), Color(0xFF39A8FF))), CircleShape)
+                                        .border(3.dp, Brush.sweepGradient(listOf(accentColor, accentColor.copy(alpha = 0.55f), Color(0xFF35D8FF), accentColor)), CircleShape)
                                     else Modifier)
                                     .clickable {
                                         if (isListening) onStopListening()
@@ -373,9 +374,9 @@ fun AssistantHome(
                             Column(Modifier.fillMaxWidth().padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("Загрузка речевой модели", color = fg, fontSize = 12.sp)
-                                    Text("$percent%", color = UiBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("$percent%", color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                LinearProgressIndicator(progress = { (percent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape), color = UiBlue, trackColor = Color(0xFF1A2B43))
+                                LinearProgressIndicator(progress = { (percent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(CircleShape), color = accentColor, trackColor = Color(0xFF1A2B43))
                                 Text("%.1f / %.1f МБ".format(Locale.US, downloaded, total), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
                             }
                         }
@@ -413,7 +414,7 @@ fun AssistantHome(
                             Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
                                 .heightIn(min = 56.dp, max = 116.dp)
                                 .clip(RoundedCornerShape(25.dp))
-                                .background(Color(0xDD102039))
+                                .background(if (useDarkTheme) Color(0xDD102039) else Color(0xFFFFFFFF))
                                 .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(25.dp))
                                 .then(rememberVixGlass(25.dp))
                                 .padding(horizontal = 5.dp, vertical = 5.dp),
@@ -465,7 +466,7 @@ fun AssistantHome(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AnimatedVisibility(showMore) {
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(UiCard), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(cardSurface), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 TextButton(onClick = { showMore = false; showClear = true }) { Text("Очистить") }
                                 TextButton(onClick = { showMore = false; page = "history" }) { Text("История") }
                                 TextButton(onClick = { showMore = false; page = "settings"; settingsPage = "root" }) { Text("Настройки") }
@@ -509,7 +510,7 @@ fun AssistantHome(
                         Row(
                             Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                 .heightIn(min = 54.dp, max = 116.dp)
-                                .clip(RoundedCornerShape(20.dp)).background(UiCard)
+                                .clip(RoundedCornerShape(20.dp)).background(cardSurface)
                                 .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(20.dp))
                                 .then(rememberVixGlass(20.dp)).padding(horizontal = 6.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -543,7 +544,7 @@ fun AssistantHome(
                         if (filtered.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.Forum, null, tint = muted, modifier = Modifier.size(42.dp)); Text("Пока нет диалогов", color = fg); Button(onClick = ::startNew) { Text("Начать новый диалог") } } }
                         else LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(filtered, key = { it.id }) { item ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(UiCard).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cardSurface).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.ChatBubbleOutline, null, tint = UiBlue)
                                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(item.title, color = fg, maxLines = 1, fontWeight = FontWeight.Medium); Text(item.messages.lastOrNull()?.text.orEmpty(), color = muted, fontSize = 11.sp, maxLines = 1); Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date(item.updated)), color = muted, fontSize = 9.sp) }
                                     IconButton(onClick = { deleteId = item.id }) { Icon(Icons.Default.DeleteOutline, null, tint = muted) }
@@ -558,7 +559,7 @@ fun AssistantHome(
                             SectionHeader(title = "Персонализация")
                             listOf("Голос", "Внешний вид", "Уведомления", "Приватность", "Ассистент", "О приложении", "ИИ и автономность").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.RecordVoiceOver, Icons.Default.Palette, Icons.Default.Notifications, Icons.Default.Security, Icons.Default.SmartToy, Icons.Default.Info, Icons.Default.Memory)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB8142742)).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp)).background(if (useDarkTheme) Color(0xB8142742) else Color(0xEFFFFFFF)).border(1.dp, Color(0x334D9FFF), RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF153D6C)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = Color(0xFF8FC5FF)) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -692,7 +693,7 @@ fun AssistantHome(
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xE6101D31))
+                        .background(if (useDarkTheme) Color(0xE6101D31) else Color(0xF5FFFFFF))
                         .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(24.dp))
                         .then(rememberVixGlass(24.dp))
                         .padding(horizontal = 7.dp, vertical = 6.dp),
