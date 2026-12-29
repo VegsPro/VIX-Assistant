@@ -354,7 +354,7 @@ class MainActivity : ComponentActivity() {
         if (enabled) {
             startOfflineListening()
         } else {
-            recognizer?.cancel()
+            stopOfflineListening()
             statusText = "Непрерывный диалог остановлен"
         }
     }
