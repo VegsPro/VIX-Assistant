@@ -109,20 +109,8 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun openApp(name: String): String {
-        val packages = mapOf(
-            "telegram" to "org.telegram.messenger", "телеграм" to "org.telegram.messenger",
-            "телеграмм" to "org.telegram.messenger", "youtube" to "com.google.android.youtube",
-            "ютуб" to "com.google.android.youtube", "хром" to "com.android.chrome",
-            "chrome" to "com.android.chrome", "spotify" to "com.spotify.music",
-            "спотифай" to "com.spotify.music", "whatsapp" to "com.whatsapp", "вотсап" to "com.whatsapp"
-        )
-        val packageName = packages[name]
-            ?: return "Пока знаю Telegram, YouTube, Chrome, Spotify и WhatsApp."
-        val launch = context.packageManager.getLaunchIntentForPackage(packageName)
-            ?: return "Приложение «$name» не установлено или недоступно."
-        return try {
-            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открываю $name."
-        } catch (e: Exception) { "Не получилось открыть $name." }
+        val result = com.vegspro.vixassistant.core.agent.AndroidAppsTool(context)
+            .execute(org.json.JSONObject().put("operation", "launch").put("app", name).toString())
+        return result.message
     }
 }
