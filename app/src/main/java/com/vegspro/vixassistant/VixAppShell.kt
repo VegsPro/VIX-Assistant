@@ -282,7 +282,6 @@ fun AssistantHome(
                         else -> SiriAnimationState.IDLE
                     }
                     val orbActive = orbState != SiriAnimationState.IDLE
-                    val micScale by animateFloatAsState(if (isListening) 1.06f else 1f, spring(stiffness = 420f), label = "mic-button-scale")
                     val orbMotion = rememberInfiniteTransition(label = "vix-orb-motion")
                     val orbPulse by orbMotion.animateFloat(
                         initialValue = 0f,
@@ -312,18 +311,34 @@ fun AssistantHome(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Box(
-                                Modifier.fillMaxWidth().height(252.dp),
+                                Modifier.fillMaxWidth().height(310.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                SiriAnimation(
-                                    style = SiriAnimationStyle.ORB,
-                                    state = orbState,
-                                    modifier = Modifier.size(224.dp).graphicsLayer {
-                                    val scale = if (orbActive) 1f + orbPulse * 0.025f else 1f
-                                    scaleX = scale
-                                    scaleY = scale
-                                    }
-                                )
+                                Box(
+                                    Modifier.size(300.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (isListening) Modifier
+                                                .background(Brush.radialGradient(listOf(Color(0x443A9BFF), Color(0x223A9BFF), Color.Transparent)))
+                                                .border(5.dp, Brush.sweepGradient(listOf(Color(0xFF39A8FF), Color(0x884A6CFF), Color(0xFF35D8FF), Color(0xFF39A8FF))), CircleShape)
+                                            else Modifier
+                                        )
+                                        .clickable {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    SiriAnimation(
+                                        style = SiriAnimationStyle.ORB,
+                                        state = orbState,
+                                        modifier = Modifier.size(278.dp).graphicsLayer {
+                                            val scale = if (orbActive) 1f + orbPulse * 0.025f else 1f
+                                            scaleX = scale
+                                            scaleY = scale
+                                        }
+                                    )
+                                }
                             }
                             Text(
                                 when {
@@ -334,21 +349,6 @@ fun AssistantHome(
                             },
                             color = fg, fontSize = 18.sp, fontWeight = FontWeight.Medium
                         )
-                            androidx.compose.animation.AnimatedContent(
-                                targetState = transcript.ifBlank { status },
-                                label = "live-transcript",
-                                transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
-                            ) { liveText ->
-                                Text(
-                                    liveText,
-                                    color = if (transcript.isBlank()) muted else Color(0xFFDCEBFF),
-                                    fontSize = 13.sp,
-                                    lineHeight = 18.sp,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    maxLines = 3,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 12.dp, end = 12.dp)
-                                )
-                            }
                             if (status.startsWith("Загружаю речевую модель:")) {
                                 val progressMatch = Regex("([0-9]+(?:\\.[0-9]+)?) / ([0-9]+(?:\\.[0-9]+)?) МБ • ([0-9]+)%").find(status)
                                 val downloaded = progressMatch?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
@@ -393,29 +393,22 @@ fun AssistantHome(
                                 Text("Остановить", fontSize = 12.sp)
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Box(
-                            Modifier.size(62.dp).clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(Color(0xFF1264D8), Color(0xFF319DFF))))
-                                .border(1.dp, if (isListening) Color(0xFF9AD5FF) else Color(0x667CCBFF), CircleShape)
-                                .graphicsLayer { scaleX = micScale; scaleY = micScale }
-                                .clickable {
-                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                        onListen()
-                                    } else {
-                                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Mic, "Говорить", tint = Color.White, modifier = Modifier.size(27.dp))
-                        }
-                        Text(
-                            if (isListening) "Говори, я слушаю..." else "Нажми, чтобы сказать команду",
-                            color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp, bottom = 8.dp)
-                        )
-
                     }
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = transcript.ifBlank { if (isListening) "Слушаю..." else "" },
+                            label = "live-transcript-bottom",
+                            transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
+                        ) { liveText ->
+                            Text(
+                                liveText,
+                                color = if (transcript.isBlank()) muted else Color(0xFFDCEBFF),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 8.dp, start = 12.dp, end = 12.dp)
+                            )
+                        }
                 }
                 "chat" -> {
                     Column(
