@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.vegspro.vixassistant.core.accessibility.VixAccessibilityService
 import org.json.JSONObject
+import java.util.Locale
 
 /** Finds and launches installed launchable apps using fuzzy label matching. */
 class AndroidAppsTool(private val context: Context) : AssistantTool {
@@ -21,8 +22,16 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
         else pm.getInstalledApplications(0)
         when (request.optString("operation")) {
             "list" -> {
-                val count = apps.count { it.packageName != context.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
-                ToolResult(true, "Доступно $count установленных приложений. Ищу нужное по названию автоматически.")
+                val names = apps.mapNotNull { info ->
+                    if (info.packageName == context.packageName || pm.getLaunchIntentForPackage(info.packageName) == null) null
+                    else pm.getApplicationLabel(info).toString().trim().takeIf { it.isNotBlank() }
+                }.distinct().sortedBy { it.lowercase(Locale.ROOT) }
+                ToolResult(true, buildString {
+                    append("Найдено ${names.size} запускаемых приложений. ")
+                    append("Названия для поиска: ")
+                    append(names.take(140).joinToString(", "))
+                    if (names.size > 140) append(". Остальные приложения доступны через поиск по названию.")
+                })
             }
             "find", "launch" -> {
                 val query = request.getString("app").trim()
@@ -63,26 +72,40 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
     private fun bestMatch(query: String, candidates: List<Candidate>): Candidate? {
         val q = normalize(query)
         if (q.isBlank()) return null
+        val queryWords = query.lowercase(Locale.ROOT)
+            .split(Regex("[^\p{L}\p{N}]+"))
+            .map(::normalize).filter { it.length >= 2 }
         return candidates.map { candidate ->
             val label = normalize(candidate.label)
             val packageName = normalize(candidate.packageName.substringAfterLast('.'))
-            val score = when {
-                label == q || packageName == q -> 100
-                label.startsWith(q) || q.startsWith(label) -> 90
-                label.contains(q) || q.contains(label) -> 82
-                else -> {
-                    val tokenScore = candidate.label.lowercase().split(Regex("[^A-Za-zА-Яа-я0-9]+"))
-                        .maxOfOrNull { token ->
-                            val t = normalize(token)
-                            if (t.isBlank()) 0 else if (t.startsWith(q) || q.startsWith(t)) 76
-                            else 68 - levenshtein(t, q).coerceAtMost(12) * 5
-                        } ?: 0
-                    val distance = levenshtein(label, q)
-                    maxOf(tokenScore, 68 - distance.coerceAtMost(14) * 4)
-                }
+            val labelWords = candidate.label.lowercase(Locale.ROOT)
+                .split(Regex("[^\p{L}\p{N}]+"))
+                .map(::normalize).filter { it.isNotBlank() }
+            val candidateWords = (labelWords + packageName).distinct()
+            val exact = when {
+                label == q || packageName == q -> 110
+                label.startsWith(q) || packageName.startsWith(q) -> 98
+                label.contains(q) || q.contains(label) -> 90
+                else -> 0
             }
-            candidate to score
-        }.maxByOrNull { it.second }?.takeIf { it.second >= 48 }?.first
+            val wordScores = queryWords.map { word ->
+                candidateWords.maxOfOrNull { target ->
+                    when {
+                        target == word -> 100
+                        target.startsWith(word) || word.startsWith(target) -> 88
+                        word.length >= 4 && levenshtein(target, word) <= if (word.length >= 8) 2 else 1 ->
+                            78 - levenshtein(target, word) * 8
+                        else -> 0
+                    }
+                } ?: 0
+            }
+            val tokenScore = if (wordScores.isNotEmpty() && wordScores.all { it >= 70 }) {
+                76 + (wordScores.average().toInt() - 76).coerceIn(0, 20)
+            } else 0
+            val distance = levenshtein(label, q)
+            val typoScore = if (q.length >= 4 && distance <= if (q.length >= 9) 2 else 1) 82 - distance * 8 else 0
+            candidate to maxOf(exact, tokenScore, typoScore)
+        }.maxByOrNull { it.second }?.takeIf { it.second >= 74 }?.first
     }
 
     private fun normalize(value: String): String {
