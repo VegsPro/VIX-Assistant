@@ -1,5 +1,12 @@
 package com.vegspro.vixassistant
 
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import android.os.Handler
 import android.os.Looper
@@ -8,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -59,6 +67,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
     var modelMenu by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var downloadStatus by remember { mutableStateOf("") }
+    var showProviderBrowser by remember { mutableStateOf(false) }
 
     fun downloadLocalModel(tag: String) {
         if (downloading) return
@@ -140,6 +149,10 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
                         }
                     }
                     Text("Бесплатные модели имеют ограничения и могут менять доступность. GPT-4o и некоторые другие модели платные.")
+                    OutlinedButton(onClick = { showProviderBrowser = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Открыть OpenRouter внутри приложения")
+                    }
+                    Text("Откроется страница API Keys. Войди или зарегистрируйся, создай ключ и вернись сюда.")
                 }
 
                 if (provider == ModelProvider.OLLAMA) {
@@ -183,4 +196,29 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Отмена") } }
     )
+    if (showProviderBrowser) {
+        Dialog(onDismissRequest = { showProviderBrowser = false }) {
+            Surface(shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color(0xFF0B1422)) {
+                Column(Modifier.fillMaxWidth().height(640.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("OpenRouter • API Keys", modifier = Modifier.padding(8.dp))
+                        TextButton(onClick = { showProviderBrowser = false }) { Text("Закрыть") }
+                    }
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        factory = { context ->
+                            WebView(context).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                webViewClient = WebViewClient()
+                                loadUrl("https://openrouter.ai/keys")
+                            }
+                        },
+                        update = { }
+                    )
+                    Text("Ключ вводится только в настройках VIX после возврата из браузера.", modifier = Modifier.padding(horizontal = 8.dp))
+                }
+            }
+        }
+    }
 }

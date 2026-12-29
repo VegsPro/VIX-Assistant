@@ -129,8 +129,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 14, 24)
-        window.navigationBarColor = android.graphics.Color.rgb(5, 10, 19)
+        window.statusBarColor = android.graphics.Color.rgb(11, 23, 48)
+        window.navigationBarColor = android.graphics.Color.rgb(5, 8, 15)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) window.decorView.systemUiVisibility = 0
         executor = LocalCommandExecutor(this)
         modelConfigStore = ModelConfigStore(this)
@@ -394,6 +394,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
             return
         }
+        playVoiceCue(ToneGenerator.TONE_PROP_PROMPT)
         responseText = ""
         partialTranscript = ""
         if (speechRecognitionSettingsStore.cloudEnabled) {
@@ -494,6 +495,7 @@ class MainActivity : ComponentActivity() {
             statusText = "Готов"
             return
         }
+        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
         executeLocalCommand(command)
     }
 
@@ -530,6 +532,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         statusText = "Планирую задачу..."
+        playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
         agentLog = emptyList()
         taskRunning = true
         taskExecutor.execute {
@@ -598,7 +601,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun playVoiceCue(tone: Int) {
-        if (voiceSettings.soundCues) runCatching { toneGenerator?.startTone(tone, 110) }
+        if (voiceSettings.soundCues) runCatching { toneGenerator?.startTone(tone, 180) }
     }
 
     private fun startInterruptionMonitor() {

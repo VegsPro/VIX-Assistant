@@ -194,6 +194,8 @@ fun AssistantHome(
     var sounds by remember { mutableStateOf(initialSoundCues) }
     var vibration by remember { mutableStateOf(prefs.getBoolean("vibration", true)) }
     var saveHistory by remember { mutableStateOf(prefs.getBoolean("history", true)) }
+    var saveVoiceHistory by remember { mutableStateOf(prefs.getBoolean("voice_history", true)) }
+    var lastSavedVoiceTranscript by remember { mutableStateOf("") }
     var wake by remember { mutableStateOf(initialWakeEnabled) }
     var continuous by remember { mutableStateOf(initialConversationEnabled) }
     var interrupt by remember { mutableStateOf(initialInterruptEnabled) }
@@ -278,6 +280,22 @@ fun AssistantHome(
             addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
         }
     }
+    LaunchedEffect(transcript, status, page, saveVoiceHistory) {
+        if (status.contains("слуш", true) || status.contains("подготавливаю", true)) {
+            lastSavedVoiceTranscript = ""
+        }
+        val finalRecognition = status.contains("Распознано", true) || status.contains("Планирую задачу", true)
+        val spoken = transcript.trim()
+        if (page == "voice" && saveVoiceHistory && finalRecognition && spoken.isNotBlank() && spoken != lastSavedVoiceTranscript) {
+            lastSavedVoiceTranscript = spoken
+            val now = System.currentTimeMillis()
+            val assistantSlot = now + 1L
+            streamingAssistantTime = assistantSlot
+            lastResponse = ""
+            val next = messages + UiMessage("user", spoken, now) + UiMessage("assistant", "", assistantSlot)
+            addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
+        }
+    }
     LaunchedEffect(taskRunning) {
         if (!taskRunning && streamingAssistantTime != 0L) {
             streamingAssistantTime = 0L
@@ -298,6 +316,8 @@ fun AssistantHome(
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
     val sky = rememberSky()
+    val latestError = agentLog.lastOrNull { it.startsWith("FAILED:") || it.startsWith("BLOCKED:") }
+    var dismissedError by remember { mutableStateOf<String?>(null) }
     CompositionLocalProvider(
         LocalVixSky provides sky,
         LocalDensity provides Density(
@@ -307,23 +327,15 @@ fun AssistantHome(
     ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = accentPanel, onSurface = fg, onBackground = fg, primaryContainer = accentPanelStrong, onPrimaryContainer = fg)) {
         Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().sky(sky)) {
-            Image(
-                painter = painterResource(R.drawable.vix_tech_background),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.42f
-            )
+        Box(Modifier.fillMaxSize().sky(sky).background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Color(0xFF080E18), Color(0xFF070B14), Color(0xFF05080F))))) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF080E18).copy(alpha = 0.42f), Color(0xFF050A13).copy(alpha = 0.62f))))
                 drawCircle(
-                    brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
+                    brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.24f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
                     radius = size.width * 0.82f,
                     center = Offset(size.width * 0.86f, size.height * 0.12f)
                 )
                 drawCircle(
-                    brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
+                    brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
                     radius = size.width * 0.72f,
                     center = Offset(size.width * 0.12f, size.height * 0.72f)
                 )
@@ -376,7 +388,7 @@ fun AssistantHome(
                         else -> "Привет"
                     }
                     Column(
-                        Modifier.fillMaxSize().imePadding().background(UiBg).padding(horizontal = 18.dp, vertical = 8.dp),
+                        Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -458,18 +470,18 @@ fun AssistantHome(
                                 )
                             }
                         }
-                        Box(Modifier.fillMaxWidth().height(68.dp), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 68.dp, max = 156.dp), contentAlignment = Alignment.TopCenter) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = orbState == SiriAnimationState.THINKING || showAgentThoughts,
                                 enter = androidx.compose.animation.fadeIn(tween(180)),
                                 exit = androidx.compose.animation.fadeOut(tween(160))
                             ) {
-                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).heightIn(max = 132.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.58f), fontSize = 11.sp)
-                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(150), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 10.sp, maxLines = 2)
+                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.58f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     if (showAgentThoughts && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.40f), fontSize = 9.sp, maxLines = 1)
                                     if (showAgentThoughts) agentLog.takeLast(2).forEach { line ->
-                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.45f), fontSize = 9.sp, maxLines = 1)
+                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.58f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -513,10 +525,10 @@ fun AssistantHome(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
                                         Column(
                                             Modifier.fillMaxWidth(0.88f).animateContentSize(spring(stiffness = 420f))
-                                                .clip(RoundedCornerShape(17.dp))
+                                                .clip(RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
                                                 .background(if (m.role == "user") accentPanelStrong else cardSurface)
-                                                .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, RoundedCornerShape(17.dp))
-                                                .then(rememberVixGlass(17.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
+                                                .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
+                                                .then(rememberVixGlass(20.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
                                         ) {
                                             if (m.text.isBlank() && taskRunning && m.role == "assistant") {
                                                 Text("${assistantName} формирует ответ…", color = muted, fontSize = 13.sp)
@@ -553,7 +565,11 @@ fun AssistantHome(
                                     }
                                 }
                             )
-                            IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = MaterialTheme.colorScheme.primary) }
+                            IconButton(onClick = {
+                                page = "voice"
+                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = MaterialTheme.colorScheme.primary) }
                             IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = MaterialTheme.colorScheme.primary) }
                         }
                     }
@@ -587,13 +603,20 @@ fun AssistantHome(
                         ) { activeSettingsPage ->
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
-                            listOf("Глобальные", "Ассистент", "О приложении").forEachIndexed { index, label ->
-                                val icons = listOf(Icons.Default.Tune, Icons.Default.SmartToy, Icons.Default.Info)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).then(rememberVixGlass(16.dp)).clickable { settingsPage = if (label == "Ассистент") "Настройки ассистента" else label }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = accentColor) }
+                            val settingsEntries = listOf(
+                                Triple("Глобальные", Icons.Default.Tune, "Внешний вид, уведомления и приватность"),
+                                Triple("Голос", Icons.Default.Mic, "Распознавание, голос, сигналы и пробуждение"),
+                                Triple("Параметры ассистента", Icons.Default.SmartToy, "Имя, характер, память и контекст"),
+                                Triple("ИИ и автономность", Icons.Default.Memory, "Провайдеры, модели, инструменты и разрешения"),
+                                Triple("Сценарии", Icons.Default.AccountTree, "Сохранённые последовательности действий"),
+                                Triple("О приложении", Icons.Default.Info, "Версия, сведения и лицензии")
+                            )
+                            settingsEntries.forEach { (label, icon, description) ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                        Text(when(label) { "Глобальные" -> "Внешний вид, уведомления и приватность"; "Ассистент" -> "Голос, имя, память и возможности ИИ"; else -> "Версия и сведения о приложении" }, color = muted, fontSize = 10.sp)
+                                        Text(description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
                                     }
                                     Icon(Icons.Default.ChevronRight, null, tint = muted)
                                 }
@@ -611,7 +634,7 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
                                 listOf("Голос", "Параметры ассистента", "Сценарии", "ИИ и автономность").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { settingsPage = label }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
                                     }
@@ -679,7 +702,8 @@ fun AssistantHome(
                             }
                             "Приватность" -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Хранить историю диалогов", color = fg, modifier = Modifier.weight(1f)); Switch(saveHistory, { saveHistory = it; prefs.edit().putBoolean("history", it).apply() }) }
-                                Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Записывать голосовые диалоги в чат", color = fg, modifier = Modifier.weight(1f)); Switch(saveVoiceHistory, { saveVoiceHistory = it; prefs.edit().putBoolean("voice_history", it).apply() }) }
+                                Text("Голосовые реплики сохраняются в текущем чате. Новая беседа создаётся только кнопкой «Новый», а не при каждом включении микрофона.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
                                 OutlinedButton(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
                             "Сценарии" -> {
@@ -850,6 +874,23 @@ fun AssistantHome(
                 }
             }
         }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = latestError != null && latestError != dismissedError,
+            modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp).padding(top = 8.dp),
+            enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(180)) { -it },
+            exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.slideOutVertically(tween(140)) { -it }
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF7F202B).copy(alpha = 0.94f))
+                    .border(1.dp, Color(0xFFFF727C).copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+                    .clickable { dismissedError = latestError }.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.ErrorOutline, null, tint = Color(0xFFFFD6D9), modifier = Modifier.size(18.dp))
+                Text(latestError?.take(180).orEmpty(), color = Color.White, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 9.dp))
+                Icon(Icons.Default.Close, "Закрыть", tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.padding(start = 7.dp).size(16.dp))
+            }
         }
         if (permissionPrompt.isNotBlank()) {
             val permissionTitle = when (permissionPrompt) {
@@ -1028,22 +1069,22 @@ private fun rememberVixGlass(cornerRadius: Dp): Modifier {
             lensCenter = Offset(measured.width / 2f, measured.height / 2f),
             lensSize = Size(measured.width.toFloat(), measured.height.toFloat()),
             cornerRadius = cornerRadius.value * density,
-            refraction = 0.25f,
-            curve = 0.30f,
-            dispersion = 0.022f,
-            saturation = 1.10f,
-            contrast = 1.05f,
-            tint = Color.White.copy(alpha = 0.035f),
-            edge = 0.48f
+            refraction = 0.075f,
+            curve = 0.12f,
+            dispersion = 0.004f,
+            saturation = 1.04f,
+            contrast = 1.015f,
+            tint = Color.White.copy(alpha = 0.025f),
+            edge = 0.18f
         )
     } else Modifier
     val backdrop = if (sky != null) Modifier.cloudy(
         sky = sky,
-        radius = 44,
-        tint = Color.White.copy(alpha = 0.045f),
+        radius = 24,
+        tint = Color.White.copy(alpha = 0.025f),
         shape = shape
     ) else Modifier
-    return Modifier.onSizeChanged { measured = it }.then(backdrop).then(glass)
+    return Modifier.clip(shape).onSizeChanged { measured = it }.then(backdrop).then(glass)
 }
 
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
