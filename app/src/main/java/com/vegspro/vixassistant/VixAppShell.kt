@@ -4,7 +4,11 @@ import android.Manifest
 import com.slaviboy.sirianimation.SiriAnimation
 import com.slaviboy.sirianimation.SiriAnimationState
 import com.slaviboy.sirianimation.SiriAnimationStyle
+import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.liquidGlass
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
@@ -87,6 +91,7 @@ import java.util.Locale
 
 private val UiBg = Color(0xFF050A13)
 private val UiMuted = Color(0xFF91A6C5)
+private val LocalVixSky = staticCompositionLocalOf<Sky?> { null }
 
 private data class UiMessage(val role: String, val text: String, val time: Long)
 private data class UiConversation(val id: Long, val title: String, val updated: Long, val messages: List<UiMessage>)
@@ -287,14 +292,30 @@ fun AssistantHome(
     val accentBorder = accentColor.copy(alpha = 0.30f)
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
+    val sky = rememberSky()
     CompositionLocalProvider(
+        LocalVixSky provides sky,
         LocalDensity provides Density(
             density = currentDensity.density,
             fontScale = (currentDensity.fontScale * fontSize).coerceIn(0.75f, 1.5f)
         )
     ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = accentPanel, onSurface = fg, onBackground = fg, primaryContainer = accentPanelStrong, onPrimaryContainer = fg)) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(UiBg, Color(0xFF070C13)))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
+        Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().sky(sky)) {
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF080E18), Color(0xFF0A1422), UiBg)))
+            drawCircle(
+                brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.30f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
+                radius = size.width * 0.82f,
+                center = Offset(size.width * 0.86f, size.height * 0.12f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.12f, size.height * 0.72f)
+            )
+        }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 320f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
@@ -816,6 +837,7 @@ fun AssistantHome(
                 }
             }
         }
+        }
         if (permissionPrompt.isNotBlank()) {
             val permissionTitle = when (permissionPrompt) {
                 "camera" -> "Доступ к камере"
@@ -985,21 +1007,29 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 private fun rememberVixGlass(cornerRadius: Dp): Modifier {
     var measured by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalContext.current.resources.displayMetrics.density
+    val sky = LocalVixSky.current
+    val shape = RoundedCornerShape(cornerRadius)
     val glass = if (measured.width > 0 && measured.height > 0) {
         Modifier.liquidGlass(
             lensCenter = Offset(measured.width / 2f, measured.height / 2f),
             lensSize = Size(measured.width.toFloat(), measured.height.toFloat()),
             cornerRadius = cornerRadius.value * density,
-            refraction = 0.23f,
+            refraction = 0.25f,
             curve = 0.30f,
             dispersion = 0.022f,
-            saturation = 1.12f,
-            contrast = 1.06f,
-            tint = Color.White.copy(alpha = 0.045f),
-            edge = 0.46f
+            saturation = 1.10f,
+            contrast = 1.05f,
+            tint = Color.White.copy(alpha = 0.035f),
+            edge = 0.48f
         )
     } else Modifier
-    return Modifier.onSizeChanged { measured = it }.then(glass)
+    val backdrop = if (sky != null) Modifier.cloudy(
+        sky = sky,
+        radius = 22,
+        tint = Color.White.copy(alpha = 0.045f),
+        shape = shape
+    ) else Modifier
+    return Modifier.onSizeChanged { measured = it }.then(backdrop).then(glass)
 }
 
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
