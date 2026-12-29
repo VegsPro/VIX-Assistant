@@ -71,7 +71,7 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
                 label.startsWith(q) || q.startsWith(label) -> 90
                 label.contains(q) || q.contains(label) -> 82
                 else -> {
-                    val tokenScore = candidate.label.lowercase().split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+                    val tokenScore = candidate.label.lowercase().split(Regex("[^A-Za-zА-Яа-я0-9]+"))
                         .maxOfOrNull { token ->
                             val t = normalize(token)
                             if (t.isBlank()) 0 else if (t.startsWith(q) || q.startsWith(t)) 76
