@@ -22,6 +22,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import com.vegspro.vixassistant.MainActivity
+import com.vegspro.vixassistant.core.agent.AndroidAppsTool
+import org.json.JSONObject
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 
@@ -132,7 +134,9 @@ class WakeWordService : Service() {
                                     return
                                 } else {
                                     awaitingFollowUpCommand = false
-                                    showWakeNotification(phrase)
+                                    val directResult = runBackgroundAppCommand(command)
+                                    if (directResult != null) showWakeNotification(phrase, directResult, true)
+                                    else showWakeNotification(phrase)
                                 }
                             } else {
                                 awaitingFollowUpCommand = false
@@ -180,6 +184,28 @@ class WakeWordService : Service() {
             restarting = false
             if (!stopped) startListening()
         }, delay)
+    }
+
+    private fun runBackgroundAppCommand(command: String): String? {
+        val value = command.trim()
+        val lower = value.lowercase(Locale.ROOT)
+        val operation: String
+        val app: String?
+        when {
+            lower.startsWith("открой ") || lower.startsWith("запусти ") || lower.startsWith("открывай ") -> {
+                operation = "launch"
+                app = value.substringAfter(' ').trim()
+            }
+            lower.startsWith("закрой ") || lower.startsWith("сверни ") || lower in listOf("закрой приложение", "сверни приложение", "домой", "на главный экран") -> {
+                operation = "close"
+                app = null
+            }
+            else -> return null
+        }
+        val payload = JSONObject().put("operation", operation)
+        if (app != null) payload.put("app", app)
+        val result = AndroidAppsTool(this).execute(payload.toString())
+        return if (result.success) result.message else "Не удалось выполнить фоновую команду: ${result.message}"
     }
 
     private fun showWakeNotification(utterance: String, result: String? = null, alreadyExecuted: Boolean = false) {
