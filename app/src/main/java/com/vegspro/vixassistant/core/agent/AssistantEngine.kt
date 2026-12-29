@@ -54,7 +54,10 @@ class AssistantEngine(
         } else localPlan
 
         if (cancelRequested) return rememberAnswer("Задача остановлена пользователем.")
-        if (plan.actions.isEmpty()) return rememberAnswer(plan.assistantReply ?: "Не нашёл безопасный способ выполнить эту задачу доступными инструментами.")
+        if (plan.actions.isEmpty()) return rememberAnswer(
+            plan.assistantReply?.takeIf { it.isNotBlank() }
+                ?: "Не удалось определить нужное действие. Уточни название приложения или включи доступ к экрану VIX в настройках Android, если нужно взаимодействовать с элементами внутри приложения."
+        )
         val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }.toSet()
         val settings = AutonomySettings(mode = autonomyStore.mode, categoryOverrides = autonomyStore.categoryOverrides(), enabledTools = enabled, maxRetriesPerStep = autonomyStore.maxRetriesPerStep, requireVerification = true)
         val coordinator = TaskCoordinator(
