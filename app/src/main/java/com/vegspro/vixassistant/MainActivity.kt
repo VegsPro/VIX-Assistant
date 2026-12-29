@@ -409,19 +409,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startSystemRussianListening() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             recognitionRequested = false
-            statusText = "Системное распознавание недоступно"
-            responseText = "Установи или обнови приложение Speech Services by Google и скачай русский языковой пакет для офлайн-распознавания."
+            statusText = "Локальное русское распознавание недоступно"
+            responseText = "Для этой модели нужен Android 12+ и системный on-device распознаватель. Установи Speech Services by Google и скачай русский офлайн-пакет."
             return
         }
         runCatching {
             recognizer?.destroy()
-            recognizer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(this)
-            }
+            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             val active = recognizer ?: error("Не удалось создать системный распознаватель")
             active.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { statusText = "Слушаю по-русски…" }
