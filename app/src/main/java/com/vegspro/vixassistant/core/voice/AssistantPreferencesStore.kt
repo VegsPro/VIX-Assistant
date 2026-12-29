@@ -30,4 +30,9 @@ class AssistantPreferencesStore(context: Context) {
     var memoryEnabled: Boolean
         get() = prefs.getBoolean("memory_enabled", true)
         set(value) { prefs.edit().putBoolean("memory_enabled", value).apply() }
+
+    /** User-confirmed city or area for local web lookups such as weather. */
+    var weatherLocation: String
+        get() = prefs.getString("weather_location", "")?.trim().orEmpty()
+        set(value) { prefs.edit().putString("weather_location", value.trim().take(120)).apply() }
 }
