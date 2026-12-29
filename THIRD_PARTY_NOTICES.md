@@ -37,8 +37,8 @@ Cloudy for Jetpack Compose
 Repository: https://github.com/skydoves/Cloudy
 Version: 0.7.1
 Copyright Skydoves and Cloudy contributors
-Licensed under the Apache License, Version 2.0:
-https://www.apache.org/licenses/LICENSE-2.0
+Licensed under the Apache License, Version 2.0. A copy is included at
+[licenses/Cloudy-APACHE-2.0.txt](licenses/Cloudy-APACHE-2.0.txt).
 
 VIX uses Cloudy's backdrop blur and liquid-glass rendering APIs.
 
