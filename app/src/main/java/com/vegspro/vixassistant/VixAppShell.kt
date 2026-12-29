@@ -272,9 +272,9 @@ fun AssistantHome(
     val useDarkTheme = true
     val fg = Color.White
     val muted = UiMuted
-    val cardSurface = Color(0xFF111820).copy(alpha = 0.82f)
+    val cardSurface = Color(0xFF152131).copy(alpha = 0.64f)
     val accentPanel = accentColor.copy(alpha = 0.045f).compositeOver(Color(0xFF111820))
-    val accentPanelStrong = Color(0xFF151D28).copy(alpha = 0.96f)
+    val accentPanelStrong = Color(0xFF151D28).copy(alpha = 0.78f)
     val accentBorder = accentColor.copy(alpha = 0.30f)
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
@@ -360,6 +360,17 @@ fun AssistantHome(
                                 animationSpec = tween(420),
                                 label = "vix-orb-glow-alpha"
                             )
+                            val orbScaleTarget = when (orbState) {
+                                SiriAnimationState.LISTENING -> 1.12f
+                                SiriAnimationState.SPEAKING -> 1.075f
+                                SiriAnimationState.THINKING -> 1.045f
+                                else -> 1.0f
+                            }
+                            val orbScale by animateFloatAsState(
+                                targetValue = orbScaleTarget,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 210f),
+                                label = "vix-orb-smooth-scale"
+                            )
                             Box(
                                 Modifier.size(380.dp).clickable(
                                     interactionSource = remember { MutableInteractionSource() },
@@ -391,20 +402,14 @@ fun AssistantHome(
                                     style = SiriAnimationStyle.ORB,
                                     state = orbState,
                                     modifier = Modifier.size(300.dp).graphicsLayer {
-                                        val target = when (orbState) {
-                                            SiriAnimationState.LISTENING -> 1.12f
-                                            SiriAnimationState.SPEAKING -> 1.075f
-                                            SiriAnimationState.THINKING -> 1.045f
-                                            else -> 1.0f
-                                        }
-                                        val eased = target + orbPulse * when (orbState) {
-                                            SiriAnimationState.LISTENING -> 0.055f
+                                        val pulse = when (orbState) {
+                                            SiriAnimationState.LISTENING -> 0.045f
                                             SiriAnimationState.SPEAKING -> 0.025f
                                             SiriAnimationState.THINKING -> 0.018f
                                             else -> 0.008f
-                                        }
-                                        scaleX = eased
-                                        scaleY = eased
+                                        } * orbPulse
+                                        scaleX = orbScale + pulse
+                                        scaleY = orbScale + pulse
                                     }
                                 )
                             }
@@ -527,7 +532,7 @@ fun AssistantHome(
                     }
                 }
                 "settings" -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
                         if (settingsPage == "root") {
                             SectionHeader(title = "Персонализация")
                             listOf("Глобальные", "Ассистент", "О приложении").forEachIndexed { index, label ->
@@ -879,13 +884,13 @@ private fun rememberVixGlass(cornerRadius: Dp): Modifier {
             lensCenter = Offset(measured.width / 2f, measured.height / 2f),
             lensSize = Size(measured.width.toFloat(), measured.height.toFloat()),
             cornerRadius = cornerRadius.value * density,
-            refraction = 0.16f,
-            curve = 0.22f,
-            dispersion = 0.015f,
-            saturation = 1.08f,
-            contrast = 1.04f,
+            refraction = 0.23f,
+            curve = 0.30f,
+            dispersion = 0.022f,
+            saturation = 1.12f,
+            contrast = 1.06f,
             tint = Color.White.copy(alpha = 0.045f),
-            edge = 0.34f
+            edge = 0.46f
         )
     } else Modifier
     return Modifier.onSizeChanged { measured = it }.then(glass)
