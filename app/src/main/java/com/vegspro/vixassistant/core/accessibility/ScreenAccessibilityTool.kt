@@ -15,6 +15,17 @@ class ScreenAccessibilityTool : AssistantTool {
         val request = JSONObject(input)
         when (request.optString("operation")) {
             "inspect" -> ToolResult(true, service.readVisibleText())
+            "set_text" -> {
+                val target = request.optString("field")
+                val value = request.getString("value")
+                val changed = service.setText(target, value)
+                ToolResult(changed, if (changed) "Текст введён." else "Не удалось найти редактируемое поле: $target")
+            }
+            "scroll" -> {
+                val direction = request.getString("direction")
+                val moved = service.scroll(direction)
+                ToolResult(moved, if (moved) "Экран прокручен." else "Не найден прокручиваемый элемент.")
+            }
             "tap_text" -> {
                 val target = request.getString("text")
                 val clicked = service.clickText(target)
