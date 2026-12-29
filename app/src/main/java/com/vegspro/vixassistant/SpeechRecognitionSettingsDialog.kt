@@ -71,6 +71,8 @@ fun SpeechRecognitionSettingsDialog(
     initialCloudApiKey: String,
     onDismiss: () -> Unit,
     onSelect: (SttModel) -> Unit,
+    initialSystemRussian: Boolean,
+    onSelectSystemRussian: () -> Unit,
     onCloudSettingsChange: (Boolean, String, String, String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -132,6 +134,17 @@ fun SpeechRecognitionSettingsDialog(
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Это модели, которые слушают и превращают аудио в текст. Они не отвечают на вопросы и не являются языковыми моделями ассистента.")
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Android Speech Services • Русский", fontWeight = FontWeight.SemiBold)
+                        Text("Системное распознавание Android с русским языком. Не загружает отдельную модель VIX и почти не занимает дополнительную память приложения.")
+                        Text("Размер: системный пакет Android • Офлайн зависит от установленного русского языкового пакета.", fontSize = 11.sp)
+                        if (initialSystemRussian) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
+                        Button(onClick = onSelectSystemRussian, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (initialSystemRussian) "Выбрано" else "Выбрать русский распознаватель")
+                        }
+                    }
+                }
                 speechModelOptions.forEach { option ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
