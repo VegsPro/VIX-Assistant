@@ -85,8 +85,18 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
         }.maxByOrNull { it.second }?.takeIf { it.second >= 48 }?.first
     }
 
-    private fun normalize(value: String): String =
-        value.lowercase().replace("ё", "е").replace(Regex("[^\\\\p{L}\\\\p{N}]"), "")
+    private fun normalize(value: String): String {
+        val cyrillic = mapOf(
+            'а' to "a", 'б' to "b", 'в' to "v", 'г' to "g", 'д' to "d",
+            'е' to "e", 'ё' to "e", 'ж' to "zh", 'з' to "z", 'и' to "i",
+            'й' to "y", 'к' to "k", 'л' to "l", 'м' to "m", 'н' to "n",
+            'о' to "o", 'п' to "p", 'р' to "r", 'с' to "s", 'т' to "t",
+            'у' to "u", 'ф' to "f", 'х' to "h", 'ц' to "ts", 'ч' to "ch",
+            'ш' to "sh", 'щ' to "shch", 'ы' to "y", 'э' to "e", 'ю' to "yu", 'я' to "ya"
+        )
+        return value.lowercase().map { cyrillic[it] ?: it.toString() }
+            .joinToString("").replace(Regex("[^a-z0-9]"), "")
+    }
 
     private fun levenshtein(a: String, b: String): Int {
         var previous = IntArray(b.length + 1) { it }
