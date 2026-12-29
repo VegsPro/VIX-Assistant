@@ -39,7 +39,7 @@ class HttpsFetchTool : AssistantTool {
                     buildString {
                         append(title).append("\n").append(rawUrl)
                         snippets.getOrNull(index)?.takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
-                        if (pageText.isNotBlank()) append("\\nСодержимое страницы:\\n").append(pageText.take(5000))
+                        if (pageText.isNotBlank()) append("\nСодержимое страницы:\n").append(pageText.take(5000))
                     }
                 }
                 ToolResult(true, results.joinToString("\n\n").ifBlank { strip(html).take(9000) })
