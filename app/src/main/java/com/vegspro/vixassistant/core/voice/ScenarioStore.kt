@@ -91,7 +91,7 @@ class ScenarioStore(context: Context) {
         if (scenario.steps.isEmpty()) return "Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом."
         val results = mutableListOf<String>()
         scenario.steps.forEachIndexed { index, step ->
-            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
             val result = if (pause != null) {
                 val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
                 Thread.sleep(seconds * 1000L)
