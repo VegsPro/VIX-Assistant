@@ -83,6 +83,12 @@ class AssistantEngine(
         )
         activeCoordinator = coordinator
         val results = try { coordinator.run(AgentTask(System.nanoTime().toString(), request), plan) } finally { activeCoordinator = null }
+        if (assistantSettings.memoryEnabled && plan.actions.isNotEmpty()) {
+            val actionTrace = plan.actions.zip(results).mapIndexed { index, (action, result) ->
+                "${index + 1}. tool=${action.toolId}; input=${action.input}; description=${action.description}; success=${result.success}; result=${result.message.take(500)}"
+            }.joinToString("\n")
+            memory.append("assistant_action", "ЖУРНАЛ ПОСЛЕДНИХ ДЕЙСТВИЙ VIX (используй для понимания просьб «верни обратно», «отмени», «я передумал»):\n$actionTrace")
+        }
         val webData = plan.actions.zip(results)
             .filter { (action, result) -> action.toolId == "internet.https_get" && result.success }
             .joinToString("\n\n") { (_, result) -> result.message }
