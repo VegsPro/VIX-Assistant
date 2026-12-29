@@ -46,7 +46,7 @@ The offline Android assistant is addressed as **«Векс»**.
 - Android permissions and OS restrictions remain in force.
 
 ### Build
-Open in Android Studio and run the `app` configuration. Gradle 8.9, Android Gradle Plugin 8.7.3, Kotlin 2.0.21.
+Open in Android Studio and run the `app` configuration. Gradle 8.13, Android Gradle Plugin 8.7.3, Kotlin 2.0.21.
 
 
 ## Third-party acknowledgements
