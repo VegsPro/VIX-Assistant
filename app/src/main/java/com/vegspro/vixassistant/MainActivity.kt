@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSpeech: String? = null
     private var ttsSpeaking = false
     private var recognitionRequested = false
+    @Volatile private var textInteractionActive = false
     private var recognitionAttemptId = 0
     private var partialFallbackRunnable: Runnable? = null
     private var lastSpokenText = ""
@@ -310,6 +311,7 @@ class MainActivity : ComponentActivity() {
     private fun startOfflineListening() = startOfflineListening(retry = false)
 
     private fun startOfflineListening(retry: Boolean) {
+        textInteractionActive = false
         recognitionRequested = true
         ttsSpeaking = false
         interruptRecognizerActive = false
@@ -352,6 +354,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processTypedCommand(command: String) {
+        // Text requests must not inherit the voice-chat auto-listen loop.
+        textInteractionActive = true
+        recognitionRequested = false
+        localSpeechEngine.stopListening()
+        recognizer?.cancel()
+        interruptRecognizerActive = false
         executeLocalCommand(command.trim())
     }
 
@@ -528,7 +536,7 @@ class MainActivity : ComponentActivity() {
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
         } else {
             ttsSpeaking = false
-            if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 250)
+            if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 250)
         }
     }
 
@@ -537,7 +545,7 @@ class MainActivity : ComponentActivity() {
         recognitionRequested = false
         localSpeechEngine.stopListening()
         playVoiceCue(ToneGenerator.TONE_PROP_ACK)
-        if (continuousConversation) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
+        if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
     }
 
     override fun onDestroy() {
