@@ -241,7 +241,7 @@ fun AssistantHome(
         if (granted) { micPermissionDenied = false; onListen() } else { micPermissionDenied = false; onPermissionPromptAction("show_microphone") }
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) wake = onWakeToggle(true) }
-    fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false }
+    fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false; prefs.edit().putBoolean("voice_chat_mode", true).putString("voice_chat_context", "").apply() }
     BackHandler(enabled = page != "voice" || showClear || showElevenLabs || showSpeechModels || showModel || showAutonomy || deleteId != null || pendingApproval != null) {
         when {
             pendingApproval != null -> onApprovalDecision(false)
@@ -258,6 +258,7 @@ fun AssistantHome(
     fun send() {
         val value = draft.trim()
         if (value.isBlank()) return
+        prefs.edit().putBoolean("voice_chat_mode", true).putString("voice_chat_context", messages.takeLast(40).joinToString("\n") { "${it.role}: ${it.text}" }.take(12000)).apply()
         val now = System.currentTimeMillis()
         val assistantSlot = now + 1L
         streamingAssistantTime = assistantSlot
@@ -433,8 +434,11 @@ fun AssistantHome(
                                     indication = null
                                 ) {
                                     if (isListening) onStopListening()
-                                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
-                                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    else {
+                                        prefs.edit().putBoolean("voice_chat_mode", false).apply()
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
                                 },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -566,6 +570,7 @@ fun AssistantHome(
                                 }
                             )
                             IconButton(onClick = {
+                                prefs.edit().putBoolean("voice_chat_mode", true).putString("voice_chat_context", messages.takeLast(40).joinToString("\n") { "${it.role}: ${it.text}" }.take(12000)).apply()
                                 page = "voice"
                                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
                                 else micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -1102,6 +1107,7 @@ private fun writeUiHistory(prefs: android.content.SharedPreferences, list: List<
 private fun addUiMessage(prefs: android.content.SharedPreferences, old: List<UiConversation>, id: Long, msgs: List<UiMessage>, enabled: Boolean, done: (Pair<List<UiConversation>, List<UiMessage>>) -> Unit) {
     if (!enabled) { done(old to msgs); return }
     val title = msgs.firstOrNull { it.role == "user" }?.text?.take(48) ?: "Новый диалог"
+    prefs.edit().putString("voice_chat_context", msgs.takeLast(40).joinToString("\n") { "${it.role}: ${it.text}" }.take(12000)).apply()
     val updated = (old.filterNot { it.id == id } + UiConversation(id, title, System.currentTimeMillis(), msgs)).sortedByDescending { it.updated }.take(100)
     writeUiHistory(prefs, updated)
     done(updated to msgs)
