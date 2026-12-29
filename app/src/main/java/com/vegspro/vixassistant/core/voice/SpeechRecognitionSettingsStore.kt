@@ -9,6 +9,14 @@ class SpeechRecognitionSettingsStore(context: Context) {
 
     companion object { const val ANDROID_RUSSIAN = "ANDROID_RUSSIAN" }
 
+    init {
+        val selected = prefs.getString("stt_model_id", null)
+        val legacy = prefs.getString("stt_model", null)
+        if (selected == null && (legacy == null || legacy == SttModel.PARAKEET_EOU.name)) {
+            prefs.edit().putString("stt_model_id", ANDROID_RUSSIAN).apply()
+        }
+    }
+
     var sttModelId: String
         get() = prefs.getString("stt_model_id", prefs.getString("stt_model", SttModel.PARAKEET_EOU.name)) ?: SttModel.PARAKEET_EOU.name
         set(value) { prefs.edit().putString("stt_model_id", value).apply() }
