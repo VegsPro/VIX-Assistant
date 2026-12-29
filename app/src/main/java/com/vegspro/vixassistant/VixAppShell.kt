@@ -110,7 +110,9 @@ fun AssistantHome(
     initialElevenLabsSettings: ElevenLabsSettings, onElevenLabsSettingsChange: (ElevenLabsSettings) -> Unit,
     initialSttModel: String, onSpeechModelChange: (String) -> Unit,
     initialCloudEnabled: Boolean, initialCloudEndpoint: String, initialCloudModel: String, initialCloudApiKey: String,
-    onCloudSettingsChange: (Boolean, String, String, String) -> Unit
+    onCloudSettingsChange: (Boolean, String, String, String) -> Unit,
+    permissionPrompt: String,
+    onPermissionPromptAction: (String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -224,7 +226,7 @@ fun AssistantHome(
     }
     var micPermissionDenied by remember { mutableStateOf(false) }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { micPermissionDenied = false; onListen() } else micPermissionDenied = true
+        if (granted) { micPermissionDenied = false; onListen() } else { micPermissionDenied = false; onPermissionPromptAction("microphone") }
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) wake = onWakeToggle(true) }
     fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false }
@@ -815,6 +817,47 @@ fun AssistantHome(
                             Text(label, color = if (selected) fg else muted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
+                }
+            }
+        }
+        if (permissionPrompt.isNotBlank()) {
+            val permissionTitle = when (permissionPrompt) {
+                "camera" -> "Доступ к камере"
+                "microphone" -> "Доступ к микрофону"
+                "notifications" -> "Уведомления"
+                "accessibility" -> "Управление экраном"
+                "notification_access" -> "Чтение уведомлений"
+                else -> "Требуется разрешение"
+            }
+            val permissionDescription = when (permissionPrompt) {
+                "camera" -> "Нужно для управления фонариком. Android покажет системное окно подтверждения."
+                "microphone" -> "Нужно для распознавания голоса. Без него VIX не сможет услышать команду."
+                "notifications" -> "Нужно для фонового режима и статуса работы ассистента."
+                "accessibility" -> "Нужен специальный доступ Android, чтобы читать экран и нажимать элементы интерфейса."
+                "notification_access" -> "Нужен специальный доступ Android, чтобы читать уведомления по твоей команде."
+                else -> "Android требует отдельное разрешение для этой функции."
+            }
+            var enablePermission by remember(permissionPrompt) { mutableStateOf(false) }
+            ModalBottomSheet(
+                onDismissRequest = { onPermissionPromptAction("dismiss") },
+                containerColor = Color(0xFF111A28),
+                contentColor = fg,
+                dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.24f)) }
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(permissionTitle, color = fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(permissionDescription, color = muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.045f)).padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Разрешить VIX", color = fg, fontWeight = FontWeight.Medium)
+                            Text("Открыть системное подтверждение", color = muted, fontSize = 10.sp)
+                        }
+                        Switch(checked = enablePermission, onCheckedChange = { enabled ->
+                            enablePermission = enabled
+                            if (enabled) onPermissionPromptAction(permissionPrompt)
+                        })
+                    }
+                    Text("Разрешение не выдаётся автоматически: окончательное решение остаётся за Android и тобой.", color = muted.copy(alpha = 0.75f), fontSize = 10.sp)
                 }
             }
         }
