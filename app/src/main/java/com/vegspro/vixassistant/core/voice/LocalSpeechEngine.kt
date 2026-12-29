@@ -48,6 +48,7 @@ class LocalSpeechEngine(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loading = AtomicBoolean(false)
+    private val restartPending = AtomicBoolean(false)
     @Volatile private var selectedSttModel: SttModel = initialSttModel
     @Volatile private var pipeline: SpeechPipeline? = null
     @Volatile private var recorder: AudioRecord? = null
@@ -62,9 +63,15 @@ class LocalSpeechEngine(
         startRequested = true
         if (recording) return
         if (!loading.compareAndSet(false, true)) {
-            scope.launch {
-                while (loading.get() && startRequested) delay(60)
-                if (startRequested && !recording) startListening()
+            if (restartPending.compareAndSet(false, true)) {
+                scope.launch {
+                    try {
+                        while (loading.get() && startRequested) delay(60)
+                        if (startRequested && !recording) startListening()
+                    } finally {
+                        restartPending.set(false)
+                    }
+                }
             }
             return
         }
