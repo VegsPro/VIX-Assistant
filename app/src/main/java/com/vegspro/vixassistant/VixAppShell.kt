@@ -290,10 +290,11 @@ fun AssistantHome(
                 when (currentPage) {
                 "voice" -> {
                     val isListening = status.contains("слуш", true) || status.contains("распозн", true) || status.contains("подключаю микрофон", true) || status.contains("перезапускаю микрофон", true)
+                    val isSpeaking = status.contains("говор", true)
                     val orbState = when {
                         isListening -> SiriAnimationState.LISTENING
                         status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
-                        status.contains("говор", true) -> SiriAnimationState.SPEAKING
+                        isSpeaking -> SiriAnimationState.SPEAKING
                         else -> SiriAnimationState.IDLE
                     }
                     val orbMotion = rememberInfiniteTransition(label = "vix-home-orb")
@@ -334,7 +335,7 @@ fun AssistantHome(
                             contentAlignment = Alignment.Center
                         ) {
                             val glowAlpha by animateFloatAsState(
-                                targetValue = if (isListening) 1f else 0f,
+                                targetValue = if (isSpeaking) 1f else 0f,
                                 animationSpec = tween(420),
                                 label = "vix-orb-glow-alpha"
                             )
@@ -353,9 +354,9 @@ fun AssistantHome(
                                                 colorStops = arrayOf(
                                                     0.0f to Color.Transparent,
                                                     0.62f to Color.Transparent,
-                                                    0.72f to accentColor.copy(alpha = 0.07f),
-                                                    0.82f to Color(0xFF38B9FF).copy(alpha = 0.22f),
-                                                    0.92f to Color(0xFF38B9FF).copy(alpha = 0.10f),
+                                                    0.70f to Color(0xFF398BFF).copy(alpha = 0.05f),
+                                                    0.80f to Color(0xFF398BFF).copy(alpha = 0.20f),
+                                                    0.91f to Color(0xFF38B9FF).copy(alpha = 0.11f),
                                                     1.0f to Color.Transparent
                                                 )
                                             ),
@@ -366,20 +367,15 @@ fun AssistantHome(
                                     style = SiriAnimationStyle.ORB,
                                     state = orbState,
                                     modifier = Modifier.size(300.dp).graphicsLayer {
-                                        val scale = if (orbState == SiriAnimationState.IDLE) 1f else 1f + orbPulse * 0.022f
+                                        val scale = when (orbState) { SiriAnimationState.LISTENING -> 1f + orbPulse * 0.052f; SiriAnimationState.IDLE -> 1f; else -> 1f + orbPulse * 0.018f }
                                         scaleX = scale
                                         scaleY = scale
                                     }
                                 )
                             }
                         }
-                        if (orbState == SiriAnimationState.THINKING || orbState == SiriAnimationState.SPEAKING) {
-                            Text(
-                                if (orbState == SiriAnimationState.THINKING) "Думаю…" else " ",
-                                color = muted,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
+                        if (orbState == SiriAnimationState.THINKING) {
+                            Text("Думаю…", color = muted.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                         }
                         Spacer(Modifier.weight(1f))
                     }
