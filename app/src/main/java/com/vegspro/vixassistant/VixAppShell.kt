@@ -44,6 +44,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -105,6 +106,7 @@ fun AssistantHome(
     var search by remember { mutableStateOf("") }
     var activeId by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var messages by remember { mutableStateOf(emptyList<UiMessage>()) }
+    val chatListState = rememberLazyListState()
     var history by remember { mutableStateOf(readUiHistory(prefs)) }
     var showMore by remember { mutableStateOf(false) }
     var showModel by remember { mutableStateOf(false) }
@@ -181,6 +183,11 @@ fun AssistantHome(
     LaunchedEffect(taskRunning) {
         if (!taskRunning && streamingAssistantTime != 0L) {
             streamingAssistantTime = 0L
+        }
+    }
+    LaunchedEffect(page, messages.size) {
+        if (page == "chat" && messages.isNotEmpty()) {
+            chatListState.animateScrollToItem(messages.lastIndex)
         }
     }
     val useDarkTheme = when (theme) {
@@ -365,7 +372,8 @@ fun AssistantHome(
                             }
                         } else {
                             LazyColumn(
-                                Modifier.weight(1f).fillMaxWidth(),
+                                state = chatListState,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
                                 contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
