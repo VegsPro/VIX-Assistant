@@ -4,7 +4,7 @@ import android.content.Context
 
 /** User-controlled assistant personality and memory scope. */
 class AssistantPreferencesStore(context: Context) {
-    private val prefs = context.getSharedPreferences("vix_assistant_preferences", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("vix_assistant_preferences", Context.MODE_PRIVATE)\n    private val userPrefs = context.getSharedPreferences("vix_assistant_ui", Context.MODE_PRIVATE)\n    var userName: String\n        get() = userPrefs.getString("profile_name", "")?.trim().orEmpty()\n        set(value) { userPrefs.edit().putString("profile_name", value.trim().take(40)).apply() }
     var assistantName: String
         get() = prefs.getString("assistant_name", "VIX")?.trim().orEmpty().ifBlank { "VIX" }
         set(value) { prefs.edit().putString("assistant_name", value.trim().take(32).ifBlank { "VIX" }).apply() }
