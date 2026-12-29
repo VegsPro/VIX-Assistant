@@ -316,6 +316,20 @@ fun AssistantHome(
                                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 12.dp, end = 12.dp)
                                 )
                             }
+                            if (status.startsWith("Загружаю речевую модель:")) {
+                                val progressMatch = Regex("([0-9]+(?:\\.[0-9]+)?) / ([0-9]+(?:\\.[0-9]+)?) МБ • ([0-9]+)%").find(status)
+                                val downloaded = progressMatch?.groupValues?.getOrNull(1)?.toFloatOrNull() ?: 0f
+                                val total = progressMatch?.groupValues?.getOrNull(2)?.toFloatOrNull() ?: 0f
+                                val percent = progressMatch?.groupValues?.getOrNull(3)?.toIntOrNull() ?: 0
+                                Column(Modifier.fillMaxWidth().padding(top = 14.dp, start = 20.dp, end = 20.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Загрузка речевой модели", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        Text("$percent%", color = UiBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    LinearProgressIndicator(progress = { (percent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp).height(7.dp).clip(CircleShape), color = UiBlue, trackColor = Color(0xFF1A2B43))
+                                    Text("%.1f / %.1f МБ".format(Locale.US, downloaded, total), color = muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
+                                }
+                            }
                         }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = response.isNotBlank(),
