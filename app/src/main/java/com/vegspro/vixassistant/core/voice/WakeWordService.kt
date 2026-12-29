@@ -127,8 +127,9 @@ class WakeWordService : Service() {
                                 val directResult = runBackgroundAppCommand(phrase)
                                 if (directResult != null) showWakeNotification(phrase, directResult, true)
                                 else showWakeNotification(phrase)
-                            } else if (WakePhraseParser.isAddressedToVex(phrase)) {
-                                val command = WakePhraseParser.extractCommand(phrase)
+                            } else val configuredName = AssistantPreferencesStore(this@WakeWordService).assistantName
+                            if (WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
+                                val command = WakePhraseParser.extractCommand(phrase, configuredName)
                                 if (command.isNullOrBlank()) {
                                     awaitingFollowUpCommand = true
                                     followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
@@ -236,7 +237,7 @@ class WakeWordService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.vegspro.vixassistant.R.drawable.ic_vix_notification)
-            .setContentTitle("VIX Assistant • Векс")
+            .setContentTitle("VIX Assistant • " + AssistantPreferencesStore(this).assistantName)
             .setContentText(message)
             .setContentIntent(contentIntent)
             .setOngoing(true)
