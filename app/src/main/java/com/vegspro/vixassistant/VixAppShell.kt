@@ -97,6 +97,7 @@ private val LocalVixSky = staticCompositionLocalOf<Sky?> { null }
 private data class UiMessage(val role: String, val text: String, val time: Long)
 private data class UiConversation(val id: Long, val title: String, val updated: Long, val messages: List<UiMessage>)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssistantHome(
     status: String, response: String, transcript: String, agentLog: List<String>, onListen: () -> Unit, onStopListening: () -> Unit, onCommand: (String) -> Unit,
