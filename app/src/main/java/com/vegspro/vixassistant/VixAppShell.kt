@@ -330,7 +330,7 @@ fun AssistantHome(
                         }
                         Spacer(Modifier.weight(1f))
                         Box(
-                            Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 360.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 380.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             val glowAlpha by animateFloatAsState(
@@ -339,7 +339,7 @@ fun AssistantHome(
                                 label = "vix-orb-glow-alpha"
                             )
                             Box(
-                                Modifier.size(340.dp).clickable {
+                                Modifier.size(360.dp).clickable {
                                     if (isListening) onStopListening()
                                     else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
                                     else micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -347,14 +347,15 @@ fun AssistantHome(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Box(
-                                    Modifier.size(340.dp).blur(24.dp).graphicsLayer { alpha = glowAlpha }
+                                    Modifier.size(360.dp).graphicsLayer { alpha = glowAlpha }
                                         .background(
                                             Brush.radialGradient(
                                                 colorStops = arrayOf(
                                                     0.0f to Color.Transparent,
-                                                    0.68f to Color.Transparent,
-                                                    0.80f to accentColor.copy(alpha = 0.10f),
-                                                    0.91f to Color(0xFF38B9FF).copy(alpha = 0.42f),
+                                                    0.62f to Color.Transparent,
+                                                    0.72f to accentColor.copy(alpha = 0.07f),
+                                                    0.82f to Color(0xFF38B9FF).copy(alpha = 0.22f),
+                                                    0.92f to Color(0xFF38B9FF).copy(alpha = 0.10f),
                                                     1.0f to Color.Transparent
                                                 )
                                             ),
