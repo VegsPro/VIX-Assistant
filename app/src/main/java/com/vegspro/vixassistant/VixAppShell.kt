@@ -107,7 +107,9 @@ fun AssistantHome(
     initialAssistantName: String, initialProfanityEnabled: Boolean, initialContextMessages: Int, initialMemoryEnabled: Boolean,
     onAssistantSettingsChange: (String, Boolean, Int, Boolean) -> Unit,
     initialElevenLabsSettings: ElevenLabsSettings, onElevenLabsSettingsChange: (ElevenLabsSettings) -> Unit,
-    initialSttModel: String, onSpeechModelChange: (String) -> Unit
+    initialSttModel: String, onSpeechModelChange: (String) -> Unit,
+    initialCloudEnabled: Boolean, initialCloudEndpoint: String, initialCloudModel: String, initialCloudApiKey: String,
+    onCloudSettingsChange: (Boolean, String, String, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -755,7 +757,16 @@ fun AssistantHome(
             dismissButton = { TextButton(onClick = { micPermissionDenied = false }) { Text("Позже") } }
         )
         if (showElevenLabs) ElevenLabsSettingsDialog(elevenLabsSettings, onDismiss = { showElevenLabs = false }, onSave = { elevenLabsSettings = it; onElevenLabsSettingsChange(it); showElevenLabs = false })
-        if (showSpeechModels) SpeechRecognitionSettingsDialog(selectedModel = selectedSttModel, onDismiss = { showSpeechModels = false }, onSelect = { model -> onSpeechModelChange(model.name) })
+        if (showSpeechModels) SpeechRecognitionSettingsDialog(
+            selectedModel = selectedSttModel,
+            initialCloudEnabled = initialCloudEnabled,
+            initialCloudEndpoint = initialCloudEndpoint,
+            initialCloudModel = initialCloudModel,
+            initialCloudApiKey = initialCloudApiKey,
+            onDismiss = { showSpeechModels = false },
+            onSelect = { model -> onSpeechModelChange(model.name) },
+            onCloudSettingsChange = onCloudSettingsChange
+        )
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
         if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
