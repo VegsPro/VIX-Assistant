@@ -15,6 +15,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,8 +64,13 @@ private val speechModelOptions = listOf(
 @Composable
 fun SpeechRecognitionSettingsDialog(
     selectedModel: SttModel,
+    initialCloudEnabled: Boolean,
+    initialCloudEndpoint: String,
+    initialCloudModel: String,
+    initialCloudApiKey: String,
     onDismiss: () -> Unit,
     onSelect: (SttModel) -> Unit,
+    onCloudSettingsChange: (Boolean, String, String, String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -73,6 +80,10 @@ fun SpeechRecognitionSettingsDialog(
     var progress by remember { mutableFloatStateOf(0f) }
     var progressKnown by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var cloudEnabled by remember { mutableStateOf(initialCloudEnabled) }
+    var cloudEndpoint by remember { mutableStateOf(initialCloudEndpoint) }
+    var cloudModel by remember { mutableStateOf(initialCloudModel) }
+    var cloudApiKey by remember { mutableStateOf(initialCloudApiKey) }
 
     fun download(option: SpeechModelOption) {
         if (downloading) return
@@ -146,8 +157,37 @@ fun SpeechRecognitionSettingsDialog(
                     }
                 }
                 Text("Размер указан для пакета STT. Дополнительные компоненты VAD, шумоподавления и озвучивания загружаются отдельно. Оценки сравнительные, не официальные.")
+                Text("Облачное распознавание", fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Использовать облачный STT")
+                        Text("Аудио отправляется STT-провайдеру после окончания фразы.", fontSize = 10.sp)
+                    }
+                    androidx.compose.material3.Switch(checked = cloudEnabled, onCheckedChange = { cloudEnabled = it })
+                }
+                OutlinedTextField(
+                    value = cloudEndpoint, onValueChange = { cloudEndpoint = it.take(500) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("HTTPS endpoint") },
+                    placeholder = { Text("https://api.openai.com/v1/audio/transcriptions") }
+                )
+                OutlinedTextField(
+                    value = cloudModel, onValueChange = { cloudModel = it.take(100) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("STT model") }, placeholder = { Text("whisper-1") }
+                )
+                OutlinedTextField(
+                    value = cloudApiKey, onValueChange = { cloudApiKey = it.take(500) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("API key") }, visualTransformation = PasswordVisualTransformation()
+                )
+                Button(
+                    onClick = { onCloudSettingsChange(cloudEnabled, cloudEndpoint, cloudModel, cloudApiKey); status = "Настройки облачного STT сохранены." },
+                    enabled = !downloading && (!cloudEnabled || (cloudEndpoint.startsWith("https://") && cloudModel.isNotBlank() && cloudApiKey.isNotBlank())),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Сохранить облачное STT") }
+                Text("Поддерживается OpenAI-совместимый multipart endpoint /audio/transcriptions. Фоновое пробуждение всегда остаётся локальным, чтобы не передавать микрофонный поток в сеть постоянно.", fontSize = 10.sp)
                 if (status.isNotBlank()) Text(status)
-                Text("Облачное распознавание будет отдельным режимом: аудио отправляется провайдеру STT, а не языковой модели.")
             }
         },
         confirmButton = { OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Закрыть") } }
