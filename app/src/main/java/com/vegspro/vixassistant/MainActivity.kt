@@ -714,18 +714,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val pending = pendingPermissionCommand ?: return
-        val granted = when (permissionPrompt) {
-            "accessibility" -> com.vegspro.vixassistant.core.accessibility.VixAccessibilityService.instance() != null
-            "notification_access" -> VixNotificationListenerService.isConnected()
-            else -> false
-        }
-        if (granted) {
-            pendingPermissionCommand = null
-            permissionPrompt = ""
-            statusText = "Доступ включён. Продолжаю задачу…"
-            executeLocalCommand(pending)
-        }
+        mainHandler.postDelayed({
+            val pending = pendingPermissionCommand ?: return@postDelayed
+            val granted = when (permissionPrompt) {
+                "accessibility" -> com.vegspro.vixassistant.core.accessibility.VixAccessibilityService.instance() != null
+                "notification_access" -> VixNotificationListenerService.isConnected()
+                else -> false
+            }
+            if (granted) {
+                pendingPermissionCommand = null
+                permissionPrompt = ""
+                statusText = "Доступ включён. Продолжаю задачу…"
+                executeLocalCommand(pending)
+            }
+        }, 700L)
     }
 
     override fun onDestroy() {
