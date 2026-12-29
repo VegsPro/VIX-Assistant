@@ -137,8 +137,8 @@ fun SpeechRecognitionSettingsDialog(
                                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { download(option) }, enabled = !downloading && selectedModel != option.model, modifier = Modifier.weight(1f)) {
-                                    Text(if (selectedModel == option.model) "Выбрана" else "Скачать и выбрать")
+                                Button(onClick = { download(option) }, enabled = !downloading, modifier = Modifier.weight(1f)) {
+                                    Text(if (selectedModel == option.model) "Проверить / загрузить" else "Скачать и выбрать")
                                 }
                                 if (selectedModel == option.model) OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Готово") }
                             }
