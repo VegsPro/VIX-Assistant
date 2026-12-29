@@ -87,7 +87,7 @@ private data class UiConversation(val id: Long, val title: String, val updated: 
 
 @Composable
 fun AssistantHome(
-    status: String, response: String, transcript: String, agentLog: List<String>, onListen: () -> Unit, onCommand: (String) -> Unit,
+    status: String, response: String, transcript: String, agentLog: List<String>, onListen: () -> Unit, onStopListening: () -> Unit, onCommand: (String) -> Unit,
     onWakeToggle: (Boolean) -> Boolean, onConversationToggle: (Boolean) -> Unit,
     initialWakeEnabled: Boolean, initialConversationEnabled: Boolean, initialInterruptEnabled: Boolean,
     initialSoundCues: Boolean, initialSpokenResponses: Boolean, onVoiceOptionChange: (String, Boolean) -> Unit,
@@ -326,7 +326,8 @@ fun AssistantHome(
                                         .border(3.dp, Brush.sweepGradient(listOf(Color(0xFF39A8FF), Color(0x884A6CFF), Color(0xFF35D8FF), Color(0xFF39A8FF))), CircleShape)
                                     else Modifier)
                                     .clickable {
-                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                        if (isListening) onStopListening()
+                                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
                                         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                                     },
                                 contentAlignment = Alignment.Center
@@ -366,18 +367,6 @@ fun AssistantHome(
                                 Text("%.1f / %.1f МБ".format(Locale.US, downloaded, total), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
                             }
                         }
-                        if (response.isNotBlank()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                color = Color(0xCC102039),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334D9FFF))
-                            ) {
-                                Text(response, color = fg, fontSize = 14.sp, lineHeight = 20.sp,
-                                    maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp))
-                            }
-                        }
                         if (transcript.isNotBlank() || isListening) {
                             Text(
                                 transcript.ifBlank { "Слушаю..." },
@@ -396,54 +385,7 @@ fun AssistantHome(
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)
-                                .heightIn(min = 56.dp, max = 116.dp)
-                                .clip(RoundedCornerShape(25.dp))
-                                .background(Color(0xDD102039))
-                                .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(25.dp))
-                                .then(rememberVixGlass(25.dp))
-                                .padding(horizontal = 5.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
-                                Icon(Icons.Default.Add, "Прикрепить файл", tint = muted)
-                            }
-                            BasicTextField(
-                                value = draft,
-                                onValueChange = { draft = it },
-                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                                textStyle = TextStyle(color = fg, fontSize = 14.sp, lineHeight = 19.sp),
-                                maxLines = 3,
-                                decorationBox = { inner ->
-                                    Box(Modifier.fillMaxWidth()) {
-                                        if (draft.isEmpty()) Text("Спроси VIX о чём угодно…", color = muted, fontSize = 13.sp)
-                                        inner()
-                                    }
-                                }
-                            )
-                            IconButton(onClick = {
-                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
-                                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                            }) { Icon(Icons.Default.Mic, "Говорить", tint = UiBlue) }
-                            IconButton(onClick = ::send, enabled = draft.isNotBlank()) {
-                                Icon(Icons.Default.ArrowUpward, "Отправить", tint = if (draft.isNotBlank()) UiBlue else muted)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf("Открой приложение", "Найди в интернете", "Работа с файлами").forEach { starter ->
-                                Surface(
-                                    modifier = Modifier.weight(1f).clickable { draft = starter; page = "chat" },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0x66162B48),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x223E8FEA))
-                                ) {
-                                    Text(starter, color = muted, fontSize = 10.sp, lineHeight = 13.sp,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp))
-                                }
-                            }
-                        }
+                        Spacer(Modifier.weight(1f))
                     }
                 }
                 "chat" -> {
