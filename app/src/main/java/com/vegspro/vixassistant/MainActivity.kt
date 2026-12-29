@@ -70,6 +70,7 @@ import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettingsStore
 import com.vegspro.vixassistant.core.voice.ElevenLabsTtsClient
 import com.vegspro.vixassistant.core.voice.LocalSpeechEngine
+import com.vegspro.vixassistant.core.voice.CloudSpeechEngine
 import com.vegspro.vixassistant.core.voice.SpeechRecognitionSettingsStore
 import audio.soniqo.speech.SttModel
 
@@ -81,6 +82,7 @@ private val Muted = Color(0xFF91A4C2)
 class MainActivity : ComponentActivity() {
     private var recognizer: SpeechRecognizer? = null
     private lateinit var localSpeechEngine: LocalSpeechEngine
+    private lateinit var cloudSpeechEngine: CloudSpeechEngine
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var ttsInitializationComplete = false
@@ -194,6 +196,45 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
+        cloudSpeechEngine = CloudSpeechEngine(
+            context = this,
+            endpoint = speechRecognitionSettingsStore.cloudEndpoint,
+            model = speechRecognitionSettingsStore.cloudModel,
+            apiKey = speechRecognitionSettingsStore.cloudApiKey,
+            onStatus = { value -> runOnUiThread { if (recognitionRequested) statusText = value } },
+            onPartial = { value -> runOnUiThread { if (recognitionRequested) partialTranscript = value } },
+            onFinal = { value ->
+                runOnUiThread {
+                    cloudSpeechEngine.stopListening()
+                    recognitionRequested = false
+                    partialTranscript = value
+                    if (ttsSpeaking) {
+                        if (isExplicitInterruption(value) || !isEchoOfLastSpeech(value)) {
+                            ttsSpeaking = false
+                            textToSpeech?.stop()
+                            elevenPlayer?.let { player -> runCatching { player.stop(); player.release() } }
+                            elevenPlayer = null
+                            statusText = "Ты перебил VIX"
+                            processCommand(value)
+                        } else {
+                            statusText = "Продолжаю ответ..."
+                            mainHandler.postDelayed({ startInterruptionMonitor() }, 280)
+                        }
+                    } else {
+                        statusText = "Распознано. Передаю команду..."
+                        processCommand(value)
+                    }
+                }
+            },
+            onError = { message ->
+                runOnUiThread {
+                    cloudSpeechEngine.stopListening()
+                    recognitionRequested = false
+                    statusText = "Ошибка облачного распознавания"
+                    responseText = message
+                }
+            }
+        )
         textToSpeech = TextToSpeech(this) { result ->
             val tts = textToSpeech
             ttsInitializationComplete = true
@@ -217,7 +258,7 @@ class MainActivity : ComponentActivity() {
         statusText = "Готов к голосовой команде"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModel.name, onSpeechModelChange = { modelName -> val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); statusText = "Модель распознавания сохранена: " + selected.name })
+                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModel.name, onSpeechModelChange = { modelName -> val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); statusText = "Модель распознавания сохранена: " + selected.name }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" })
             }
         }
         handleWakeIntent(intent)
@@ -341,13 +382,20 @@ class MainActivity : ComponentActivity() {
         }
         responseText = ""
         partialTranscript = ""
-        statusText = "Подготавливаю локальный распознаватель…"
-        localSpeechEngine.startListening()
+        if (speechRecognitionSettingsStore.cloudEnabled) {
+            cloudSpeechEngine.configure(speechRecognitionSettingsStore.cloudEndpoint, speechRecognitionSettingsStore.cloudModel, speechRecognitionSettingsStore.cloudApiKey)
+            statusText = "Подготавливаю облачное распознавание…"
+            cloudSpeechEngine.startListening()
+        } else {
+            statusText = "Подготавливаю локальный распознаватель…"
+            localSpeechEngine.startListening()
+        }
     }
 
     private fun stopOfflineListening() {
         recognitionRequested = false
         localSpeechEngine.stopListening()
+        cloudSpeechEngine.stopListening()
         recognizer?.cancel()
         interruptRecognizerActive = false
         interruptMonitorRetries = 0
@@ -567,6 +615,7 @@ class MainActivity : ComponentActivity() {
         recognizer?.destroy()
         recognizer = null
         if (::localSpeechEngine.isInitialized) localSpeechEngine.close()
+        if (::cloudSpeechEngine.isInitialized) cloudSpeechEngine.close()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
