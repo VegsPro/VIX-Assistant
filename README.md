@@ -1,6 +1,6 @@
 # VIX Assistant
 
-## VIX Assistant 0.15.0
+## VIX Assistant 0.16.0
 
 The offline Android assistant is addressed as **«Векс»**.
 
@@ -15,8 +15,10 @@ The offline Android assistant is addressed as **«Векс»**.
 - Agent execution core with registered tools, step progress, bounded plans, cancellation between tool steps, approval prompts and post-action checks.
 - Persistent command scenarios: create and edit chains in Settings or dictate them with «Запиши новый сценарий …», then execute them with «Запусти сценарий …». Steps run sequentially, support timed pauses and stop on unsupported steps.
 - Animated Android permission sheet for missing microphone, camera, Accessibility and Notification Access permissions. After a special access is enabled, VIX automatically retries the pending command.
-- Dark wallpaper-backed frosted glass surfaces using Cloudy backdrop blur and liquid-glass refraction. Profile name and avatar are edited in a separate dialog.
-- Local conversation memory with a clear-memory control. When a cloud model is selected, recent context is sent to that provider.
+- Unified dark blue gradient background across all screens, with softened rounded glass panels and reduced liquid-glass refraction. Profile name and avatar are edited in a separate dialog.
+- Local conversation memory with a clear-memory control. Voice-recognized user turns and assistant replies can be saved into the active text chat; this can be disabled in Privacy settings. When a cloud model is selected, recent context is sent to that provider.
+- Completed action traces are kept in conversation memory so the planner can use recent actions when the user asks to undo or reverse a change.
+- OpenRouter API-key setup can be opened in an embedded in-app browser from model settings.
 - Model providers: OpenRouter, OpenAI, Grok, Gemini and OpenAI-compatible Ollama. API keys are encrypted with Android Keystore.
 - User-selected document workspace through Android Storage Access Framework. VIX can list, read and write text files up to 1 MB and verifies writes.
 - Optional Termux command bridge through the official RUN_COMMAND intent. Each command requires explicit approval and returns stdout/stderr/exit status when supported.
