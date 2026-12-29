@@ -689,7 +689,7 @@ fun AssistantHome(
                                 Icon(Icons.Default.Edit, "Изменить аватар", tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
-                        Text("ТВОЙ ПРОФИЛЬ", color = UiBlue, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+                        Text("ТВОЙ ПРОФИЛЬ", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
                         OutlinedTextField(profileName, { value -> profileName = value.take(40); prefs.edit().putString("profile_name", profileName).apply() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Имя профиля") }, shape = RoundedCornerShape(18.dp))
                         Text("Имя и фото хранятся только на этом устройстве.", color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
                         SectionHeader(title = "Активность", modifier = Modifier.padding(top = 22.dp))
@@ -815,7 +815,7 @@ private fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: M
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xCC14243B))
+        modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
             .then(rememberVixGlass(14.dp)).padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
