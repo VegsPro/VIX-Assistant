@@ -175,7 +175,6 @@ class WakeWordService : Service() {
 
     private fun handleFinalPhrase(phrase: String) {
         listening = false
-        stopCurrentListening()
         if (phrase.isNotBlank()) handleWakePhrase(phrase)
         if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
     }
