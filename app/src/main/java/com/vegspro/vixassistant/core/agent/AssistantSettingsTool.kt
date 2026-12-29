@@ -12,6 +12,13 @@ class AssistantSettingsTool(private val settings: AssistantPreferencesStore) : A
         val json = JSONObject(input)
         when (json.optString("operation")) {
             "get_user_name" -> ToolResult(true, settings.userName.ifBlank { "Имя пока не указано в профиле." })
+            "get_location" -> ToolResult(true, settings.weatherLocation.ifBlank { "Местоположение не задано. Спроси пользователя, в каком городе или районе он хочет получать погоду." })
+            "set_location" -> {
+                val location = json.getString("location").trim()
+                require(location.isNotBlank() && location.length <= 120) { "Укажи город или район длиной до 120 символов." }
+                settings.weatherLocation = location
+                ToolResult(true, "Местоположение для погоды и локального поиска сохранено: ${settings.weatherLocation}.")
+            }
             "set_user_name" -> {
                 val name = json.getString("name").trim()
                 require(name.isNotBlank() && name.length <= 40)
