@@ -58,6 +58,7 @@ import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.termux.TermuxTool
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
+import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
