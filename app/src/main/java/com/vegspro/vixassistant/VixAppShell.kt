@@ -587,14 +587,10 @@ fun AssistantHome(
                 }
                 "settings" -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = settingsPage,
-                            label = "settings-detail-transition",
-                            transitionSpec = {
-                                (androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.scaleIn(initialScale = 0.985f, animationSpec = tween(240))) togetherWith
-                                    (androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(targetScale = 0.99f, animationSpec = tween(150)))
-                            }
-                        ) { activeSettingsPage ->
+                        // Settings details switch immediately. AnimatedContent kept both
+                        // long text layouts alive during transitions and caused visible overlap.
+                        Box(Modifier.fillMaxWidth()) {
+                            val activeSettingsPage = settingsPage
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
                             val settingsEntries = listOf(
