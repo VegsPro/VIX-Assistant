@@ -35,6 +35,7 @@ class LocalSpeechEngine(
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
     private val onModelProgress: (Long, Long) -> Unit = { _, _ -> },
+    initialSttModel: SttModel = SttModel.PARAKEET_EOU,
 ) : AutoCloseable {
     companion object {
         private const val TAG = "VixLocalSpeech"
@@ -45,6 +46,7 @@ class LocalSpeechEngine(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loading = AtomicBoolean(false)
+    @Volatile private var selectedSttModel: SttModel = initialSttModel
     @Volatile private var pipeline: SpeechPipeline? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
@@ -126,7 +128,7 @@ class LocalSpeechEngine(
         onStatus("Подготавливаю локальную модель речи…")
         val modelDir = ModelManager.ensureModels(
             context = appContext,
-            sttModel = SttModel.PARAKEET,
+            sttModel = selectedSttModel,
             ttsModel = TtsModel.POCKET,
             enableSmartTurn = true,
             onProgress = { progress ->
@@ -141,7 +143,7 @@ class LocalSpeechEngine(
             SpeechConfig(
                 modelDir = modelDir,
                 useNnapi = false,
-                sttModel = SttModel.PARAKEET,
+                sttModel = selectedSttModel,
                 ttsModel = TtsModel.POCKET,
                 pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
                 emitPartialTranscriptions = true,
@@ -174,6 +176,21 @@ class LocalSpeechEngine(
             }
         }
         onStatus("Локальное распознавание готово")
+    }
+
+    /** Switches the recognizer without changing the LLM or the speech output engine. */
+    fun setSttModel(model: SttModel) {
+        if (selectedSttModel == model) return
+        stopListening()
+        captureJob?.cancel()
+        eventJob?.cancel()
+        pipeline?.let { speech ->
+            runCatching { speech.stop() }
+            runCatching { speech.close() }
+        }
+        pipeline = null
+        pipelineStarted = false
+        selectedSttModel = model
     }
 
     fun stopListening() {
