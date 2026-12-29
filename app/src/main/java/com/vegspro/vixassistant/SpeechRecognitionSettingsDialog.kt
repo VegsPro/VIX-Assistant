@@ -48,10 +48,6 @@ private data class SpeechModelOption(
 )
 
 private val speechModelOptions = listOf(
-    SpeechModelOption(SttModel.PARAKEET_EOU, "Parakeet EOU 120M", "≈153 МБ", "8,6 / 10",
-        "Быстрая потоковая расшифровка с малым расходом памяти.",
-        "25 европейских языков, автоматическое определение",
-        "Лучший стартовый вариант для постоянного использования."),
     SpeechModelOption(SttModel.PARAKEET, "Parakeet TDT v3", "≈891 МБ", "9,0 / 10",
         "Более крупная модель с пунктуацией и хорошей многоязычной поддержкой.",
         "25 европейских языков, включая русский и украинский",
