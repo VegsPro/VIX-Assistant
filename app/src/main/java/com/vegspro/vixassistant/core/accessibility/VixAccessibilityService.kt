@@ -13,6 +13,17 @@ class VixAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
+    fun launchPackage(packageName: String): Boolean {
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        return runCatching {
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun leaveCurrentApp(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+
     fun readVisibleText(): String {
         val root = rootInActiveWindow ?: error("Нет доступного активного экрана.")
         val values = mutableListOf<String>()
