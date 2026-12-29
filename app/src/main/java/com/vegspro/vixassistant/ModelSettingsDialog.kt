@@ -198,7 +198,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
     if (showProviderBrowser) {
         Dialog(onDismissRequest = { showProviderBrowser = false }) {
             Surface(shape = RoundedCornerShape(24.dp), color = androidx.compose.ui.graphics.Color(0xFF0B1422)) {
-                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().height(640.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("OpenRouter • API Keys", modifier = Modifier.padding(8.dp))
                         TextButton(onClick = { showProviderBrowser = false }) { Text("Закрыть") }
