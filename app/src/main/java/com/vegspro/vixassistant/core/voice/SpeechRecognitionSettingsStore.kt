@@ -17,7 +17,7 @@ class SpeechRecognitionSettingsStore(context: Context) {
         set(value) { prefs.edit().putBoolean("cloud_enabled", value).apply() }
 
     var cloudEndpoint: String
-        get() = prefs.getString("cloud_endpoint", "")?.trim().orEmpty()
+        get() = prefs.getString("cloud_endpoint", "https://api.openai.com/v1/audio/transcriptions")?.trim().orEmpty()
         set(value) { prefs.edit().putString("cloud_endpoint", value.trim().take(500)).apply() }
 
     var cloudModel: String
