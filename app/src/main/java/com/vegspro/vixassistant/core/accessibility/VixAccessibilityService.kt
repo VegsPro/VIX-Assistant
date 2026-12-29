@@ -33,6 +33,45 @@ class VixAccessibilityService : AccessibilityService() {
         for (index in 0 until node.childCount) node.getChild(index)?.let { collectText(it, output) }
     }
 
+    fun setText(query: String, value: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        return findAndSetText(root, query.trim().lowercase(), value)
+    }
+
+    fun scroll(direction: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val action = when (direction.lowercase()) {
+            "down" -> AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            "up" -> AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            else -> return false
+        }
+        return findScrollable(root, action)
+    }
+
+    private fun findScrollable(node: AccessibilityNodeInfo, action: Int): Boolean {
+        if (node.isScrollable && node.performAction(action)) return true
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            if (findScrollable(child, action)) return true
+        }
+        return false
+    }
+
+    private fun findAndSetText(node: AccessibilityNodeInfo, query: String, value: String): Boolean {
+        val text = node.text?.toString()?.lowercase().orEmpty()
+        val hint = node.hintText?.toString()?.lowercase().orEmpty()
+        val description = node.contentDescription?.toString()?.lowercase().orEmpty()
+        if (node.isEditable && (query.isBlank() || text.contains(query) || hint.contains(query) || description.contains(query))) {
+            val args = android.os.Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+            return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            if (findAndSetText(child, query, value)) return true
+        }
+        return false
+    }
+
     private fun findAndClick(node: AccessibilityNodeInfo, query: String): Boolean {
         val text = node.text?.toString()?.lowercase().orEmpty()
         val description = node.contentDescription?.toString()?.lowercase().orEmpty()
