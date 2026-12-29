@@ -3,6 +3,8 @@ package com.vegspro.vixassistant.core.voice
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.media.MediaRecorder
 import android.util.Log
 import audio.soniqo.speech.ModelManager
@@ -46,6 +48,8 @@ class LocalSpeechEngine(
     private val loading = AtomicBoolean(false)
     @Volatile private var pipeline: SpeechPipeline? = null
     @Volatile private var recorder: AudioRecord? = null
+    @Volatile private var echoCanceler: AcousticEchoCanceler? = null
+    @Volatile private var noiseSuppressor: NoiseSuppressor? = null
     @Volatile private var recording = false
     @Volatile private var pipelineStarted = false
     private var eventJob: Job? = null
@@ -73,6 +77,12 @@ class LocalSpeechEngine(
                     "Не удалось открыть микрофон для локального распознавания"
                 }
                 recorder = record
+                if (AcousticEchoCanceler.isAvailable()) {
+                    echoCanceler = runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull()
+                }
+                if (NoiseSuppressor.isAvailable()) {
+                    noiseSuppressor = runCatching { NoiseSuppressor.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull()
+                }
                 if (!pipelineStarted) {
                     activePipeline.start()
                     pipelineStarted = true
@@ -102,6 +112,10 @@ class LocalSpeechEngine(
                 recording = false
                 recorder?.let { runCatching { if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop() }; runCatching { it.release() } }
                 recorder = null
+                echoCanceler?.let { runCatching { it.enabled = false }; runCatching { it.release() } }
+                echoCanceler = null
+                noiseSuppressor?.let { runCatching { it.enabled = false }; runCatching { it.release() } }
+                noiseSuppressor = null
                 loading.set(false)
             }
         }
