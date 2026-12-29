@@ -547,7 +547,7 @@ fun AssistantHome(
                             listOf("Глобальные", "Ассистент", "О приложении").forEachIndexed { index, label ->
                                 val icons = listOf(Icons.Default.Tune, Icons.Default.SmartToy, Icons.Default.Info)
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).then(rememberVixGlass(16.dp)).clickable { settingsPage = if (label == "Ассистент") "Настройки ассистента" else label }.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accentColor.copy(alpha = if (useDarkTheme) 0.22f else 0.12f)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = accentColor) }
+                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icons[index], null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                         Text(when(label) { "Глобальные" -> "Внешний вид, уведомления и приватность"; "Ассистент" -> "Голос, имя, память и возможности ИИ"; else -> "Версия и сведения о приложении" }, color = muted, fontSize = 10.sp)
@@ -762,7 +762,7 @@ fun AssistantHome(
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(12.dp))
                         Box(contentAlignment = Alignment.BottomEnd) {
-                            Box(Modifier.size(112.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)))), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF172233)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape).then(rememberVixGlass(56.dp)), contentAlignment = Alignment.Center) {
                                 val avatarBitmap = remember(profileAvatarUri) {
                                     profileAvatarUri?.let { uri -> runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
                                 }
@@ -960,7 +960,9 @@ private fun SectionHeader(
 private fun PrimaryGradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))))
+            .background(Color(0xFF172233).copy(alpha = 0.78f))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
+            .then(rememberVixGlass(16.dp))
             .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
