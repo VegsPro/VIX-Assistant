@@ -50,7 +50,7 @@ class AssistantEngine(
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
             val context = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
-            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext) }
+            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
