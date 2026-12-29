@@ -40,6 +40,7 @@ class WakeWordService : Service() {
     private var listening = false
     private var restarting = false
     private var stopped = false
+    private var wakeHandledForSession = false
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var awaitingFollowUpCommand = false
@@ -67,7 +68,7 @@ class WakeWordService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!WakeListenerSettings(this).enabled) {
+        if (!WakeListenerSettings(this).backgroundAllowed || !WakeListenerSettings(this).enabled) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -85,6 +86,7 @@ class WakeWordService : Service() {
     private fun startListening() {
         if (listening || restarting || stopped) return
         try {
+            wakeHandledForSession = false
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
@@ -119,38 +121,27 @@ class WakeWordService : Service() {
                         val phrase = results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty().trim()
-                        if (phrase.isNotBlank()) {
-                            val awaitingCommand = awaitingFollowUpCommand &&
-                                SystemClock.elapsedRealtime() <= followUpExpiresAt
-                            if (awaitingCommand) {
-                                awaitingFollowUpCommand = false
-                                val directResult = runBackgroundAppCommand(phrase)
-                                if (directResult != null) showWakeNotification(phrase, directResult, true)
-                                else showWakeNotification(phrase)
-                            } else {
-                                val configuredName = AssistantPreferencesStore(this@WakeWordService).assistantName
-                                if (WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
-                                    val command = WakePhraseParser.extractCommand(phrase, configuredName)
-                                    if (command.isNullOrBlank()) {
-                                        awaitingFollowUpCommand = true
-                                        followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-                                        speakAndResume("Да, слушаю.")
-                                        return
-                                    } else {
-                                        awaitingFollowUpCommand = false
-                                        val directResult = runBackgroundAppCommand(command)
-                                        if (directResult != null) showWakeNotification(phrase, directResult, true)
-                                        else showWakeNotification(phrase)
-                                    }
-                                } else {
-                                    awaitingFollowUpCommand = false
-                                }
-                            }
+                        if (phrase.isNotBlank() && !wakeHandledForSession) {
+                            wakeHandledForSession = handleWakePhrase(phrase)
                         }
                         scheduleRestart(350)
                     }
 
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {}
+                    override fun onPartialResults(partialResults: android.os.Bundle?) {
+                        if (wakeHandledForSession) return
+                        val partial = partialResults
+                            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty().trim()
+                        if (partial.isNotBlank() && WakePhraseParser.isAddressedToVex(
+                                partial, AssistantPreferencesStore(this@WakeWordService).assistantName
+                            )) {
+                            wakeHandledForSession = handleWakePhrase(partial)
+                            if (wakeHandledForSession) {
+                                recognizer?.cancel()
+                                listening = false
+                            }
+                        }
+                    }
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
                 })
                 val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -166,6 +157,36 @@ class WakeWordService : Service() {
             listening = false
             scheduleRestart(1800)
         }
+    }
+
+    private fun handleWakePhrase(phrase: String): Boolean {
+        val awaitingCommand = awaitingFollowUpCommand &&
+            SystemClock.elapsedRealtime() <= followUpExpiresAt
+        if (awaitingCommand) {
+            awaitingFollowUpCommand = false
+            val directResult = runBackgroundAppCommand(phrase)
+            if (directResult != null) showWakeNotification(phrase, directResult, true)
+            else showWakeNotification(phrase)
+            return true
+        }
+
+        val configuredName = AssistantPreferencesStore(this).assistantName
+        if (!WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
+            awaitingFollowUpCommand = false
+            return false
+        }
+        val command = WakePhraseParser.extractCommand(phrase, configuredName)
+        if (command.isNullOrBlank()) {
+            awaitingFollowUpCommand = true
+            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+            speakAndResume("Да, слушаю.")
+            return true
+        }
+        awaitingFollowUpCommand = false
+        val directResult = runBackgroundAppCommand(command)
+        if (directResult != null) showWakeNotification(phrase, directResult, true)
+        else showWakeNotification(phrase)
+        return true
     }
 
     private fun speakAndResume(message: String) {
