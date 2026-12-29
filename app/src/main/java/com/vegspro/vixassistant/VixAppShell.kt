@@ -330,7 +330,7 @@ fun AssistantHome(
                         }
                         Spacer(Modifier.weight(1f))
                         Box(
-                            Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 330.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 300.dp, max = 360.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             val glowAlpha by animateFloatAsState(
