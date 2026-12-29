@@ -1,5 +1,6 @@
 package com.vegspro.vixassistant.core.agent
 
+import android.content.Context
 import com.vegspro.vixassistant.core.memory.ConversationMemory
 import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.policy.ActionCategory
@@ -19,6 +20,7 @@ import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 
 class AssistantEngine(
+    private val context: Context,
     localExecutor: LocalCommandExecutor,
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
@@ -31,7 +33,7 @@ class AssistantEngine(
     private val onModelReply: (String) -> Unit = {},
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(localExecutor.context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     @Volatile private var activeCoordinator: TaskCoordinator? = null
