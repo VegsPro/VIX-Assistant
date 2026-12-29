@@ -431,7 +431,21 @@ class MainActivity : ComponentActivity() {
 
     private fun isErrorMessage(message: String): Boolean {
         val value = message.trim().lowercase(Locale.ROOT)
-        return value.startsWith("ошибка") ||
+        val technical = listOf(
+            "exception", "stacktrace", "stack trace", "end of input at character",
+            "http 400", "http 401", "http 403", "http 404", "http 500",
+            "caused by:", " at com.", " at org.", " at android.", "jsonexception",
+            "nullpointerexception", "illegalstateexception", "ошибка распознавания речи (код",
+            "проверка результата не пройдена", "инструмент «", "неизвестный инструмент"
+        ).any(value::contains)
+        val codeLines = message.lines().count { line ->
+            val t = line.trim()
+            t.startsWith("import ") || t.startsWith("package ") || t.startsWith("val ") ||
+                t.startsWith("var ") || t.startsWith("fun ") || t.startsWith("class ") ||
+                t.startsWith("def ") || t.startsWith("const ") || t.startsWith("return ")
+        }
+        return technical || codeLines >= 2 ||
+            value.startsWith("ошибка") ||
             value.startsWith("не удалось") ||
             value.startsWith("не могу связаться") ||
             value.startsWith("не удалось связаться") ||
