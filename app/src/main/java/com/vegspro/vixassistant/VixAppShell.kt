@@ -194,6 +194,8 @@ fun AssistantHome(
     var sounds by remember { mutableStateOf(initialSoundCues) }
     var vibration by remember { mutableStateOf(prefs.getBoolean("vibration", true)) }
     var saveHistory by remember { mutableStateOf(prefs.getBoolean("history", true)) }
+    var saveVoiceHistory by remember { mutableStateOf(prefs.getBoolean("voice_history", true)) }
+    var lastSavedVoiceTranscript by remember { mutableStateOf("") }
     var wake by remember { mutableStateOf(initialWakeEnabled) }
     var continuous by remember { mutableStateOf(initialConversationEnabled) }
     var interrupt by remember { mutableStateOf(initialInterruptEnabled) }
@@ -275,6 +277,22 @@ fun AssistantHome(
                 if (message.role == "assistant" && message.time == streamingAssistantTime) message.copy(text = response)
                 else message
             }
+            addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
+        }
+    }
+    LaunchedEffect(transcript, status, page, saveVoiceHistory) {
+        if (status.contains("слуш", true) || status.contains("подготавливаю", true)) {
+            lastSavedVoiceTranscript = ""
+        }
+        val finalRecognition = status.contains("Распознано", true) || status.contains("Планирую задачу", true)
+        val spoken = transcript.trim()
+        if (page == "voice" && saveVoiceHistory && finalRecognition && spoken.isNotBlank() && spoken != lastSavedVoiceTranscript) {
+            lastSavedVoiceTranscript = spoken
+            val now = System.currentTimeMillis()
+            val assistantSlot = now + 1L
+            streamingAssistantTime = assistantSlot
+            lastResponse = ""
+            val next = messages + UiMessage("user", spoken, now) + UiMessage("assistant", "", assistantSlot)
             addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
         }
     }
@@ -547,7 +565,11 @@ fun AssistantHome(
                                     }
                                 }
                             )
-                            IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = MaterialTheme.colorScheme.primary) }
+                            IconButton(onClick = {
+                                page = "voice"
+                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onListen()
+                                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = MaterialTheme.colorScheme.primary) }
                             IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = MaterialTheme.colorScheme.primary) }
                         }
                     }
@@ -680,7 +702,8 @@ fun AssistantHome(
                             }
                             "Приватность" -> {
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Хранить историю диалогов", color = fg, modifier = Modifier.weight(1f)); Switch(saveHistory, { saveHistory = it; prefs.edit().putBoolean("history", it).apply() }) }
-                                Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Записывать голосовые диалоги в чат", color = fg, modifier = Modifier.weight(1f)); Switch(saveVoiceHistory, { saveVoiceHistory = it; prefs.edit().putBoolean("voice_history", it).apply() }) }
+                                Text("Голосовые реплики сохраняются в текущем чате. Новая беседа создаётся только кнопкой «Новый», а не при каждом включении микрофона.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
                                 OutlinedButton(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
                             "Сценарии" -> {
