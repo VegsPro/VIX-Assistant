@@ -32,17 +32,17 @@ class HttpsFetchTool : AssistantTool {
                             val body = fetch(pageUrl)
                             if (lastContentType.contains("html", true)) {
                                 strip(body.replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header|form)[^>]*>.*?</\\1>"), " ")
-                                    .replace(Regex("(?is)<(br|/p|/div|/article|/section|/h[1-6]|/li|/tr)[^>]*>"), "\\n"))
+                                    .replace(Regex("(?is)<(br|/p|/div|/article|/section|/h[1-6]|/li|/tr)[^>]*>"), "\n"))
                             } else strip(body)
                         }.getOrNull()
                     }.orEmpty()
                     buildString {
-                        append(title).append("\\n").append(rawUrl)
-                        snippets.getOrNull(index)?.takeIf { it.isNotBlank() }?.let { append("\\n").append(it) }
+                        append(title).append("\n").append(rawUrl)
+                        snippets.getOrNull(index)?.takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
                         if (pageText.isNotBlank()) append("\\nСодержимое страницы:\\n").append(pageText.take(5000))
                     }
                 }
-                ToolResult(true, results.joinToString("\\n\\n").ifBlank { strip(html).take(9000) })
+                ToolResult(true, results.joinToString("\n\n").ifBlank { strip(html).take(9000) })
             }
             "weather" -> {
                 val location = req.getString("location").trim()
