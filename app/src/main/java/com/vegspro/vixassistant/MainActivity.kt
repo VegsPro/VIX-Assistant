@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
         autonomySettingsStore = AutonomySettingsStore(this)
         workspaceManager = WorkspaceManager(this)
         wakeSettings = WakeListenerSettings(this)
+        if (!wakeSettings.backgroundAllowed) wakeSettings.enabled = false
         voiceSettings = VoiceInteractionSettings(this)
         assistantPreferencesStore = AssistantPreferencesStore(this)
         elevenLabsSettingsStore = ElevenLabsSettingsStore(this)
