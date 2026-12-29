@@ -508,7 +508,7 @@ class MainActivity : ComponentActivity() {
             "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 411)
             "accessibility" -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             "notification_access" -> runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-            "dismiss" -> permissionPrompt = ""
+            "dismiss" -> { permissionPrompt = ""; pendingPermissionCommand = null; pendingTorchCommand = null }
         }
     }
 
