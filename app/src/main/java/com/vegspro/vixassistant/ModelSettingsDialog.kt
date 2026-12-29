@@ -3,6 +3,8 @@ package com.vegspro.vixassistant
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -20,45 +22,67 @@ import androidx.compose.ui.unit.dp
 import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.models.ModelProvider
 
+private val openRouterFreeModels = listOf(
+    "openrouter/free" to "Автовыбор бесплатной модели",
+    "liquid/lfm-3-1.7b:free" to "Liquid LFM3 1.7B • лёгкая и быстрая",
+    "scaledown/toolcall-fast:free" to "ScaleDown Toolcall Fast • инструменты",
+    "nvidia/nemotron-3.5-lightning:free" to "Nemotron 3.5 Lightning • скорость",
+    "google/gemma-4-26b-a4b-it:free" to "Gemma 4 26B A4B • MoE",
+    "google/gemma-4-31b-it:free" to "Gemma 4 31B • качество",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free" to "Nemotron 3 Nano Omni • reasoning",
+    "recursive/flint-v1.1:free" to "Flint 1.1 • универсальная",
+    "prime-intellect/intellect-4:free" to "INTELLECT-4 • reasoning"
+)
+
 @Composable
 fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onSave: (ModelConfiguration) -> Unit) {
     var provider by remember { mutableStateOf(initial?.provider ?: ModelProvider.OPENROUTER) }
-    var model by remember { mutableStateOf(initial?.model ?: "openai/gpt-4o-mini") }
+    var model by remember { mutableStateOf(initial?.model ?: "openrouter/free") }
     var baseUrl by remember { mutableStateOf(initial?.baseUrl ?: ModelProvider.OPENROUTER.defaultBaseUrl) }
     var apiKey by remember { mutableStateOf(initial?.apiKey.orEmpty()) }
-    var menuExpanded by remember { mutableStateOf(false) }
+    var providerMenu by remember { mutableStateOf(false) }
+    var modelMenu by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Настройка модели") },
         text = {
-            Column {
-                Button(onClick = { menuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(provider.displayName) }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Button(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(provider.displayName) }
+                DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
                     ModelProvider.entries.forEach { option ->
                         DropdownMenuItem(text = { Text(option.displayName) }, onClick = {
                             provider = option
                             baseUrl = option.defaultBaseUrl
                             model = when (option) {
-                                ModelProvider.OPENROUTER -> "openai/gpt-4o-mini"
+                                ModelProvider.OPENROUTER -> "openrouter/free"
                                 ModelProvider.OPENAI -> "gpt-4o-mini"
                                 ModelProvider.GROK -> "grok-3-mini"
                                 ModelProvider.OLLAMA -> "qwen3:4b"
                                 ModelProvider.GEMINI -> "gemini-2.0-flash"
                             }
-                            menuExpanded = false
+                            providerMenu = false
                         })
                     }
                 }
-                OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Модель") }, singleLine = true)
+                if (provider == ModelProvider.OPENROUTER) {
+                    Button(onClick = { modelMenu = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Text(openRouterFreeModels.firstOrNull { it.first == model }?.second ?: "Выбрать бесплатную модель")
+                    }
+                    DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                        openRouterFreeModels.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.second) }, onClick = { model = option.first; modelMenu = false })
+                        }
+                    }
+                    Text("Бесплатные модели могут менять доступность и скорость. Автовыбор openrouter/free переключается между доступными бесплатными моделями.", modifier = Modifier.padding(top = 6.dp))
+                }
+                OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("ID модели") }, singleLine = true)
                 OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), label = { Text("API URL") }, singleLine = true)
                 OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Text("Ключ хранится в Android Keystore. Для Ollama на этом телефоне API key обычно не нужен. При выборе облачной модели текст запроса и недавний контекст отправляются её провайдеру.", modifier = Modifier.padding(top = 8.dp))
+                Text("Ключ хранится в Android Keystore. Бесплатные модели OpenRouter всё равно требуют API-ключ. Free-варианты имеют лимиты провайдера.", modifier = Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = {
-            Button(onClick = {
-                runCatching { onSave(ModelConfiguration(provider, model.trim(), baseUrl.trim(), apiKey.trim())) }
-            }, enabled = model.isNotBlank() && baseUrl.isNotBlank()) { Text("Сохранить") }
+            Button(onClick = { runCatching { onSave(ModelConfiguration(provider, model.trim(), baseUrl.trim(), apiKey.trim())) } }, enabled = model.isNotBlank() && baseUrl.isNotBlank()) { Text("Сохранить") }
         },
         dismissButton = { Button(onClick = onDismiss) { Text("Отмена") } }
     )
