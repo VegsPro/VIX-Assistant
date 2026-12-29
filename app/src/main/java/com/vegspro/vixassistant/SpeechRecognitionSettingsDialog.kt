@@ -156,16 +156,16 @@ fun SpeechRecognitionSettingsDialog(
                             Text(option.description)
                             Text("Языки: " + option.languages)
                             Text(option.recommendation)
-                            if (selectedModel == option.model) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
+                            if (selectedModel == option.model && !initialSystemRussian) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
                             if (downloadingModel == option.model && downloading) {
                                 if (progressKnown) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { download(option) }, enabled = !downloading, modifier = Modifier.weight(1f)) {
-                                    Text(if (selectedModel == option.model) "Проверить / загрузить" else "Скачать и выбрать")
+                                    Text(if (selectedModel == option.model && !initialSystemRussian) "Проверить / загрузить" else "Скачать и выбрать")
                                 }
-                                if (selectedModel == option.model) OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Готово") }
+                                if (selectedModel == option.model && !initialSystemRussian) OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Готово") }
                             }
                         }
                     }
