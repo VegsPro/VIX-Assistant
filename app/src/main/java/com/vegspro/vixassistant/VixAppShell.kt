@@ -18,6 +18,7 @@ import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
+import com.vegspro.vixassistant.core.voice.ScenarioStore
 import audio.soniqo.speech.SttModel
 import android.content.Intent
 import android.net.Uri
@@ -136,6 +137,11 @@ fun AssistantHome(
     var contextMessages by remember { mutableIntStateOf(initialContextMessages) }
     var memoryEnabled by remember { mutableStateOf(initialMemoryEnabled) }
     val assistantPrefs = remember { context.getSharedPreferences("vix_assistant_preferences", 0) }
+    val scenarioStore = remember { ScenarioStore(context) }
+    var scenarioItems by remember { mutableStateOf(scenarioStore.all()) }
+    var scenarioNameDraft by remember { mutableStateOf("") }
+    var scenarioStepsDraft by remember { mutableStateOf("") }
+    var selectedScenarioName by remember { mutableStateOf<String?>(null) }
     var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", "") ?: "") }
     var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "") ?: "") }
     var backgroundAllowed by remember { mutableStateOf(context.getSharedPreferences("vix_wake_settings", 0).getBoolean("background_allowed", false)) }
@@ -167,6 +173,7 @@ fun AssistantHome(
         if (page == "settings" && settingsPage == "Параметры ассистента") {
             weatherLocation = assistantPrefs.getString("weather_location", "") ?: ""
         }
+        if (page == "settings" && settingsPage == "Сценарии") scenarioItems = scenarioStore.all()
     }
     var voice by remember { mutableStateOf(prefs.getString("voice", "Системный") ?: "Системный") }
     var speed by remember { mutableFloatStateOf(prefs.getFloat("speed", 1f)) }
@@ -558,7 +565,7 @@ fun AssistantHome(
                             }
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
-                                listOf("Голос", "Параметры ассистента", "ИИ и автономность").forEach { label ->
+                                listOf("Голос", "Параметры ассистента", "Сценарии", "ИИ и автономность").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { settingsPage = label }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
@@ -629,6 +636,56 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Хранить историю диалогов", color = fg, modifier = Modifier.weight(1f)); Switch(saveHistory, { saveHistory = it; prefs.edit().putBoolean("history", it).apply() }) }
                                 Text("История хранится локально на устройстве.", color = muted, fontSize = 12.sp)
                                 Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
+                            }
+                            "Сценарии" -> {
+                                SectionHeader(title = "Сценарии действий")
+                                Text("Сохраняй цепочки команд и запускай их одной фразой. Можно создать сценарий здесь или продиктовать его в голосовом чате.", color = muted, fontSize = 12.sp)
+                                if (scenarioStore.recordingName != null) InfoBanner("Сейчас записывается: ${scenarioStore.recordingName}. Скажи «Заверши сценарий», чтобы сохранить.", modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(
+                                    value = scenarioNameDraft,
+                                    onValueChange = { scenarioNameDraft = it.take(64) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Название сценария") },
+                                    placeholder = { Text("Например, Утро") }
+                                )
+                                OutlinedTextField(
+                                    value = scenarioStepsDraft,
+                                    onValueChange = { scenarioStepsDraft = it.take(6000) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 4,
+                                    maxLines = 8,
+                                    label = { Text("Команды, по одной на строку") },
+                                    placeholder = { Text("Открой Spotify\nОткрой календарь\nОткрой погоду") }
+                                )
+                                Button(
+                                    onClick = {
+                                        runCatching { scenarioStore.upsert(scenarioNameDraft, scenarioStepsDraft.lines()); scenarioItems = scenarioStore.all(); selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = "" }
+                                    },
+                                    enabled = scenarioNameDraft.isNotBlank() && scenarioStepsDraft.lines().any { it.isNotBlank() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (selectedScenarioName == null) "Сохранить сценарий" else "Обновить сценарий") }
+                                if (scenarioItems.isNotEmpty()) {
+                                    SectionHeader(title = "Сохранённые сценарии")
+                                    scenarioItems.forEach { scenario ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(15.dp))
+                                                .background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp))
+                                                .clickable { selectedScenarioName = scenario.name; scenarioNameDraft = scenario.name; scenarioStepsDraft = scenario.steps.joinToString("\n") }
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(scenario.name, color = fg, fontWeight = FontWeight.SemiBold)
+                                                Text("${scenario.steps.size} шагов", color = muted, fontSize = 10.sp)
+                                            }
+                                            IconButton(onClick = { scenarioStore.delete(scenario.name); scenarioItems = scenarioStore.all(); if (selectedScenarioName == scenario.name) { selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = "" } }) {
+                                                Icon(Icons.Default.DeleteOutline, "Удалить сценарий", tint = muted)
+                                            }
+                                        }
+                                    }
+                                } else Text("Пока нет сценариев. Создай первый или скажи: «Запиши новый сценарий утро».", color = muted, fontSize = 11.sp)
+                                Text("Голосовые команды: «Запиши новый сценарий [имя]», затем перечисляй действия по одному, «Заверши сценарий», «Запусти сценарий [имя]».", color = muted, fontSize = 11.sp)
                             }
                             "Параметры ассистента" -> {
                                 Text("Свой контекст и характер", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
