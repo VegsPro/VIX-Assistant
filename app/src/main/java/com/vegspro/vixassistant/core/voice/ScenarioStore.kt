@@ -63,18 +63,22 @@ class ScenarioStore(context: Context) {
         return "Сценарий «$name» сохранён. Шагов: $count. Его можно запустить командой «Запусти сценарий $name»."
     }
 
-    fun handleCommand(raw: String, executor: LocalCommandExecutor): String? {
+    fun handleCommand(raw: String): String? {
         val command = raw.trim()
         val lower = command.lowercase(java.util.Locale("ru"))
         when {
             lower.startsWith("запиши новый сценарий ") || lower.startsWith("создай сценарий ") ->
-                return begin(command.substringAfter("сценарий", "").trim())
+                return begin(command.substringAfter("сценарий", "").trim().removePrefix(":").trim())
             lower in listOf("заверши сценарий", "закончи сценарий", "сохрани сценарий", "останови запись сценария") -> return finish()
             lower in listOf("отмени запись сценария", "отмени сценарий") -> {
                 val name = recordingName ?: return "Сейчас нет активной записи сценария."
                 prefs.edit().remove("recording_name").apply()
                 delete(name)
                 return "Запись сценария «$name» отменена."
+            }
+            lower in listOf("отмени выполнение сценария", "останови выполнение сценария") -> {
+                clearExecution()
+                return "Выполнение сценария остановлено."
             }
             lower in listOf("покажи сценарии", "список сценариев", "какие сценарии сохранены") ->
                 return all().takeIf { it.isNotEmpty() }?.joinToString("\n") { "• ${it.name}: ${it.steps.size} шагов" } ?: "Пока нет сохранённых сценариев."
@@ -83,30 +87,38 @@ class ScenarioStore(context: Context) {
             val step = if (lower.startsWith("добавь шаг ")) command.substringAfter("добавь шаг ", "") else command
             return append(step)
         }
-        val launchPrefix = listOf("запусти сценарий ", "выполни сценарий ", "запусти ")
-        val prefix = launchPrefix.firstOrNull { lower.startsWith(it) }
-        val name = if (prefix == null) command else command.substring(prefix.length).trim()
-        val scenario = all().firstOrNull { it.name.equals(name, true) }
-            ?: return if (prefix == null) null else if (all().any { it.name.contains(name, true) }) "Неоднозначное название сценария. Укажи точное имя." else null
-        if (scenario.steps.isEmpty()) return "Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом."
-        val results = mutableListOf<String>()
-        scenario.steps.forEachIndexed { index, step ->
-            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
-            val result = if (pause != null) {
-                val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
-                Thread.sleep(seconds * 1000L)
-                "Пауза ${seconds} сек."
-            } else executor.execute(step)
-            results += "${index + 1}. $step → $result"
-            if (result.startsWith("Пока не умею") || result.startsWith("Не удалось") || result.startsWith("Ошибка")) {
-                results += "Цепочка остановлена на шаге ${index + 1}, чтобы не выполнять следующие действия вслепую."
-                return results.joinToString("\n")
-            }
-            if (index < scenario.steps.lastIndex && pause == null) Thread.sleep(350L)
-        }
-        return "Сценарий «${scenario.name}» выполнен:\n" + results.joinToString("\n")
+        return null
     }
 
+    fun findLaunch(raw: String): Scenario? {
+        if (recordingName != null) return null
+        val command = raw.trim()
+        val lower = command.lowercase(java.util.Locale("ru"))
+        val prefixes = listOf("запусти сценарий ", "выполни сценарий ", "запусти ")
+        val prefix = prefixes.firstOrNull { lower.startsWith(it) }
+        val name = if (prefix == null) command else command.substring(prefix.length).trim()
+        return all().firstOrNull { it.name.equals(name, true) }
+    }
+
+    @Synchronized
+    fun beginOrResumeExecution(name: String): Int {
+        val savedName = prefs.getString("execution_name", null)
+        if (!savedName.equals(name, true)) {
+            prefs.edit().putString("execution_name", name).putInt("execution_index", 0).apply()
+            return 0
+        }
+        return prefs.getInt("execution_index", 0).coerceAtLeast(0)
+    }
+
+    @Synchronized
+    fun setExecutionIndex(name: String, index: Int) {
+        prefs.edit().putString("execution_name", name).putInt("execution_index", index.coerceAtLeast(0)).apply()
+    }
+
+    @Synchronized
+    fun clearExecution() {
+        prefs.edit().remove("execution_name").remove("execution_index").apply()
+    }
     private fun save(scenarios: List<Scenario>) {
         val array = JSONArray()
         scenarios.forEach { scenario ->
