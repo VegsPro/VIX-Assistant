@@ -812,7 +812,6 @@ fun AssistantHome(
                             MetricCard(label = "Сообщения", value = totalMessages.toString(), modifier = Modifier.weight(1f))
                         }
                         OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("История диалогов") }
-                        TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
                         Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.15.0", color = muted, fontSize = 10.sp)
                     }
                 }
@@ -919,6 +918,7 @@ fun AssistantHome(
                     OutlinedButton(onClick = { profileAvatarPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Image, null); Spacer(Modifier.width(7.dp)); Text("Выбрать аватар") }
                     OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(40); prefs.edit().putString("profile_name", profileName).apply() }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Имя") })
                     Text("Данные профиля хранятся локально на устройстве.", color = muted, fontSize = 11.sp)
+                    TextButton(onClick = { showProfileSettings = false; showClear = true }) { Text("Очистить локальные данные") }
                 }
             },
             confirmButton = { TextButton(onClick = { showProfileSettings = false }) { Text("Готово") } }
