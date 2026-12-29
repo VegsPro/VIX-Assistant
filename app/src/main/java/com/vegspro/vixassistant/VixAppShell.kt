@@ -231,7 +231,7 @@ fun AssistantHome(
     }
     var micPermissionDenied by remember { mutableStateOf(false) }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { micPermissionDenied = false; onListen() } else { micPermissionDenied = false; onPermissionPromptAction("microphone") }
+        if (granted) { micPermissionDenied = false; onListen() } else { micPermissionDenied = false; onPermissionPromptAction("show_microphone") }
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) wake = onWakeToggle(true) }
     fun startNew() { activeId = System.currentTimeMillis(); messages = emptyList(); page = "chat"; showMore = false }
