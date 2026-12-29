@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
     private var ttsSpeaking = false
     private var recognitionRequested = false
     private var recognitionAttemptId = 0
+    private var partialFallbackRunnable: Runnable? = null
     private var lastSpokenText = ""
     private var interruptRecognizerActive = false
     private var interruptMonitorRetries = 0
@@ -272,6 +273,8 @@ class MainActivity : ComponentActivity() {
 
     private fun startOfflineListening(retry: Boolean) {
         if (!retry) recognitionErrorRetries = 0
+        partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+        partialFallbackRunnable = null
         recognitionRequested = true
         ttsSpeaking = false
         interruptRecognizerActive = false
@@ -316,6 +319,8 @@ class MainActivity : ComponentActivity() {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() { statusText = "Обрабатываю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
                     override fun onError(error: Int) {
+                        partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+                        partialFallbackRunnable = null
                         recognitionAttemptId++
                         recognizer?.let { failed -> runCatching { failed.destroy() } }
                         recognizer = null
@@ -348,6 +353,8 @@ class MainActivity : ComponentActivity() {
                         }, delay)
                     }
                     override fun onResults(results: Bundle?) {
+                        partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+                        partialFallbackRunnable = null
                         recognitionAttemptId++
                         recognitionRequested = false
                         val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
@@ -361,12 +368,28 @@ class MainActivity : ComponentActivity() {
                             return
                         }
                         responseText = ""
-                        statusText = "Обрабатываю..."
+                        statusText = "Распознано. Передаю команду..."
                         processCommand(heard)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
-                        val interim = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        if (interim.isNotBlank()) partialTranscript = interim
+                        val interim = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        if (interim.isBlank()) return
+                        partialTranscript = interim
+                        partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+                        val attempt = recognitionAttemptId
+                        val snapshot = interim
+                        partialFallbackRunnable = Runnable {
+                            if (recognitionRequested && recognitionAttemptId == attempt &&
+                                partialTranscript.isNotBlank() && partialTranscript == snapshot) {
+                                recognitionRequested = false
+                                recognitionAttemptId++
+                                recognizer?.let { speech -> runCatching { speech.cancel(); speech.destroy() } }
+                                recognizer = null
+                                responseText = ""
+                                statusText = "Получил речь. Передаю команду..."
+                                processCommand(snapshot)
+                            }
+                        }.also { mainHandler.postDelayed(it, 2600L) }
                     }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
