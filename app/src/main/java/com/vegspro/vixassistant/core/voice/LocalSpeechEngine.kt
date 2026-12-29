@@ -12,6 +12,7 @@ import audio.soniqo.speech.SpeechConfig
 import audio.soniqo.speech.SpeechEvent
 import audio.soniqo.speech.SpeechPipeline
 import audio.soniqo.speech.SttModel
+import audio.soniqo.speech.SttBackend
 import audio.soniqo.speech.TtsModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -126,9 +127,11 @@ class LocalSpeechEngine(
     private suspend fun ensurePipeline() {
         if (pipeline != null) return
         onStatus("Подготавливаю локальную модель речи…")
+        val selectedBackend = if (selectedSttModel == SttModel.NEMOTRON_MULTILINGUAL) SttBackend.LITERT else SttBackend.ONNX
         val modelDir = ModelManager.ensureModels(
             context = appContext,
             sttModel = selectedSttModel,
+            sttBackend = selectedBackend,
             ttsModel = TtsModel.POCKET,
             enableSmartTurn = true,
             onProgress = { progress ->
@@ -144,6 +147,8 @@ class LocalSpeechEngine(
                 modelDir = modelDir,
                 useNnapi = false,
                 sttModel = selectedSttModel,
+                sttBackend = selectedBackend,
+                language = if (selectedSttModel == SttModel.NEMOTRON_MULTILINGUAL) "ru" else "auto",
                 ttsModel = TtsModel.POCKET,
                 pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
                 emitPartialTranscriptions = true,
