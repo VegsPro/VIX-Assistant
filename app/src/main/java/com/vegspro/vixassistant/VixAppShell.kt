@@ -69,7 +69,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -400,12 +399,14 @@ fun AssistantHome(
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.58f), fontSize = 11.sp)
-                                    if (showAgentThoughts) agentLog.takeLast(3).forEach { line ->
-                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 9.sp, maxLines = 1)
+                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(150), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 10.sp, maxLines = 2)
+                                    if (showAgentThoughts && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.40f), fontSize = 9.sp, maxLines = 1)
+                                    if (showAgentThoughts) agentLog.takeLast(2).forEach { line ->
+                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.45f), fontSize = 9.sp, maxLines = 1)
                                     }
                                 }
                             }
-                            if (agentLog.isNotEmpty()) {
+                            if (agentLog.isNotEmpty() || response.isNotBlank() || taskRunning || transcript.isNotBlank()) {
                                 Text(if (showAgentThoughts) "Скрыть ход работы" else "Показать ход работы",
                                     color = Color(0xFFA6AFBA).copy(alpha = 0.48f), fontSize = 9.sp,
                                     modifier = Modifier.align(Alignment.BottomCenter).clickable { showAgentThoughts = !showAgentThoughts }.padding(3.dp))
@@ -499,7 +500,7 @@ fun AssistantHome(
                         else LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(filtered, key = { it.id }) { item ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cardSurface).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.ChatBubbleOutline, null, tint = UiBlue)
+                                    Icon(Icons.Default.ChatBubbleOutline, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(item.title, color = fg, maxLines = 1, fontWeight = FontWeight.Medium); Text(item.messages.lastOrNull()?.text.orEmpty(), color = muted, fontSize = 11.sp, maxLines = 1); Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date(item.updated)), color = muted, fontSize = 9.sp) }
                                     IconButton(onClick = { deleteId = item.id }) { Icon(Icons.Default.DeleteOutline, null, tint = muted) }
                                 }
