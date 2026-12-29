@@ -84,10 +84,10 @@ class ScenarioStore(context: Context) {
             return append(step)
         }
         val launchPrefix = listOf("запусти сценарий ", "выполни сценарий ", "запусти ")
-        val prefix = launchPrefix.firstOrNull { lower.startsWith(it) } ?: return null
-        val name = command.substring(prefix.length).trim()
+        val prefix = launchPrefix.firstOrNull { lower.startsWith(it) }
+        val name = if (prefix == null) command else command.substring(prefix.length).trim()
         val scenario = all().firstOrNull { it.name.equals(name, true) }
-            ?: return if (all().any { it.name.contains(name, true) }) "Неоднозначное название сценария. Укажи точное имя." else null
+            ?: return if (prefix == null) null else if (all().any { it.name.contains(name, true) }) "Неоднозначное название сценария. Укажи точное имя." else null
         if (scenario.steps.isEmpty()) return "Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом."
         val results = mutableListOf<String>()
         scenario.steps.forEachIndexed { index, step ->
