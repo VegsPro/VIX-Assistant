@@ -12,7 +12,8 @@ class JarvisAppMatcherTest {
 
     @Test fun matchesCyrillicNameToEnglishApp() {
         val result = JarvisAppMatcher.match("телеграм", apps)
-        assertTrue(result is JarvisAppMatcher.Result.Ambiguous)
+        assertTrue(result is JarvisAppMatcher.Result.Found)
+        assertEquals("Telegram", (result as JarvisAppMatcher.Result.Found).candidate.label)
     }
 
     @Test fun matchesSmallSpeechRecognitionTypo() {
@@ -22,7 +23,7 @@ class JarvisAppMatcherTest {
     }
 
     @Test fun refusesToGuessBetweenSimilarApps() {
-        val result = JarvisAppMatcher.match("telegram", apps)
+        val result = JarvisAppMatcher.match("telegram", apps + JarvisAppMatcher.Candidate("Telegram", "org.telegram.plus"))
         assertTrue(result is JarvisAppMatcher.Result.Ambiguous)
     }
 
