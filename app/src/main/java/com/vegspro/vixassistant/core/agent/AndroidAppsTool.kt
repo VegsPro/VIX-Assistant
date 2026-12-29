@@ -34,7 +34,7 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
                 })
             }
             "find", "launch" -> {
-                val query = request.getString("app").trim()
+                val query = cleanAppQuery(request.getString("app"))
                 val candidates = apps.mapNotNull { info ->
                     if (pm.getLaunchIntentForPackage(info.packageName) == null) null
                     else Candidate(pm.getApplicationLabel(info).toString(), info.packageName)
@@ -49,7 +49,10 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
                 } else {
                     val intent = pm.getLaunchIntentForPackage(match.packageName)
                         ?: error("У приложения нет доступного экрана запуска.")
-                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val service = VixAccessibilityService.instance()
+                    val launched = service?.launchPackage(match.packageName)
+                        ?: runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+                    if (!launched) error("Android запретил запуск приложения из фона. Включи службу специальных возможностей VIX, чтобы он мог открывать приложения, когда свёрнут.")
                     ToolResult(true, "Открываю ${match.label}.")
                 }
             }
@@ -58,9 +61,12 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 ToolResult(true, "Возвращаюсь в VIX Assistant.")
             }
-            "home" -> {
-                context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                ToolResult(true, "Возвращаюсь на главный экран Android.")
+            "home", "close" -> {
+                val service = VixAccessibilityService.instance()
+                val moved = service?.leaveCurrentApp()
+                    ?: runCatching { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+                if (!moved) error("Для управления приложением в фоне включи службу специальных возможностей VIX.")
+                ToolResult(true, "Свернул текущее приложение и вернулся на главный экран Android.")
             }
             "back" -> {
                 val service = VixAccessibilityService.instance() ?: error("Для системной команды «Назад» включи службу доступности VIX.")
@@ -70,6 +76,14 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
             else -> ToolResult(false, "Неизвестная операция приложения.")
         }
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось выполнить действие с приложением.") }
+
+    private fun cleanAppQuery(raw: String): String {
+        var value = raw.trim().lowercase(Locale.ROOT)
+        value = value.replace(Regex("^(пожалуйста[, ]*|можешь[, ]*)"), "")
+        value = value.replace(Regex("\\s+(пожалуйста|будь добр|если не сложно|плиз)[.!?, ]*$"), "")
+        value = value.replace(Regex("^(открой|запусти|открывай|найди|покажи)\\s+"), "")
+        return value.trim().ifBlank { raw.trim() }
+    }
 
     private data class Candidate(val label: String, val packageName: String)
 
