@@ -56,6 +56,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.github.slaviboy:SiriAnimation:1.0.0")
     implementation("com.github.skydoves:cloudy:0.5.0")
+    implementation("audio.soniqo:speech:0.0.29")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
