@@ -108,16 +108,12 @@ class WakeWordService : Service() {
     }
 
     private fun initializeSystemRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            updateNotification("Нет системного распознавания речи. Установи Speech Services by Google и русский пакет.")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            updateNotification("Локальное распознавание недоступно. Нужен Android 12+ и русский офлайн-пакет Speech Services.")
             return
         }
         runCatching {
-            systemRecognizer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(this)
-            }
+            systemRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             systemRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
                 override fun onBeginningOfSpeech() { updateNotification("Слушаю русскую речь…") }
