@@ -117,7 +117,8 @@ fun AssistantHome(
     var contextMessages by remember { mutableIntStateOf(initialContextMessages) }
     var memoryEnabled by remember { mutableStateOf(initialMemoryEnabled) }
     var deleteId by remember { mutableStateOf<Long?>(null) }
-    var lastResponse by remember { mutableStateOf(response) }
+    var lastResponse by remember { mutableStateOf("") }
+    var streamingAssistantTime by remember { mutableLongStateOf(0L) }
     var theme by remember { mutableStateOf(prefs.getString("theme", "dark") ?: "dark") }
     var voice by remember { mutableStateOf(prefs.getString("voice", "Системный") ?: "Системный") }
     var speed by remember { mutableFloatStateOf(prefs.getFloat("speed", 1f)) }
@@ -158,18 +159,28 @@ fun AssistantHome(
     fun send() {
         val value = draft.trim()
         if (value.isBlank()) return
-        val next = messages + UiMessage("user", value, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val assistantSlot = now + 1L
+        streamingAssistantTime = assistantSlot
+        lastResponse = ""
+        val next = messages + UiMessage("user", value, now) + UiMessage("assistant", "", assistantSlot)
         addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
         draft = ""
         onCommand(value)
     }
-    LaunchedEffect(response) {
-        if (response.isNotBlank() && response != lastResponse) {
+    LaunchedEffect(response, streamingAssistantTime) {
+        if (streamingAssistantTime != 0L && response.isNotBlank() && response != lastResponse) {
             lastResponse = response
-            if (messages.lastOrNull()?.role == "user") {
-                val next = messages + UiMessage("assistant", response, System.currentTimeMillis())
-                addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
+            val next = messages.map { message ->
+                if (message.role == "assistant" && message.time == streamingAssistantTime) message.copy(text = response)
+                else message
             }
+            addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
+        }
+    }
+    LaunchedEffect(taskRunning) {
+        if (!taskRunning && streamingAssistantTime != 0L) {
+            streamingAssistantTime = 0L
         }
     }
     val useDarkTheme = when (theme) {
@@ -329,29 +340,14 @@ fun AssistantHome(
                             if (isListening) "Говори, я слушаю..." else "Нажми, чтобы сказать команду",
                             color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp, bottom = 8.dp)
                         )
-                        Row(
-                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Triple("chat", Icons.Default.Chat, "Чат"),
-                                Triple("history", Icons.Default.History, "История")
-                            ).forEach { (route, icon, label) ->
-                                TextButton(
-                                    onClick = { page = route },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(vertical = 5.dp)
-                                ) {
-                                    Icon(icon, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(label, fontSize = 11.sp)
-                                }
-                            }
-                        }
+
                     }
                 }
                 "chat" -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+                    Column(
+                        Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         AnimatedVisibility(showMore) {
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(UiCard), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 TextButton(onClick = { showMore = false; showClear = true }) { Text("Очистить") }
@@ -359,28 +355,64 @@ fun AssistantHome(
                                 TextButton(onClick = { showMore = false; page = "settings"; settingsPage = "root" }) { Text("Настройки") }
                             }
                         }
-                        if (messages.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.AutoAwesome, null, tint = UiBlue, modifier = Modifier.size(42.dp)); Text("Начнём диалог", color = fg, fontSize = 18.sp); Text("Напиши сообщение или переключись на голос.", color = muted, fontSize = 12.sp) }
-                        } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            items(messages) { m ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
-                                    Column(
-                                        Modifier.widthIn(max = 330.dp).animateContentSize(spring(stiffness = 420f))
-                                            .clip(RoundedCornerShape(15.dp))
-                                            .background(if (m.role == "user") Color(0xFF17477D) else Color(0xCC14243B))
-                                            .border(1.dp, if (m.role == "user") Color(0x665DAAFF) else Color(0x334D9FFF), RoundedCornerShape(15.dp))
-                                            .then(rememberVixGlass(15.dp)).padding(horizontal = 11.dp, vertical = 9.dp)
-                                    ) {
-                                        Text(m.text, color = fg, fontSize = 13.sp, lineHeight = 18.sp)
-                                        Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
+                        if (messages.isEmpty()) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.AutoAwesome, null, tint = UiBlue, modifier = Modifier.size(42.dp))
+                                    Text("Начнём диалог", color = fg, fontSize = 18.sp)
+                                    Text("Напиши сообщение или переключись на голос.", color = muted, fontSize = 12.sp)
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                Modifier.weight(1f).fillMaxWidth(),
+                                contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(messages, key = { it.time }) { m ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
+                                        Column(
+                                            Modifier.fillMaxWidth(0.88f).animateContentSize(spring(stiffness = 420f))
+                                                .clip(RoundedCornerShape(17.dp))
+                                                .background(if (m.role == "user") Color(0xFF17477D) else Color(0xCC14243B))
+                                                .border(1.dp, if (m.role == "user") Color(0x665DAAFF) else Color(0x334D9FFF), RoundedCornerShape(17.dp))
+                                                .then(rememberVixGlass(17.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
+                                        ) {
+                                            if (m.text.isBlank() && taskRunning && m.role == "assistant") {
+                                                Text("${assistantName} формирует ответ…", color = muted, fontSize = 13.sp)
+                                            } else {
+                                                Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 21.sp)
+                                            }
+                                            Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 6.dp))
+                                        }
                                     }
                                 }
                             }
-                            if (taskRunning) item { Text("${assistantName} выполняет запрос…", color = UiBlue, fontSize = 12.sp) }
                         }
-                        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).clip(RoundedCornerShape(18.dp)).background(UiCard).border(1.dp, Color(0x554D9FFF), RoundedCornerShape(18.dp)).then(rememberVixGlass(18.dp)).imePadding().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted) }
-                            BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 5.dp), textStyle = TextStyle(color = fg, fontSize = 14.sp), decorationBox = { inner -> if (draft.isEmpty()) Text("Сообщение ${assistantName}…", color = muted); inner() })
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                .heightIn(min = 54.dp, max = 116.dp)
+                                .clip(RoundedCornerShape(20.dp)).background(UiCard)
+                                .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(20.dp))
+                                .then(rememberVixGlass(20.dp)).padding(horizontal = 6.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
+                                Icon(Icons.Default.AttachFile, "Прикрепить файл", tint = muted)
+                            }
+                            BasicTextField(
+                                value = draft,
+                                onValueChange = { draft = it },
+                                modifier = Modifier.weight(1f).padding(horizontal = 7.dp),
+                                textStyle = TextStyle(color = fg, fontSize = 15.sp, lineHeight = 20.sp),
+                                maxLines = 4,
+                                decorationBox = { inner ->
+                                    Box(Modifier.fillMaxWidth()) {
+                                        if (draft.isEmpty()) Text("Сообщение ${assistantName}…", color = muted, fontSize = 14.sp)
+                                        inner()
+                                    }
+                                }
+                            )
                             IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
                             IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = UiBlue) }
                         }
