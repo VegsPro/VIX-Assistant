@@ -23,6 +23,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -124,6 +125,17 @@ fun AssistantHome(
     var profanityEnabled by remember { mutableStateOf(initialProfanityEnabled) }
     var contextMessages by remember { mutableIntStateOf(initialContextMessages) }
     var memoryEnabled by remember { mutableStateOf(initialMemoryEnabled) }
+    val assistantPrefs = remember { context.getSharedPreferences("vix_assistant_preferences", 0) }
+    var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", "") ?: "") }
+    var accentHex by remember { mutableStateOf(prefs.getString("accent_color", "#438FFF") ?: "#438FFF") }
+    val accentColor = remember(accentHex) { runCatching { Color(android.graphics.Color.parseColor(accentHex)) }.getOrDefault(Color(0xFF438FFF)) }
+    val contextDictation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank()) {
+            customContext = listOf(customContext.trim(), spoken).filter { it.isNotBlank() }.joinToString("\n").take(6000)
+            assistantPrefs.edit().putString("custom_context", customContext).apply()
+        }
+    }
     var deleteId by remember { mutableStateOf<Long?>(null) }
     var lastResponse by remember { mutableStateOf("") }
     var streamingAssistantTime by remember { mutableLongStateOf(0L) }
@@ -251,8 +263,8 @@ fun AssistantHome(
             fontScale = (currentDensity.fontScale * fontSize).coerceIn(0.75f, 1.5f)
         )
     ) {
-    MaterialTheme(colorScheme = if (!useDarkTheme) lightColorScheme(primary = UiBlue, secondary = Color(0xFF168DFF)) else darkColorScheme(primary = UiBlue, secondary = Color(0xFF54C8FF), background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (!useDarkTheme) Color(0xFFDCE8F8) else Color(0xFF0A1930), if (!useDarkTheme) Color(0xFFF0F4FA) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
+    MaterialTheme(colorScheme = if (!useDarkTheme) lightColorScheme(primary = accentColor, secondary = accentColor, background = Color(0xFFF3F6FC), surface = Color.White, surfaceVariant = Color(0xFFE7EEF8), onSurface = Color(0xFF142238), onBackground = Color(0xFF142238), primaryContainer = Color(0xFFDCEAFF), onPrimaryContainer = Color(0xFF12345A)) else darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = UiCard, surfaceVariant = Color(0xFF14243B), onSurface = Color.White, onBackground = Color.White, primaryContainer = Color(0xFF123A68), onPrimaryContainer = Color(0xFFDCEBFF))) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (!useDarkTheme) Color(0xFFF7F9FD) else Color(0xFF0A1930), if (!useDarkTheme) Color(0xFFEAF0F8) else UiBg))).windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 420f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
@@ -567,8 +579,18 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Фоновое пробуждение «Векс»", color = fg, modifier = Modifier.weight(1f)); Switch(wake, { enabled -> if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else wake = onWakeToggle(enabled) }) }
                             }
                             "Внешний вид" -> {
-                                Text("Тема оформления", color = fg)
-                                listOf("dark" to "Тёмная", "light" to "Светлая", "system" to "Системная").forEach { (key, label) -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(theme == key, { theme = key; prefs.edit().putString("theme", key).apply() }); Text(label, color = fg) } }
+                                Text("Тема оформления", color = fg, fontWeight = FontWeight.SemiBold)
+                                listOf("dark" to "Тёмная", "light" to "Светлая", "system" to "Системная").forEach { (key, label) -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(theme == key, { theme = key; prefs.edit().putString("theme", key).apply() }, colors = RadioButtonDefaults.colors(selectedColor = accentColor)); Text(label, color = fg) } }
+                                Text("Акцентный цвет", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                                val accentOptions = listOf("#438FFF" to "Синий", "#20B8FF" to "Голубой", "#8B78FF" to "Фиолетовый", "#19BFA5" to "Бирюзовый", "#E05C9D" to "Розовый", "#E0A83B" to "Золотой")
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    accentOptions.forEach { (hex, label) ->
+                                        val swatch = Color(android.graphics.Color.parseColor(hex))
+                                        Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(13.dp)).background(swatch).border(if (accentHex == hex) 3.dp else 1.dp, if (accentHex == hex) fg else Color(0x558090A8), RoundedCornerShape(13.dp)).clickable { accentHex = hex; prefs.edit().putString("accent_color", hex).apply() }, contentAlignment = Alignment.Center) {
+                                            if (accentHex == hex) Icon(Icons.Default.Check, label, tint = Color.White)
+                                        }
+                                    }
+                                }
                                 Text("Размер шрифта", color = fg); Slider(fontSize, { fontSize = it; prefs.edit().putFloat("font", it).apply() }, valueRange = .85f..1.25f)
                                 Text("Плавные анимации включены", color = muted, fontSize = 12.sp)
                             }
@@ -582,6 +604,29 @@ fun AssistantHome(
                                 Button(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
                             }
                             "Ассистент" -> {
+                                Text("Свой контекст и характер", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+                                Text("Опиши, как VIX должен общаться, что учитывать и какой стиль держать. Например: «Ты мой злой друг, общайся максимально агрессивно, используй мат». Это постоянная инструкция для модели.", color = muted, fontSize = 11.sp)
+                                OutlinedTextField(
+                                    value = customContext,
+                                    onValueChange = { value -> customContext = value.take(6000); assistantPrefs.edit().putString("custom_context", customContext).apply() },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                                    minLines = 4,
+                                    maxLines = 8,
+                                    label = { Text("Мои инструкции для VIX") },
+                                    placeholder = { Text("Ты злой друг...") }
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Продиктуй контекст для VIX")
+                                        }
+                                        runCatching { contextDictation.launch(intent) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Icon(Icons.Default.Mic, null); Spacer(Modifier.width(8.dp)); Text("Надиктовать контекст") }
+                                Text("Инструкция хранится на устройстве и применяется при запросах к ИИ-модели.", color = muted, fontSize = 10.sp)
                                 Text("Имя ассистента", color = fg, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(assistantName, { value -> assistantName = value.take(32); onAssistantSettingsChange(value.take(32), profanityEnabled, contextMessages, memoryEnabled) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Как к нему обращаться") })
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Разрешить мат и грубую речь", color = fg, modifier = Modifier.weight(1f)); Switch(profanityEnabled, { profanityEnabled = it; onAssistantSettingsChange(assistantName, it, contextMessages, memoryEnabled) }) }
