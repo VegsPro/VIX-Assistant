@@ -94,7 +94,6 @@ import java.util.Locale
 
 private val UiBg = Color(0xFF050A13)
 private val UiMuted = Color(0xFF91A6C5)
-private val LocalVixSky = staticCompositionLocalOf<Sky?> { null }
 
 private data class UiMessage(val role: String, val text: String, val time: Long)
 private data class UiConversation(val id: Long, val title: String, val updated: Long, val messages: List<UiMessage>)
@@ -316,11 +315,9 @@ fun AssistantHome(
     val accentBorder = accentColor.copy(alpha = 0.30f)
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
-    val sky = rememberSky()
     val latestError = agentLog.lastOrNull { it.startsWith("FAILED:") || it.startsWith("BLOCKED:") }
     var dismissedError by remember { mutableStateOf<String?>(null) }
     CompositionLocalProvider(
-        LocalVixSky provides sky,
         LocalDensity provides Density(
             density = currentDensity.density,
             fontScale = (currentDensity.fontScale * fontSize).coerceIn(0.75f, 1.5f)
@@ -328,7 +325,7 @@ fun AssistantHome(
     ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = accentPanel, onSurface = fg, onBackground = fg, primaryContainer = accentPanelStrong, onPrimaryContainer = fg)) {
         Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().sky(sky).background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Color(0xFF080E18), Color(0xFF070B14), Color(0xFF05080F))))) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Color(0xFF080E18), Color(0xFF070B14), Color(0xFF05080F))))) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 drawCircle(
                     brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.24f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
@@ -351,7 +348,7 @@ fun AssistantHome(
                         Text("VIX ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
                     }
                     if (page == "chat") IconButton(onClick = { showMore = !showMore }) { Icon(Icons.Default.MoreVert, null, tint = fg) }
-                    if (page == "profile") IconButton(onClick = { showProfileSettings = true }, modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.045f))) { Icon(Icons.Default.Settings, "Настройки профиля", tint = muted, modifier = Modifier.size(18.dp)) }
+
                     if (page == "history") TextButton(onClick = { startNew() }) { Icon(Icons.Default.Add, null); Text("Новый") }
                 }
             }
@@ -824,8 +821,12 @@ fun AssistantHome(
                 else -> {
                     val count = history.size
                     val totalMessages = history.sumOf { it.messages.size }
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(12.dp))
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { showProfileSettings = true }, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))) { Icon(Icons.Default.ManageAccounts, "Настройки профиля", tint = fg) }
+                            OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Default.Tune, null); Spacer(Modifier.width(6.dp)); Text("Общие настройки") }
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Box(contentAlignment = Alignment.Center) {
                             Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF172233)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape).then(rememberVixGlass(56.dp)), contentAlignment = Alignment.Center) {
                                 val avatarBitmap = remember(profileAvatarUri) {
@@ -848,6 +849,31 @@ fun AssistantHome(
                     }
                 }
             }
+            }
+            if (showProfileSettings) {
+                AlertDialog(
+                    onDismissRequest = { showProfileSettings = false },
+                    containerColor = Color(0xFF111A28),
+                    title = { Text("Настройки профиля", color = fg) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = profileName,
+                                onValueChange = { value -> profileName = value.take(48); prefs.edit().putString("profile_name", profileName).apply() },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Имя профиля") }
+                            )
+                            OutlinedButton(onClick = { profileAvatarPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.Image, null); Spacer(Modifier.width(8.dp)); Text("Изменить фотографию профиля")
+                            }
+                            if (profileAvatarUri != null) OutlinedButton(onClick = { profileAvatarUri = null; prefs.edit().remove("profile_avatar_uri").apply() }, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Default.DeleteOutline, null); Spacer(Modifier.width(8.dp)); Text("Убрать фотографию")
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showProfileSettings = false }) { Text("Готово") } }
+                )
             }
             val keyboardVisible = WindowInsets.ime.getBottom(currentDensity) > 0
             if (page != "settings" && !(page == "chat" && keyboardVisible)) {
@@ -1065,31 +1091,8 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 }
 @Composable
 private fun rememberVixGlass(cornerRadius: Dp): Modifier {
-    var measured by remember { mutableStateOf(IntSize.Zero) }
-    val density = LocalContext.current.resources.displayMetrics.density
-    val sky = LocalVixSky.current
-    val shape = RoundedCornerShape(cornerRadius)
-    val glass = if (measured.width > 0 && measured.height > 0) {
-        Modifier.liquidGlass(
-            lensCenter = Offset(measured.width / 2f, measured.height / 2f),
-            lensSize = Size(measured.width.toFloat(), measured.height.toFloat()),
-            cornerRadius = cornerRadius.value * density,
-            refraction = 0.075f,
-            curve = 0.12f,
-            dispersion = 0.004f,
-            saturation = 1.04f,
-            contrast = 1.015f,
-            tint = Color.White.copy(alpha = 0.025f),
-            edge = 0.18f
-        )
-    } else Modifier
-    val backdrop = if (sky != null) Modifier.cloudy(
-        sky = sky,
-        radius = 24,
-        tint = Color.White.copy(alpha = 0.025f),
-        shape = shape
-    ) else Modifier
-    return Modifier.clip(shape).onSizeChanged { measured = it }.then(backdrop).then(glass)
+    // Deliberately no blur, refraction or backdrop sampling. Keep only a clean rounded clip.
+    return Modifier.clip(RoundedCornerShape(cornerRadius))
 }
 
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
