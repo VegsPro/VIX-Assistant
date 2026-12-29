@@ -127,22 +127,24 @@ class WakeWordService : Service() {
                                 val directResult = runBackgroundAppCommand(phrase)
                                 if (directResult != null) showWakeNotification(phrase, directResult, true)
                                 else showWakeNotification(phrase)
-                            } else val configuredName = AssistantPreferencesStore(this@WakeWordService).assistantName
-                            if (WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
-                                val command = WakePhraseParser.extractCommand(phrase, configuredName)
-                                if (command.isNullOrBlank()) {
-                                    awaitingFollowUpCommand = true
-                                    followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-                                    speakAndResume("Да, слушаю.")
-                                    return
+                            } else {
+                                val configuredName = AssistantPreferencesStore(this@WakeWordService).assistantName
+                                if (WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
+                                    val command = WakePhraseParser.extractCommand(phrase, configuredName)
+                                    if (command.isNullOrBlank()) {
+                                        awaitingFollowUpCommand = true
+                                        followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+                                        speakAndResume("Да, слушаю.")
+                                        return
+                                    } else {
+                                        awaitingFollowUpCommand = false
+                                        val directResult = runBackgroundAppCommand(command)
+                                        if (directResult != null) showWakeNotification(phrase, directResult, true)
+                                        else showWakeNotification(phrase)
+                                    }
                                 } else {
                                     awaitingFollowUpCommand = false
-                                    val directResult = runBackgroundAppCommand(command)
-                                    if (directResult != null) showWakeNotification(phrase, directResult, true)
-                                    else showWakeNotification(phrase)
                                 }
-                            } else {
-                                awaitingFollowUpCommand = false
                             }
                         }
                         scheduleRestart(350)
