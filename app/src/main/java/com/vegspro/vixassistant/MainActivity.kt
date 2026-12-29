@@ -586,7 +586,7 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         recognitionRequested = true
         statusText = "Можешь перебить VIX голосом..."
-        localSpeechEngine.startListening()
+        if (speechRecognitionSettingsStore.sttModelId == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) startSystemRussianListening() else localSpeechEngine.startListening()
     }
 
     private fun normalizeSpeech(value: String): String =
