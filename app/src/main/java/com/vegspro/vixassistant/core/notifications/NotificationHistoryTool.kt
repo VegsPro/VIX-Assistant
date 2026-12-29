@@ -10,6 +10,7 @@ import java.util.Locale
 class NotificationHistoryTool(private val store: NotificationHistoryStore) : AssistantTool {
     override val id: String = "android.notifications"
     override fun isAvailable(): Boolean = VixNotificationListenerService.isConnected()
+    override val requiredPermission: String? get() = if (isAvailable()) null else "notification_access"
 
     override fun canRetry(input: String): Boolean = isAvailable()
 
