@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import audio.soniqo.speech.ModelManager
 import audio.soniqo.speech.SttBackend
 import audio.soniqo.speech.SttModel
