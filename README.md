@@ -1,6 +1,6 @@
 # VIX Assistant
 
-## VIX Assistant 0.17.0
+## VIX Assistant 0.18.0
 
 The offline Android assistant is addressed as **«Векс»**.
 
@@ -15,7 +15,7 @@ The offline Android assistant is addressed as **«Векс»**.
 - Agent execution core with registered tools, step progress, bounded plans, cancellation between tool steps, approval prompts and post-action checks.
 - Persistent command scenarios: create and edit chains in Settings or dictate them with «Запиши новый сценарий …», then execute them with «Запусти сценарий …». Steps run sequentially, support timed pauses and stop on unsupported steps.
 - Animated Android permission sheet for missing microphone, camera, Accessibility and Notification Access permissions. After a special access is enabled, VIX automatically retries the pending command.
-- Unified dark blue gradient background across all screens, with softened rounded glass panels and reduced liquid-glass refraction. Profile name and avatar are edited in a separate dialog.
+- Unified dark blue gradient background across all screens, with fully opaque dark panels and subtle light outlines. All glass and refraction effects have been removed. Profile name and avatar are edited in a separate dialog. The profile screen has a dedicated settings button at the upper left and general settings at the upper right. The supplied VIX mascot is used as the adaptive launcher icon with a legacy fallback for older launchers.
 - Local conversation memory with a clear-memory control. Voice-recognized user turns and assistant replies can be saved into the active text chat; this can be disabled in Privacy settings. When a cloud model is selected, recent context is sent to that provider.
 - Completed action traces are kept in conversation memory so the planner can use recent actions when the user asks to undo or reverse a change.
 - OpenRouter API-key setup can be opened in an embedded in-app browser from model settings.

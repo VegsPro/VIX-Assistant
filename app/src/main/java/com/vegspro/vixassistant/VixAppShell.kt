@@ -300,9 +300,9 @@ fun AssistantHome(
     val useDarkTheme = true
     val fg = Color.White
     val muted = UiMuted
-    val cardSurface = Color(0xFF152131).copy(alpha = 0.60f)
-    val accentPanel = accentColor.copy(alpha = 0.045f).compositeOver(Color(0xFF111820))
-    val accentPanelStrong = Color(0xFF151D28).copy(alpha = 0.78f)
+    val cardSurface = Color(0xFF151F2E)
+    val accentPanel = Color(0xFF19283A)
+    val accentPanelStrong = Color(0xFF1D2D42)
     val accentBorder = accentColor.copy(alpha = 0.30f)
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
@@ -520,7 +520,7 @@ fun AssistantHome(
                                                 .clip(RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
                                                 .background(if (m.role == "user") accentPanelStrong else cardSurface)
                                                 .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
-                                                .then(rememberVixGlass(20.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
+                                                .padding(horizontal = 14.dp, vertical = 11.dp)
                                         ) {
                                             if (m.text.isBlank() && taskRunning && m.role == "assistant") {
                                                 Text("${assistantName} формирует ответ…", color = muted, fontSize = 13.sp)
@@ -538,7 +538,7 @@ fun AssistantHome(
                                 .heightIn(min = 54.dp, max = 116.dp)
                                 .clip(RoundedCornerShape(20.dp)).background(cardSurface)
                                 .border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp))
-                                .then(rememberVixGlass(20.dp)).padding(horizontal = 6.dp, vertical = 5.dp),
+                                .padding(horizontal = 6.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
@@ -597,15 +597,12 @@ fun AssistantHome(
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
                             val settingsEntries = listOf(
-                                Triple("Глобальные", Icons.Default.Tune, "Внешний вид, уведомления и приватность"),
-                                Triple("Голос", Icons.Default.Mic, "Распознавание, голос, сигналы и пробуждение"),
-                                Triple("Параметры ассистента", Icons.Default.SmartToy, "Имя, характер, память и контекст"),
-                                Triple("ИИ и автономность", Icons.Default.Memory, "Провайдеры, модели, инструменты и разрешения"),
-                                Triple("Сценарии", Icons.Default.AccountTree, "Сохранённые последовательности действий"),
-                                Triple("О приложении", Icons.Default.Info, "Версия, сведения и лицензии")
+                                Triple("Глобальные", Icons.Default.Tune, "Внешний вид, уведомления, приватность и данные"),
+                                Triple("Ассистент", Icons.Default.SmartToy, "Голос, имя, память, модели и автономность"),
+                                Triple("О приложении", Icons.Default.Info, "Версия, сведения, разрешения и лицензии")
                             )
                             settingsEntries.forEach { (label, icon, description) ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { settingsPage = if (label == "Ассистент") "Настройки ассистента" else label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -628,7 +625,7 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
                                 listOf("Голос", "Параметры ассистента", "Сценарии", "ИИ и автономность").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).then(rememberVixGlass(20.dp)).clickable { settingsPage = label }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { settingsPage = label }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
                                     }
@@ -797,7 +794,7 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.17.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.18.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientOutlinedButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -815,12 +812,12 @@ fun AssistantHome(
                     val totalMessages = history.sumOf { it.messages.size }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { showProfileSettings = true }, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))) { Icon(Icons.Default.ManageAccounts, "Настройки профиля", tint = fg) }
+                            IconButton(onClick = { showProfileSettings = true }, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))) { Icon(Icons.Default.Settings, "Настройки профиля", tint = fg) }
                             OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Default.Tune, null); Spacer(Modifier.width(6.dp)); Text("Общие настройки") }
                         }
                         Spacer(Modifier.height(8.dp))
                         Box(contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF172233)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape).then(rememberVixGlass(56.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF172233)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape), contentAlignment = Alignment.Center) {
                                 val avatarBitmap = remember(profileAvatarUri) {
                                     profileAvatarUri?.let { uri -> runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
                                 }
@@ -837,7 +834,7 @@ fun AssistantHome(
                             MetricCard(label = "Сообщения", value = totalMessages.toString(), modifier = Modifier.weight(1f))
                         }
                         OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("История диалогов") }
-                        Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.17.0", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.18.0", color = muted, fontSize = 10.sp)
                     }
                 }
             }
@@ -874,7 +871,7 @@ fun AssistantHome(
                         .clip(RoundedCornerShape(24.dp))
                         .background(if (useDarkTheme) cardSurface else cardSurface)
                         .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
-                        .then(rememberVixGlass(24.dp))
+                        
                         .padding(horizontal = 7.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1030,7 +1027,7 @@ private fun GlassmorphismCard(title: String, subtitle: String, modifier: Modifie
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-            .then(rememberVixGlass(16.dp)).padding(12.dp)
+            .padding(12.dp)
     ) {
         Text(title, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Text(subtitle, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 5.dp))
@@ -1058,7 +1055,7 @@ private fun PrimaryGradientOutlinedButton(text: String, onClick: () -> Unit, mod
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF172233).copy(alpha = 0.78f))
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
-            .then(rememberVixGlass(16.dp))
+            
             .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1071,7 +1068,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-            .then(rememberVixGlass(14.dp)).padding(horizontal = 11.dp, vertical = 10.dp)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
     ) {
         Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(label, color = UiMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
@@ -1079,13 +1076,9 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).then(rememberVixGlass(16.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
-@Composable
-private fun rememberVixGlass(cornerRadius: Dp): Modifier {
-    // Deliberately no blur, refraction or backdrop sampling. Keep only a clean rounded clip.
-    return Modifier.clip(RoundedCornerShape(cornerRadius))
-}
+
 
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
     val root = JSONArray(prefs.getString("history_json", "[]"))
