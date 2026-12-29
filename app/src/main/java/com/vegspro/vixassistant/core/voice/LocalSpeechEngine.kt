@@ -51,15 +51,18 @@ class LocalSpeechEngine(
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
     @Volatile private var noiseSuppressor: NoiseSuppressor? = null
     @Volatile private var recording = false
+    @Volatile private var startRequested = false
     @Volatile private var pipelineStarted = false
     private var eventJob: Job? = null
     private var captureJob: Job? = null
 
     fun startListening() {
+        startRequested = true
         if (recording || !loading.compareAndSet(false, true)) return
         captureJob = scope.launch {
             try {
                 ensurePipeline()
+                if (!startRequested) return@launch
                 val activePipeline = pipeline ?: error("Локальный речевой движок не инициализирован")
                 val minBytes = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT
@@ -75,6 +78,10 @@ class LocalSpeechEngine(
                 check(record.state == AudioRecord.STATE_INITIALIZED) {
                     record.release()
                     "Не удалось открыть микрофон для локального распознавания"
+                }
+                if (!startRequested) {
+                    record.release()
+                    return@launch
                 }
                 recorder = record
                 if (AcousticEchoCanceler.isAvailable()) {
@@ -176,6 +183,7 @@ class LocalSpeechEngine(
     }
 
     fun stopListening() {
+        startRequested = false
         recording = false
         recorder?.let { record ->
             runCatching { if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop() }
