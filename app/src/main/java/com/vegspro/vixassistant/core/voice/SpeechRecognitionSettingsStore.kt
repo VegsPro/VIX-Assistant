@@ -7,10 +7,15 @@ import audio.soniqo.speech.SttModel
 class SpeechRecognitionSettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("vix_speech_preferences", Context.MODE_PRIVATE)
 
+    companion object { const val ANDROID_RUSSIAN = "ANDROID_RUSSIAN" }
+
+    var sttModelId: String
+        get() = prefs.getString("stt_model_id", prefs.getString("stt_model", SttModel.PARAKEET_EOU.name)) ?: SttModel.PARAKEET_EOU.name
+        set(value) { prefs.edit().putString("stt_model_id", value).apply() }
+
     var sttModel: SttModel
-        get() = runCatching { SttModel.valueOf(prefs.getString("stt_model", SttModel.PARAKEET_EOU.name) ?: SttModel.PARAKEET_EOU.name) }
-            .getOrDefault(SttModel.PARAKEET_EOU)
-        set(value) { prefs.edit().putString("stt_model", value.name).apply() }
+        get() = runCatching { SttModel.valueOf(sttModelId) }.getOrDefault(SttModel.PARAKEET_EOU)
+        set(value) { prefs.edit().putString("stt_model", value.name).putString("stt_model_id", value.name).apply() }
 
     var cloudEnabled: Boolean
         get() = prefs.getBoolean("cloud_enabled", false)
