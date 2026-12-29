@@ -160,6 +160,11 @@ fun AssistantHome(
         }
     }
     LaunchedEffect(Unit) { prefs.edit().putString("theme", "dark").apply() }
+    LaunchedEffect(page, settingsPage) {
+        if (page == "settings" && settingsPage == "Параметры ассистента") {
+            weatherLocation = assistantPrefs.getString("weather_location", "") ?: ""
+        }
+    }
     var voice by remember { mutableStateOf(prefs.getString("voice", "Системный") ?: "Системный") }
     var speed by remember { mutableFloatStateOf(prefs.getFloat("speed", 1f)) }
     var fontSize by remember { mutableFloatStateOf(prefs.getFloat("font", 1f)) }
@@ -660,7 +665,7 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.10.1 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.14.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -702,7 +707,7 @@ fun AssistantHome(
                             OutlinedButton(onClick = { page = "history" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("История") }
                         }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
-                        Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.11.0", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.14.0", color = muted, fontSize = 10.sp)
                     }
                 }
             }
