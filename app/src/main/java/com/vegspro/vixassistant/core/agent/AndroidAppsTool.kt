@@ -7,29 +7,42 @@ import android.os.Build
 import com.vegspro.vixassistant.core.accessibility.VixAccessibilityService
 import org.json.JSONObject
 
-/** User-directed app discovery and launching. Android does not permit third-party apps to force-stop peers. */
+/** Finds and launches installed launchable apps using fuzzy label matching. */
 class AndroidAppsTool(private val context: Context) : AssistantTool {
     override val id = "android.apps"
     override fun isAvailable() = true
+
     @Suppress("DEPRECATION")
     override fun execute(input: String): ToolResult = runCatching {
         val request = JSONObject(input)
         val pm = context.packageManager
-        val apps = if (Build.VERSION.SDK_INT >= 33) pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L)) else pm.getInstalledApplications(0)
+        val apps = if (Build.VERSION.SDK_INT >= 33)
+            pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+        else pm.getInstalledApplications(0)
         when (request.optString("operation")) {
-            "list" -> ToolResult(true, apps.filter { it.packageName != context.packageName }.map { pm.getApplicationLabel(it).toString() to it.packageName }.sortedBy { it.first.lowercase() }.take(300).joinToString("\n") { "${it.first} | ${it.second}" }.ifBlank { "Установленные приложения не найдены." })
-            "launch" -> {
+            "list" -> {
+                val count = apps.count { it.packageName != context.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
+                ToolResult(true, "Доступно $count установленных приложений. Ищу нужное по названию автоматически.")
+            }
+            "find", "launch" -> {
                 val query = request.getString("app").trim()
-                val match = apps.firstOrNull { it.packageName.equals(query,true) || pm.getApplicationLabel(it).toString().equals(query,true) || pm.getApplicationLabel(it).toString().contains(query,true) } ?: error("Не нашёл установленное приложение «$query».")
-                val intent = pm.getLaunchIntentForPackage(match.packageName) ?: error("У приложения нет доступного экрана запуска.")
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
-                ToolResult(true, "Открываю ${pm.getApplicationLabel(match)}.")
+                val candidates = apps.mapNotNull { info ->
+                    if (pm.getLaunchIntentForPackage(info.packageName) == null) null
+                    else Candidate(pm.getApplicationLabel(info).toString(), info.packageName)
+                }
+                val match = bestMatch(query, candidates) ?: error("Не нашёл приложение, похожее на «$query».")
+                if (request.optString("operation") == "find") {
+                    ToolResult(true, "Нашёл приложение «${match.label}».")
+                } else {
+                    val intent = pm.getLaunchIntentForPackage(match.packageName)
+                        ?: error("У приложения нет доступного экрана запуска.")
+                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    ToolResult(true, "Открываю ${match.label}.")
+                }
             }
             "vix" -> {
                 val intent = pm.getLaunchIntentForPackage(context.packageName) ?: error("Не удалось открыть VIX.")
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                context.startActivity(intent)
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 ToolResult(true, "Возвращаюсь в VIX Assistant.")
             }
             "home" -> {
@@ -37,11 +50,55 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
                 ToolResult(true, "Возвращаюсь на главный экран Android.")
             }
             "back" -> {
-                val service = VixAccessibilityService.instance() ?: error("Включи службу специальных возможностей VIX для команды «Назад».")
+                val service = VixAccessibilityService.instance() ?: error("Для системной команды «Назад» включи службу доступности VIX.")
                 require(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
                 ToolResult(true, "Выполнен переход назад.")
             }
-            else -> ToolResult(false, "Поддерживаются list, launch, vix, home и back.")
+            else -> ToolResult(false, "Неизвестная операция приложения.")
         }
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось выполнить действие с приложением.") }
+
+    private data class Candidate(val label: String, val packageName: String)
+
+    private fun bestMatch(query: String, candidates: List<Candidate>): Candidate? {
+        val q = normalize(query)
+        if (q.isBlank()) return null
+        return candidates.map { candidate ->
+            val label = normalize(candidate.label)
+            val packageName = normalize(candidate.packageName.substringAfterLast('.'))
+            val score = when {
+                label == q || packageName == q -> 100
+                label.startsWith(q) || q.startsWith(label) -> 90
+                label.contains(q) || q.contains(label) -> 82
+                else -> {
+                    val tokenScore = candidate.label.lowercase().split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+                        .maxOfOrNull { token ->
+                            val t = normalize(token)
+                            if (t.isBlank()) 0 else if (t.startsWith(q) || q.startsWith(t)) 76
+                            else 68 - levenshtein(t, q).coerceAtMost(12) * 5
+                        } ?: 0
+                    val distance = levenshtein(label, q)
+                    maxOf(tokenScore, 68 - distance.coerceAtMost(14) * 4)
+                }
+            }
+            candidate to score
+        }.maxByOrNull { it.second }?.takeIf { it.second >= 48 }?.first
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase().replace("ё", "е").replace(Regex("[^\\\\p{L}\\\\p{N}]"), "")
+
+    private fun levenshtein(a: String, b: String): Int {
+        var previous = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            val current = IntArray(b.length + 1)
+            current[0] = i + 1
+            for (j in b.indices) current[j + 1] = minOf(
+                current[j] + 1, previous[j + 1] + 1,
+                previous[j] + if (a[i] == b[j]) 0 else 1
+            )
+            previous = current
+        }
+        return previous[b.length]
+    }
 }
