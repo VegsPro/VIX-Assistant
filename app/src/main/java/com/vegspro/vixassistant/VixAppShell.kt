@@ -300,9 +300,9 @@ fun AssistantHome(
     val useDarkTheme = true
     val fg = Color.White
     val muted = UiMuted
-    val cardSurface = Color(0xFF152131).copy(alpha = 0.60f)
-    val accentPanel = accentColor.copy(alpha = 0.045f).compositeOver(Color(0xFF111820))
-    val accentPanelStrong = Color(0xFF151D28).copy(alpha = 0.78f)
+    val cardSurface = Color(0xFF151F2E)
+    val accentPanel = Color(0xFF19283A)
+    val accentPanelStrong = Color(0xFF1D2D42)
     val accentBorder = accentColor.copy(alpha = 0.30f)
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
@@ -1081,11 +1081,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 @Composable private fun ProfileStat(label: String, value: String, modifier: Modifier, fg: Color, muted: Color) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(value, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold); Text(label, color = muted, fontSize = 9.sp) }
 }
-@Composable
-private fun rememberVixGlass(cornerRadius: Dp): Modifier {
-    // Deliberately no blur, refraction or backdrop sampling. Keep only a clean rounded clip.
-    return Modifier.clip(RoundedCornerShape(cornerRadius))
-}
+
 
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
     val root = JSONArray(prefs.getString("history_json", "[]"))
