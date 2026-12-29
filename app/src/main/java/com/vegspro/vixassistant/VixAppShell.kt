@@ -37,6 +37,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -165,10 +166,18 @@ fun AssistantHome(
                     pendingImageDataUrl = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
                     draft = "Посмотри изображение: $label"
                 } else if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml")) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(262145) } ?: error("Не удалось прочитать файл.")
-                    require(bytes.size <= 262144) { "Текстовый файл больше 256 КБ." }
+                    val output = java.io.ByteArrayOutputStream()
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            require(output.size() <= 262144) { "Текстовый файл больше 256 КБ." }
+                        }
+                    } ?: error("Не удалось прочитать файл.")
                     pendingImageDataUrl = null
-                    draft = "Прочитай и проанализируй файл $label:\\n\\n" + bytes.toString(Charsets.UTF_8)
+                    draft = "Прочитай и проанализируй файл $label:\n\n" + output.toString(Charsets.UTF_8.name())
                 } else {
                     error("Пока поддерживаются изображения и текстовые файлы. PDF и офисные документы требуют отдельного просмотрщика.")
                 }
@@ -205,7 +214,7 @@ fun AssistantHome(
         draft = ""
         val image = pendingImageDataUrl
         pendingImageDataUrl = null
-        onCommand(if (image != null) "$value\\n[VIX_IMAGE_DATA:$image]" else value)
+        onCommand(if (image != null) "$value\n[VIX_IMAGE_DATA:$image]" else value)
     }
     LaunchedEffect(response, streamingAssistantTime) {
         if (streamingAssistantTime != 0L && response.isNotBlank() && response != lastResponse) {
