@@ -127,7 +127,7 @@ class AssistantEngine(
                 return rememberAnswer("Выполнение сценария «${scenario.name}» остановлено.")
             }
             val step = scenario.steps[index]
-            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
             val result = if (pause != null) {
                 val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
                 Thread.sleep(seconds * 1000L)
