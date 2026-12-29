@@ -92,7 +92,7 @@ class WorkspaceManager(private val context: Context) {
                 if (child.isDirectory && visited < 500) queue.add(child to relative)
             }
         }
-        return found.joinToString("\\n").ifBlank { "Совпадений не найдено." }
+        return found.joinToString("\n").ifBlank { "Совпадений не найдено." }
     }
 
     private fun safeName(value: String): String {
