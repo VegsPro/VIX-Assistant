@@ -524,10 +524,21 @@ class MainActivity : ComponentActivity() {
         taskExecutor.execute {
             val answer = runCatching { engine.run(command) }.getOrElse { "Ошибка агента: " + (it.message ?: "неизвестная ошибка") }
             runOnUiThread {
-                responseText = answer
+                val requiredPermission = when {
+                    answer.contains("Требуется разрешение: accessibility", true) -> "accessibility"
+                    answer.contains("Требуется разрешение: notification_access", true) -> "notification_access"
+                    else -> ""
+                }
+                if (requiredPermission.isNotBlank()) {
+                    permissionPrompt = requiredPermission
+                    responseText = if (requiredPermission == "accessibility") "Чтобы управлять элементами на экране, включи специальный доступ VIX в Android." else "Чтобы читать уведомления и управлять медиасессиями, включи доступ VIX к уведомлениям."
+                    statusText = "Нужно разрешение Android"
+                } else {
+                    responseText = answer
+                    statusText = "Готов"
+                    if (!isErrorMessage(answer)) speak(answer)
+                }
                 taskRunning = false
-                statusText = "Готов"
-                if (!isErrorMessage(answer)) speak(answer)
             }
         }
     }
@@ -537,6 +548,7 @@ class MainActivity : ComponentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 409) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                permissionPrompt = ""
                 startOfflineListening()
             } else {
                 recognitionRequested = false
