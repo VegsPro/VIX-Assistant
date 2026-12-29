@@ -12,6 +12,10 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
@@ -34,6 +38,8 @@ class WakeWordService : Service() {
     private var awaitingFollowUpCommand = false
     private var followUpExpiresAt = 0L
     private var localSpeechEngine: LocalSpeechEngine? = null
+    private var systemRecognizer: SpeechRecognizer? = null
+    private var useSystemRussian = false
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
@@ -49,30 +55,35 @@ class WakeWordService : Service() {
                 ttsReady = status == TextToSpeech.SUCCESS && languageStatus >= 0
             }
         }
-        localSpeechEngine = LocalSpeechEngine(
-            context = this,
-            initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
-            onStatus = { value ->
-                if (value.contains("Слушаю", true)) updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
-                if (value.contains("Загружаю", true)) updateNotification(value)
-            },
-            onPartial = { },
-            onFinal = { phrase ->
-                handler.post {
-                    listening = false
-                    localSpeechEngine?.stopListening()
-                    if (phrase.isNotBlank()) handleWakePhrase(phrase)
-                    if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
+        useSystemRussian = SpeechRecognitionSettingsStore(this).sttModelId == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN
+        if (useSystemRussian) {
+            initializeSystemRecognizer()
+        } else {
+            localSpeechEngine = LocalSpeechEngine(
+                context = this,
+                initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
+                onStatus = { value ->
+                    if (value.contains("Слушаю", true)) updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
+                    if (value.contains("Загружаю", true)) updateNotification(value)
+                },
+                onPartial = { },
+                onFinal = { phrase ->
+                    handler.post {
+                        listening = false
+                        localSpeechEngine?.stopListening()
+                        if (phrase.isNotBlank()) handleWakePhrase(phrase)
+                        if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
+                    }
+                },
+                onError = { message ->
+                    handler.post {
+                        listening = false
+                        updateNotification("Ошибка распознавания: " + message.take(100))
+                        if (!stopped) handler.postDelayed({ startListening() }, 1800)
+                    }
                 }
-            },
-            onError = { message ->
-                handler.post {
-                    listening = false
-                    updateNotification("Ошибка распознавания: " + message.take(100))
-                    if (!stopped) handler.postDelayed({ startListening() }, 1800)
-                }
-            }
         )
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,7 +104,86 @@ class WakeWordService : Service() {
     private fun startListening() {
         if (listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         listening = true
-        localSpeechEngine?.startListening()
+        if (useSystemRussian) startSystemListening() else localSpeechEngine?.startListening()
+    }
+
+    private fun initializeSystemRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            updateNotification("Нет системного распознавания речи. Установи Speech Services by Google и русский пакет.")
+            return
+        }
+        runCatching {
+            systemRecognizer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(this)
+            }
+            systemRecognizer?.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
+                override fun onBeginningOfSpeech() { updateNotification("Слушаю русскую речь…") }
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() { updateNotification("Обрабатываю фразу…") }
+                override fun onError(error: Int) {
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Русский офлайн-пакет не установлен. Скачай его в Speech Services."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Системное распознавание не запустилось офлайн. Проверь русский пакет."
+                        SpeechRecognizer.ERROR_NO_MATCH -> "Фраза не распознана."
+                        else -> "Ошибка распознавания ($error)."
+                    }
+                    handler.post { handleRecognitionError(message) }
+                }
+                override fun onResults(results: Bundle?) {
+                    val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    handler.post { handleFinalPhrase(phrase) }
+                }
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+        }.onFailure { error ->
+            updateNotification("Не удалось запустить русский распознаватель: " + (error.message ?: "ошибка"))
+        }
+    }
+
+    private fun startSystemListening() {
+        val recognizer = systemRecognizer
+        if (recognizer == null) {
+            listening = false
+            updateNotification("Русский распознаватель недоступен. Проверь Speech Services.")
+            if (!stopped) handler.postDelayed({ startListening() }, 5000)
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        runCatching { recognizer.startListening(intent) }.onFailure { error ->
+            listening = false
+            updateNotification("Не удалось начать русское распознавание: " + (error.message ?: "ошибка"))
+            if (!stopped) handler.postDelayed({ startListening() }, 1800)
+        }
+    }
+
+    private fun stopCurrentListening() {
+        if (useSystemRussian) runCatching { systemRecognizer?.cancel() }
+        else localSpeechEngine?.stopListening()
+    }
+
+    private fun handleFinalPhrase(phrase: String) {
+        listening = false
+        stopCurrentListening()
+        if (phrase.isNotBlank()) handleWakePhrase(phrase)
+        if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
+    }
+
+    private fun handleRecognitionError(message: String) {
+        listening = false
+        updateNotification("Ошибка распознавания: " + message.take(100))
+        if (!stopped) handler.postDelayed({ startListening() }, 1800)
     }
 
     private fun handleWakePhrase(phrase: String): Boolean {
@@ -127,7 +217,7 @@ class WakeWordService : Service() {
     }
 
     private fun speakAndResume(message: String) {
-        localSpeechEngine?.stopListening()
+        stopCurrentListening()
         if (!ttsReady || textToSpeech == null || stopped) {
             awaitingFollowUpCommand = true
             handler.postDelayed({ startListening() }, 700)
@@ -215,6 +305,8 @@ class WakeWordService : Service() {
         handler.removeCallbacksAndMessages(null)
         localSpeechEngine?.close()
         localSpeechEngine = null
+        systemRecognizer?.destroy()
+        systemRecognizer = null
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
