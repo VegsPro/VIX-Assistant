@@ -68,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -300,10 +302,11 @@ fun AssistantHome(
                 "voice" -> {
                     val isListening = status.contains("слуш", true) || status.contains("распозн", true) || status.contains("подключаю микрофон", true) || status.contains("перезапускаю микрофон", true)
                     val isSpeaking = status.contains("говор", true)
+                    val isResponding = isSpeaking || status.contains("отвеч", true) || status.contains("готовлю голос", true)
                     val orbState = when {
                         isListening -> SiriAnimationState.LISTENING
+                        isResponding -> SiriAnimationState.SPEAKING
                         status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
-                        isSpeaking -> SiriAnimationState.SPEAKING
                         else -> SiriAnimationState.IDLE
                     }
                     val orbMotion = rememberInfiniteTransition(label = "vix-home-orb")
@@ -344,7 +347,7 @@ fun AssistantHome(
                             contentAlignment = Alignment.Center
                         ) {
                             val glowAlpha by animateFloatAsState(
-                                targetValue = if (isSpeaking) 1f else 0f,
+                                targetValue = if (isResponding) 1f else 0f,
                                 animationSpec = tween(420),
                                 label = "vix-orb-glow-alpha"
                             )
@@ -387,6 +390,9 @@ fun AssistantHome(
                                         }
                                         scaleX = scale
                                         scaleY = scale
+                                    }.drawWithContent {
+                                        drawContent()
+                                        drawRect(color = accentColor.copy(alpha = 0.18f), blendMode = BlendMode.SrcAtop)
                                     }
                                 )
                             }
