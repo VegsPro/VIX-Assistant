@@ -37,6 +37,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
@@ -121,6 +125,15 @@ fun AssistantHome(
     var deleteId by remember { mutableStateOf<Long?>(null) }
     var lastResponse by remember { mutableStateOf("") }
     var streamingAssistantTime by remember { mutableLongStateOf(0L) }
+    var profileName by remember { mutableStateOf(prefs.getString("profile_name", "Мой профиль") ?: "Мой профиль") }
+    var profileAvatarUri by remember { mutableStateOf(prefs.getString("profile_avatar_uri", null)) }
+    val profileAvatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            profileAvatarUri = uri.toString()
+            prefs.edit().putString("profile_avatar_uri", uri.toString()).apply()
+        }
+    }
     var theme by remember { mutableStateOf(prefs.getString("theme", "dark") ?: "dark") }
     var voice by remember { mutableStateOf(prefs.getString("voice", "Системный") ?: "Системный") }
     var speed by remember { mutableFloatStateOf(prefs.getFloat("speed", 1f)) }
@@ -520,26 +533,40 @@ fun AssistantHome(
                 else -> {
                     val count = history.size
                     val totalMessages = history.sumOf { it.messages.size }
-                    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(20.dp))
-                        Box(Modifier.size(66.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-                        Text("Профиль VIX", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 9.dp))
-                        Text("Локальный профиль", color = muted, fontSize = 12.sp)
-                        SectionHeader(title = "Ваша активность", modifier = Modifier.padding(top = 12.dp))
-                        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(12.dp))
+                        Box(contentAlignment = Alignment.BottomEnd) {
+                            Box(Modifier.size(112.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF176DE0), Color(0xFF70C9FF)))), contentAlignment = Alignment.Center) {
+                                val avatarBitmap = remember(profileAvatarUri) {
+                                    profileAvatarUri?.let { uri -> runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+                                }
+                                if (avatarBitmap != null) Image(avatarBitmap, contentDescription = "Аватар профиля", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(54.dp))
+                            }
+                            IconButton(onClick = { profileAvatarPicker.launch(arrayOf("image/*")) }, modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF153D6C))) {
+                                Icon(Icons.Default.Edit, "Изменить аватар", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        Text("ТВОЙ ПРОФИЛЬ", color = UiBlue, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+                        OutlinedTextField(profileName, { value -> profileName = value.take(40); prefs.edit().putString("profile_name", profileName).apply() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Имя профиля") }, shape = RoundedCornerShape(18.dp))
+                        Text("Имя и фото хранятся только на этом устройстве.", color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+                        SectionHeader(title = "Активность", modifier = Modifier.padding(top = 22.dp))
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             MetricCard(label = "Диалоги", value = count.toString(), modifier = Modifier.weight(1f))
                             MetricCard(label = "Сообщения", value = totalMessages.toString(), modifier = Modifier.weight(1f))
                         }
-                        GlassmorphismCard(title = "VIX Assistant", subtitle = "Ваш персональный голосовой и AI-помощник", modifier = Modifier.padding(top = 6.dp))
-                        OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
-                        OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth()) { Text("История") }
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.Settings, null); Spacer(Modifier.width(6.dp)); Text("Настройки") }
+                            OutlinedButton(onClick = { page = "history" }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("История") }
+                        }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
-                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.10.1", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.height(18.dp)); Text("VIX Assistant 0.11.0", color = muted, fontSize = 10.sp)
                     }
                 }
             }
             }
-            if (page != "settings") {
+            val keyboardVisible = WindowInsets.ime.getBottom(currentDensity) > 0
+            if (page != "settings" && !(page == "chat" && keyboardVisible)) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(24.dp))
