@@ -25,9 +25,9 @@ import org.json.JSONObject
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 
 /**
- * User-enabled microphone foreground service. It uses the same local Soniqo
- * recognizer as the main assistant, so wake detection does not depend on
- * Google's optional on-device SpeechRecognizer service.
+ * User-enabled microphone foreground service. It follows the selected local
+ * recognizer: Android's Russian on-device service for the lightweight option,
+ * or a downloaded Soniqo model. Background wake never uploads audio to cloud STT.
  */
 class WakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
