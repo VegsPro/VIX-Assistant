@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
     private var agentLog by mutableStateOf(listOf<String>())
     private var taskRunning by mutableStateOf(false)
     private var pendingTorchCommand: String? = null
+    private var permissionPrompt by mutableStateOf("")
     private var pendingApproval by mutableStateOf<PlannedAction?>(null)
     private var approvalFuture: CompletableFuture<Boolean>? = null
 
@@ -258,7 +259,7 @@ class MainActivity : ComponentActivity() {
         statusText = "Готов к голосовой команде"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModelId, onSpeechModelChange = { modelName -> if (modelName == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) { speechRecognitionSettingsStore.sttModelId = modelName; localSpeechEngine.setSttModel(SttModel.PARAKEET_EOU); statusText = "Выбран системный русский распознаватель Android" } else { val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); statusText = "Модель распознавания сохранена: " + selected.name } }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" })
+                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModelId, onSpeechModelChange = { modelName -> if (modelName == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) { speechRecognitionSettingsStore.sttModelId = modelName; localSpeechEngine.setSttModel(SttModel.PARAKEET_EOU); statusText = "Выбран системный русский распознаватель Android" } else { val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); statusText = "Модель распознавания сохранена: " + selected.name } }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" }, permissionPrompt = permissionPrompt, onPermissionPromptAction = ::handlePermissionPromptAction)
             }
         }
         handleWakeIntent(intent)
@@ -496,13 +497,24 @@ class MainActivity : ComponentActivity() {
         executeLocalCommand(command.trim())
     }
 
+    private fun handlePermissionPromptAction(type: String) {
+        when (type) {
+            "camera" -> requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
+            "microphone" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
+            "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 411)
+            "accessibility" -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            "notification_access" -> runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            "dismiss" -> permissionPrompt = ""
+        }
+    }
+
     private fun executeLocalCommand(command: String) {
         responseText = ""
         partialTranscript = command
         if ((command.contains("фонар") || command.contains("вспышк")) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             pendingTorchCommand = command
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
+            permissionPrompt = "camera"
             statusText = "Нужно разрешение камеры для фонарика"
             return
         }
@@ -528,14 +540,16 @@ class MainActivity : ComponentActivity() {
                 startOfflineListening()
             } else {
                 recognitionRequested = false
+                permissionPrompt = "microphone"
                 statusText = "Доступ к микрофону не предоставлен"
-                responseText = "Разреши VIX Assistant использовать микрофон в настройках Android."
+                responseText = "Включи разрешение в карточке внизу экрана."
             }
             return
         }
         val pending = pendingTorchCommand
         if (requestCode == 410 && pending != null) {
             pendingTorchCommand = null
+            permissionPrompt = ""
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 responseText = executor.execute(pending)
                 statusText = "Команда обработана локально"
