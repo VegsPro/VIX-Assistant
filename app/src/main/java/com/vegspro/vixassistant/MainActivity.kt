@@ -317,7 +317,24 @@ class MainActivity : ComponentActivity() {
                     override fun onBeginningOfSpeech() { statusText = "Распознаю речь..."; partialTranscript = ""; playVoiceCue(ToneGenerator.TONE_PROP_BEEP) }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { statusText = "Обрабатываю..."; playVoiceCue(ToneGenerator.TONE_PROP_ACK) }
+                    override fun onEndOfSpeech() {
+                        statusText = "Договариваю и собираю фразу..."
+                        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+                        partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+                        val attempt = recognitionAttemptId
+                        partialFallbackRunnable = Runnable {
+                            val finalCandidate = partialTranscript.trim()
+                            if (recognitionRequested && recognitionAttemptId == attempt && finalCandidate.isNotBlank()) {
+                                recognitionRequested = false
+                                recognitionAttemptId++
+                                recognizer?.let { speech -> runCatching { speech.cancel(); speech.destroy() } }
+                                recognizer = null
+                                responseText = ""
+                                statusText = "Передаю распознанную фразу..."
+                                processCommand(finalCandidate)
+                            }
+                        }.also { mainHandler.postDelayed(it, 5000L) }
+                    }
                     override fun onError(error: Int) {
                         partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
                         partialFallbackRunnable = null
@@ -375,21 +392,9 @@ class MainActivity : ComponentActivity() {
                         val interim = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
                         if (interim.isBlank()) return
                         partialTranscript = interim
-                        partialFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
-                        val attempt = recognitionAttemptId
-                        val snapshot = interim
-                        partialFallbackRunnable = Runnable {
-                            if (recognitionRequested && recognitionAttemptId == attempt &&
-                                partialTranscript.isNotBlank() && partialTranscript == snapshot) {
-                                recognitionRequested = false
-                                recognitionAttemptId++
-                                recognizer?.let { speech -> runCatching { speech.cancel(); speech.destroy() } }
-                                recognizer = null
-                                responseText = ""
-                                statusText = "Получил речь. Передаю команду..."
-                                processCommand(snapshot)
-                            }
-                        }.also { mainHandler.postDelayed(it, 2600L) }
+                        // Partial results are display-only. Never execute a command
+                        // while the user may still be speaking; finalization happens
+                        // after onResults, or via the guarded end-of-speech timeout.
                     }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
@@ -400,8 +405,8 @@ class MainActivity : ComponentActivity() {
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200)
                 }
                 speech.startListening(intent)
             }
