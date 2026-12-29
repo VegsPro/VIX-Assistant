@@ -795,7 +795,6 @@ fun AssistantHome(
                         Text("ТВОЙ ПРОФИЛЬ", color = muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
                         Text(profileName.ifBlank { "Мой профиль" }, color = fg, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                         Text("Личные данные и оформление профиля", color = muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                        OutlinedButton(onClick = { showProfileSettings = true }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(15.dp)) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("Изменить профиль") }
                         SectionHeader(title = "Активность", modifier = Modifier.padding(top = 22.dp))
                         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             MetricCard(label = "Диалоги", value = count.toString(), modifier = Modifier.weight(1f))
