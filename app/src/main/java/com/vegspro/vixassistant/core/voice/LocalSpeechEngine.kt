@@ -134,7 +134,6 @@ class LocalSpeechEngine(
                 enableSmartTurn = true,
                 turnCompletionThreshold = 0.5f,
                 turnCompletionMaxSilenceSec = 2.5f,
-                enableEnhancer = true,
             )
         )
         pipeline = created
