@@ -139,7 +139,7 @@ fun SpeechRecognitionSettingsDialog(
                         Text("Системное распознавание Android с русским языком. Не загружает отдельную модель VIX и почти не занимает дополнительную память приложения.")
                         Text("Размер: системный пакет Android • Офлайн зависит от установленного русского языкового пакета.", fontSize = 11.sp)
                         if (initialSystemRussian) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
-                        Button(onClick = onSelectSystemRussian, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onSelectSystemRussian, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
                             Text(if (initialSystemRussian) "Выбрано" else "Выбрать русский распознаватель")
                         }
                         OutlinedButton(onClick = {
@@ -168,7 +168,7 @@ fun SpeechRecognitionSettingsDialog(
                                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { download(option) }, enabled = !downloading, modifier = Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { download(option) }, enabled = !downloading, modifier = Modifier.weight(1f)) {
                                     Text(if (selectedModel == option.model && !initialSystemRussian) "Проверить / загрузить" else "Скачать и выбрать")
                                 }
                                 if (selectedModel == option.model && !initialSystemRussian) OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Готово") }
@@ -201,7 +201,7 @@ fun SpeechRecognitionSettingsDialog(
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("API key") }, visualTransformation = PasswordVisualTransformation()
                 )
-                Button(
+                OutlinedButton(
                     onClick = { onCloudSettingsChange(cloudEnabled, cloudEndpoint, cloudModel, cloudApiKey); status = "Настройки облачного STT сохранены." },
                     enabled = !downloading && (!cloudEnabled || (cloudEndpoint.startsWith("https://") && cloudModel.isNotBlank() && cloudApiKey.isNotBlank())),
                     modifier = Modifier.fillMaxWidth()
