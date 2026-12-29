@@ -35,6 +35,7 @@ data class AgentEvent(
 interface AssistantTool {
     val id: String
     fun isAvailable(): Boolean
+    val requiredPermission: String? get() = null
     fun execute(input: String): ToolResult
     fun verify(input: String, result: ToolResult): Boolean = result.success
     fun canRetry(input: String): Boolean = false
@@ -80,8 +81,15 @@ class TaskCoordinator(
             }
 
             val tool = registry.find(action.toolId)
-            if (tool == null || !tool.isAvailable()) {
-                val failure = ToolResult(false, "Инструмент «${action.toolId}» недоступен.")
+            if (tool == null) {
+                val failure = ToolResult(false, "Инструмент «${action.toolId}» не зарегистрирован.")
+                results += failure
+                observer(event(task, index, actions.size, AgentEvent.State.FAILED, action.description, failure.message))
+                return results
+            }
+            if (!tool.isAvailable()) {
+                val permission = tool.requiredPermission
+                val failure = ToolResult(false, if (permission != null) "Требуется разрешение: $permission" else "Инструмент «${action.toolId}» сейчас недоступен.")
                 results += failure
                 observer(event(task, index, actions.size, AgentEvent.State.FAILED, action.description, failure.message))
                 return results
