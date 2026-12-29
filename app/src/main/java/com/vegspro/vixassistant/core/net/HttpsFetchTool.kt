@@ -23,6 +23,50 @@ class HttpsFetchTool : AssistantTool {
                 val results = Regex("(?is)<a[^>]*class=[\"'][^\"']*result__a[^\"']*[\"'][^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>").findAll(html).take(8).map { strip(it.groupValues[2]) + "\n" + decode(it.groupValues[1]) }.toList()
                 ToolResult(true, results.joinToString("\n\n").ifBlank { strip(html).take(9000) })
             }
+            "weather" -> {
+                val location = req.getString("location").trim()
+                require(location.isNotBlank() && location.length <= 120)
+                val geoUrl = URL("https://geocoding-api.open-meteo.com/v1/search?name=" +
+                    java.net.URLEncoder.encode(location, "UTF-8") + "&count=1&language=ru&format=json")
+                val geo = JSONObject(fetch(geoUrl))
+                val place = geo.optJSONArray("results")?.optJSONObject(0)
+                    ?: error("Не нашёл населённый пункт «$location». Уточни город или район.")
+                val latitude = place.getDouble("latitude")
+                val longitude = place.getDouble("longitude")
+                val forecastUrl = URL("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
+                    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1")
+                val forecast = JSONObject(fetch(forecastUrl))
+                val current = forecast.getJSONObject("current")
+                val daily = forecast.getJSONObject("daily")
+                val name = place.optString("name", location)
+                val region = place.optString("admin1", "")
+                val country = place.optString("country", "")
+                val placeLabel = listOf(name, region, country).filter { it.isNotBlank() }.distinct().joinToString(", ")
+                val temp = current.optDouble("temperature_2m")
+                val feels = current.optDouble("apparent_temperature")
+                val humidity = current.optInt("relative_humidity_2m")
+                val wind = current.optDouble("wind_speed_10m")
+                val rain = current.optDouble("precipitation")
+                val code = current.optInt("weather_code")
+                val max = daily.optJSONArray("temperature_2m_max")?.optDouble(0) ?: Double.NaN
+                val min = daily.optJSONArray("temperature_2m_min")?.optDouble(0) ?: Double.NaN
+                val rainChance = daily.optJSONArray("precipitation_probability_max")?.optInt(0) ?: -1
+                val description = weatherDescription(code)
+                val output = buildString {
+                    append("Актуальная погода: ").append(placeLabel).append("\n")
+                    append(description).append(", ").append(String.format(java.util.Locale.US, "%.1f", temp)).append(" °C")
+                    append(" (ощущается как ").append(String.format(java.util.Locale.US, "%.1f", feels)).append(" °C).\n")
+                    append("Влажность: ").append(humidity).append("%; ветер: ")
+                    append(String.format(java.util.Locale.US, "%.1f", wind)).append(" км/ч; осадки сейчас: ")
+                    append(String.format(java.util.Locale.US, "%.1f", rain)).append(" мм.\n")
+                    if (!max.isNaN() && !min.isNaN()) append("Сегодня: ").append(String.format(java.util.Locale.US, "%.1f", min))
+                        .append("…").append(String.format(java.util.Locale.US, "%.1f", max)).append(" °C")
+                    if (rainChance >= 0) append("; вероятность осадков до ").append(rainChance).append("%")
+                    append(".\nВремя измерения: ").append(current.optString("time"))
+                }
+                ToolResult(true, output)
+            }
             "open" -> {
                 val raw = req.getString("url")
                 val body = fetch(URL(raw))
@@ -35,6 +79,21 @@ class HttpsFetchTool : AssistantTool {
             else -> ToolResult(false, "Используй operation=search с query или operation=open с url.")
         }
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось открыть веб-страницу.") }
+
+    private fun weatherDescription(code: Int): String = when (code) {
+        0 -> "Ясно"
+        1 -> "Преимущественно ясно"
+        2 -> "Переменная облачность"
+        3 -> "Пасмурно"
+        45, 48 -> "Туман"
+        51, 53, 55, 56, 57 -> "Морось"
+        61, 63, 65, 66, 67 -> "Дождь"
+        71, 73, 75, 77 -> "Снег"
+        80, 81, 82 -> "Ливневый дождь"
+        85, 86 -> "Снегопад"
+        95, 96, 99 -> "Гроза"
+        else -> "Погодные условия не определены"
+    }
 
     private fun fetch(start: URL): String {
         var url = start
