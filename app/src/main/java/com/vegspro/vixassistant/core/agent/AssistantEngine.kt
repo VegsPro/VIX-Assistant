@@ -45,8 +45,17 @@ class AssistantEngine(
 
     fun run(request: String): String {
         cancelRequested = false
+        return runInternal(request, allowScenarioLaunch = true)
+    }
+
+    private fun runInternal(request: String, allowScenarioLaunch: Boolean): String {
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
-        scenarioStore.handleCommand(request, localExecutor)?.let { return rememberAnswer(it) }
+        if (allowScenarioLaunch) {
+            scenarioStore.findLaunch(request)?.let { scenario ->
+                return executeScenario(scenario)
+            }
+        }
+        scenarioStore.handleCommand(request)?.let { return rememberAnswer(it) }
         val localPlan = offlinePlanner.plan(request)
         val plan = if (localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
             val configuration = modelConfig.load()
@@ -102,6 +111,46 @@ class AssistantEngine(
             }
         }
         return rememberAnswer(results.lastOrNull()?.message ?: "Задача не выполнена.")
+    }
+
+    private fun executeScenario(scenario: ScenarioStore.Scenario): String {
+        if (scenario.steps.isEmpty()) return rememberAnswer("Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом.")
+        var index = scenarioStore.beginOrResumeExecution(scenario.name)
+        if (index >= scenario.steps.size) {
+            scenarioStore.clearExecution()
+            index = 0
+        }
+        val completed = mutableListOf<String>()
+        while (index < scenario.steps.size) {
+            if (cancelRequested) {
+                scenarioStore.clearExecution()
+                return rememberAnswer("Выполнение сценария «${scenario.name}» остановлено.")
+            }
+            val step = scenario.steps[index]
+            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val result = if (pause != null) {
+                val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
+                Thread.sleep(seconds * 1000L)
+                "Пауза ${seconds} сек."
+            } else runInternal(step, allowScenarioLaunch = false)
+
+            if (result.contains("Требуется разрешение:", ignoreCase = true)) {
+                scenarioStore.setExecutionIndex(scenario.name, index)
+                return rememberAnswer("Сценарий «${scenario.name}» ждёт разрешение перед шагом ${index + 1}:\n$result\nПосле включения доступа продолжу с этого шага.")
+            }
+            val failed = listOf("Пока не умею", "Не удалось", "Ошибка", "Действие заблокировано", "Действие отклонено", "Задача остановлена", "сначала выбери языковую модель")
+                .any { result.startsWith(it, ignoreCase = true) }
+            if (failed) {
+                scenarioStore.clearExecution()
+                return rememberAnswer("Сценарий «${scenario.name}» остановлен на шаге ${index + 1} («$step»):\n$result")
+            }
+            completed += "${index + 1}. $step → $result"
+            index += 1
+            scenarioStore.setExecutionIndex(scenario.name, index)
+            if (index < scenario.steps.size && pause == null) Thread.sleep(350L)
+        }
+        scenarioStore.clearExecution()
+        return rememberAnswer("Сценарий «${scenario.name}» выполнен:\n" + completed.joinToString("\n"))
     }
 
     private fun rememberAnswer(answer: String): String { if (assistantSettings.memoryEnabled) memory.append("assistant", answer); return answer }
