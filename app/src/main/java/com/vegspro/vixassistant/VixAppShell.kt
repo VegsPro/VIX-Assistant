@@ -6,17 +6,8 @@ import android.Manifest
 import com.slaviboy.sirianimation.SiriAnimation
 import com.slaviboy.sirianimation.SiriAnimationState
 import com.slaviboy.sirianimation.SiriAnimationStyle
-import com.skydoves.cloudy.Sky
-import com.skydoves.cloudy.cloudy
-import com.skydoves.cloudy.liquidGlass
-import com.skydoves.cloudy.rememberSky
-import com.skydoves.cloudy.sky
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 import com.vegspro.vixassistant.core.policy.ActionCategory
