@@ -107,7 +107,10 @@ class CloudSpeechEngine(
         var speechStarted = false
         while (active && System.currentTimeMillis() - startedAt < MAX_RECORDING_MS) {
             val count = record.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
-            if (count < 0) error("Ошибка чтения микрофона ($count)")
+            if (count < 0) {
+                if (!active) break
+                error("Ошибка чтения микрофона ($count)")
+            }
             if (count == 0) continue
             var energy = 0.0
             for (i in 0 until count) {
@@ -127,9 +130,13 @@ class CloudSpeechEngine(
             for (i in 0 until count) bytes.putShort(frame[i])
             pcm.write(bytes.array())
         }
+        val userStopped = !active
         active = false
         runCatching { record.stop() }
-        check(speechStarted && pcm.size() >= SAMPLE_RATE) { "Не услышал фразу. Попробуй сказать чуть громче." }
+        if (!speechStarted || pcm.size() < SAMPLE_RATE) {
+            if (userStopped) return
+            error("Не услышал фразу. Попробуй сказать чуть громче.")
+        }
         onStatus("Отправляю аудио на сервер распознавания…")
         val wav = makeWav(pcm.toByteArray())
         val transcript = transcribe(wav)
