@@ -245,8 +245,7 @@ fun AssistantHome(
                         label = "vix-orb-pulse"
                     )
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 5.dp),
+                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -261,23 +260,27 @@ fun AssistantHome(
                                 Icon(Icons.Default.Settings, "Настройки", tint = muted, modifier = Modifier.size(21.dp))
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Box(
-                            Modifier.fillMaxWidth().height(176.dp),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            SiriAnimation(
-                                style = SiriAnimationStyle.ORB,
-                                state = orbState,
-                                modifier = Modifier.size(164.dp).graphicsLayer {
+                            Box(
+                                Modifier.fillMaxWidth().height(252.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                SiriAnimation(
+                                    style = SiriAnimationStyle.ORB,
+                                    state = orbState,
+                                    modifier = Modifier.size(224.dp).graphicsLayer {
                                     val scale = if (orbActive) 1f + orbPulse * 0.025f else 1f
                                     scaleX = scale
                                     scaleY = scale
-                                }
-                            )
-                        }
-                        Text(
-                            when {
+                                    }
+                                )
+                            }
+                            Text(
+                                when {
                                 isListening -> "Слушаю тебя"
                                 orbState == SiriAnimationState.THINKING -> "Думаю над запросом"
                                 orbState == SiriAnimationState.SPEAKING -> "Отвечаю"
@@ -285,17 +288,21 @@ fun AssistantHome(
                             },
                             color = fg, fontSize = 18.sp, fontWeight = FontWeight.Medium
                         )
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = transcript.ifBlank { status },
-                            label = "live-transcript",
-                            transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
-                        ) { liveText ->
-                            InfoBanner(
-                                message = liveText,
-                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                                containerColor = Color(0xFF10243C),
-                                contentColor = Color(0xFFDCEBFF)
-                            )
+                            androidx.compose.animation.AnimatedContent(
+                                targetState = transcript.ifBlank { status },
+                                label = "live-transcript",
+                                transitionSpec = { androidx.compose.animation.fadeIn(tween(160)) togetherWith androidx.compose.animation.fadeOut(tween(100)) }
+                            ) { liveText ->
+                                Text(
+                                    liveText,
+                                    color = if (transcript.isBlank()) muted else Color(0xFFDCEBFF),
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 3,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 12.dp, end = 12.dp)
+                                )
+                            }
                         }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = response.isNotBlank(),
@@ -498,7 +505,7 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.10.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.10.1 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -527,7 +534,7 @@ fun AssistantHome(
                         OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
                         OutlinedButton(onClick = { page = "history" }, modifier = Modifier.fillMaxWidth()) { Text("История") }
                         TextButton(onClick = { showClear = true }) { Text("Очистить локальные данные") }
-                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.9.0", color = muted, fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f)); Text("VIX Assistant 0.10.1", color = muted, fontSize = 10.sp)
                     }
                 }
             }
