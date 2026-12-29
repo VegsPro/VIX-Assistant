@@ -298,6 +298,8 @@ fun AssistantHome(
     val accentSoftBorder = Color.White.copy(alpha = 0.075f)
     val currentDensity = LocalDensity.current
     val sky = rememberSky()
+    val latestError = agentLog.lastOrNull { it.startsWith("FAILED:") || it.startsWith("BLOCKED:") }
+    var dismissedError by remember { mutableStateOf<String?>(null) }
     CompositionLocalProvider(
         LocalVixSky provides sky,
         LocalDensity provides Density(
@@ -307,23 +309,15 @@ fun AssistantHome(
     ) {
     MaterialTheme(colorScheme = darkColorScheme(primary = accentColor, secondary = accentColor, background = UiBg, surface = cardSurface, surfaceVariant = accentPanel, onSurface = fg, onBackground = fg, primaryContainer = accentPanelStrong, onPrimaryContainer = fg)) {
         Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().sky(sky)) {
-            Image(
-                painter = painterResource(R.drawable.vix_tech_background),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.42f
-            )
+        Box(Modifier.fillMaxSize().sky(sky).background(Brush.verticalGradient(listOf(Color(0xFF0B1730), Color(0xFF080E18), Color(0xFF070B14), Color(0xFF05080F))))) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF080E18).copy(alpha = 0.42f), Color(0xFF050A13).copy(alpha = 0.62f))))
                 drawCircle(
-                    brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
+                    brush = Brush.radialGradient(listOf(Color(0xFF28527A).copy(alpha = 0.24f), Color.Transparent), center = Offset(size.width * 0.86f, size.height * 0.12f), radius = size.width * 0.82f),
                     radius = size.width * 0.82f,
                     center = Offset(size.width * 0.86f, size.height * 0.12f)
                 )
                 drawCircle(
-                    brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
+                    brush = Brush.radialGradient(listOf(Color(0xFF203C62).copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.12f, size.height * 0.72f), radius = size.width * 0.72f),
                     radius = size.width * 0.72f,
                     center = Offset(size.width * 0.12f, size.height * 0.72f)
                 )
@@ -376,7 +370,7 @@ fun AssistantHome(
                         else -> "Привет"
                     }
                     Column(
-                        Modifier.fillMaxSize().imePadding().background(UiBg).padding(horizontal = 18.dp, vertical = 8.dp),
+                        Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -458,18 +452,18 @@ fun AssistantHome(
                                 )
                             }
                         }
-                        Box(Modifier.fillMaxWidth().height(68.dp), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 68.dp, max = 156.dp), contentAlignment = Alignment.TopCenter) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = orbState == SiriAnimationState.THINKING || showAgentThoughts,
                                 enter = androidx.compose.animation.fadeIn(tween(180)),
                                 exit = androidx.compose.animation.fadeOut(tween(160))
                             ) {
-                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).heightIn(max = 132.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.58f), fontSize = 11.sp)
-                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(150), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 10.sp, maxLines = 2)
+                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.58f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     if (showAgentThoughts && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.40f), fontSize = 9.sp, maxLines = 1)
                                     if (showAgentThoughts) agentLog.takeLast(2).forEach { line ->
-                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.45f), fontSize = 9.sp, maxLines = 1)
+                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.58f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -513,10 +507,10 @@ fun AssistantHome(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
                                         Column(
                                             Modifier.fillMaxWidth(0.88f).animateContentSize(spring(stiffness = 420f))
-                                                .clip(RoundedCornerShape(17.dp))
+                                                .clip(RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
                                                 .background(if (m.role == "user") accentPanelStrong else cardSurface)
-                                                .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, RoundedCornerShape(17.dp))
-                                                .then(rememberVixGlass(17.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
+                                                .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
+                                                .then(rememberVixGlass(20.dp)).padding(horizontal = 14.dp, vertical = 11.dp)
                                         ) {
                                             if (m.text.isBlank() && taskRunning && m.role == "assistant") {
                                                 Text("${assistantName} формирует ответ…", color = muted, fontSize = 13.sp)
@@ -851,6 +845,23 @@ fun AssistantHome(
             }
         }
         }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = latestError != null && latestError != dismissedError,
+            modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp).padding(top = 8.dp),
+            enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(180)) { -it },
+            exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.slideOutVertically(tween(140)) { -it }
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF7F202B).copy(alpha = 0.94f))
+                    .border(1.dp, Color(0xFFFF727C).copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+                    .clickable { dismissedError = latestError }.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.ErrorOutline, null, tint = Color(0xFFFFD6D9), modifier = Modifier.size(18.dp))
+                Text(latestError?.take(180).orEmpty(), color = Color.White, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 9.dp))
+                Icon(Icons.Default.Close, "Закрыть", tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.padding(start = 7.dp).size(16.dp))
+            }
+        }
         if (permissionPrompt.isNotBlank()) {
             val permissionTitle = when (permissionPrompt) {
                 "camera" -> "Доступ к камере"
@@ -1028,22 +1039,22 @@ private fun rememberVixGlass(cornerRadius: Dp): Modifier {
             lensCenter = Offset(measured.width / 2f, measured.height / 2f),
             lensSize = Size(measured.width.toFloat(), measured.height.toFloat()),
             cornerRadius = cornerRadius.value * density,
-            refraction = 0.25f,
-            curve = 0.30f,
-            dispersion = 0.022f,
-            saturation = 1.10f,
-            contrast = 1.05f,
-            tint = Color.White.copy(alpha = 0.035f),
-            edge = 0.48f
+            refraction = 0.075f,
+            curve = 0.12f,
+            dispersion = 0.004f,
+            saturation = 1.04f,
+            contrast = 1.015f,
+            tint = Color.White.copy(alpha = 0.025f),
+            edge = 0.18f
         )
     } else Modifier
     val backdrop = if (sky != null) Modifier.cloudy(
         sky = sky,
-        radius = 44,
-        tint = Color.White.copy(alpha = 0.045f),
+        radius = 24,
+        tint = Color.White.copy(alpha = 0.025f),
         shape = shape
     ) else Modifier
-    return Modifier.onSizeChanged { measured = it }.then(backdrop).then(glass)
+    return Modifier.clip(shape).onSizeChanged { measured = it }.then(backdrop).then(glass)
 }
 
 private fun readUiHistory(prefs: android.content.SharedPreferences): List<UiConversation> = runCatching {
