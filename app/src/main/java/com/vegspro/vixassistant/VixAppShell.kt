@@ -288,7 +288,7 @@ fun AssistantHome(
     val useDarkTheme = true
     val fg = Color.White
     val muted = UiMuted
-    val cardSurface = Color(0xFF152131).copy(alpha = 0.64f)
+    val cardSurface = Color(0xFF152131).copy(alpha = 0.60f)
     val accentPanel = accentColor.copy(alpha = 0.045f).compositeOver(Color(0xFF111820))
     val accentPanelStrong = Color(0xFF151D28).copy(alpha = 0.78f)
     val accentBorder = accentColor.copy(alpha = 0.30f)
@@ -1036,7 +1036,7 @@ private fun rememberVixGlass(cornerRadius: Dp): Modifier {
     } else Modifier
     val backdrop = if (sky != null) Modifier.cloudy(
         sky = sky,
-        radius = 22,
+        radius = 44,
         tint = Color.White.copy(alpha = 0.045f),
         shape = shape
     ) else Modifier
