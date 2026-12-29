@@ -124,7 +124,9 @@ class WakeWordService : Service() {
                                 SystemClock.elapsedRealtime() <= followUpExpiresAt
                             if (awaitingCommand) {
                                 awaitingFollowUpCommand = false
-                                showWakeNotification(phrase)
+                                val directResult = runBackgroundAppCommand(phrase)
+                                if (directResult != null) showWakeNotification(phrase, directResult, true)
+                                else showWakeNotification(phrase)
                             } else if (WakePhraseParser.isAddressedToVex(phrase)) {
                                 val command = WakePhraseParser.extractCommand(phrase)
                                 if (command.isNullOrBlank()) {
