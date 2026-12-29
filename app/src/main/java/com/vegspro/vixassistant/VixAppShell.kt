@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -83,7 +84,6 @@ import java.util.Date
 import java.util.Locale
 
 private val UiBg = Color(0xFF050A13)
-private val UiCard = Color(0xCC101D31)
 private val UiMuted = Color(0xFF91A6C5)
 
 private data class UiMessage(val role: String, val text: String, val time: Long)
@@ -485,7 +485,7 @@ fun AssistantHome(
                                     }
                                 }
                             )
-                            IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = UiBlue) }
+                            IconButton(onClick = { page = "voice" }) { Icon(Icons.Default.Mic, "Голосовой режим", tint = MaterialTheme.colorScheme.primary) }
                             IconButton(onClick = ::send, enabled = draft.isNotBlank()) { Icon(Icons.Default.Send, "Отправить", tint = UiBlue) }
                         }
                     }
@@ -706,7 +706,7 @@ fun AssistantHome(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(if (useDarkTheme) cardSurface else cardSurface)
-                        .border(1.dp, Color(0x334D9FFF), RoundedCornerShape(24.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
                         .then(rememberVixGlass(24.dp))
                         .padding(horizontal = 7.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -769,8 +769,8 @@ private fun InfoBanner(message: String, modifier: Modifier = Modifier, container
 @Composable
 private fun GlassmorphismCard(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xCC14243B))
-            .border(1.dp, Color(0x554D9FFF), RoundedCornerShape(20.dp))
+        modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
             .then(rememberVixGlass(16.dp)).padding(12.dp)
     ) {
         Text(title, color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
