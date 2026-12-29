@@ -87,7 +87,7 @@ class AssistantEngine(
             val actionTrace = plan.actions.zip(results).mapIndexed { index, (action, result) ->
                 "${index + 1}. tool=${action.toolId}; input=${action.input}; description=${action.description}; success=${result.success}; result=${result.message.take(500)}"
             }.joinToString("\n")
-            memory.append("assistant_action", "ЖУРНАЛ ПОСЛЕДНИХ ДЕЙСТВИЙ VIX (используй для понимания просьб «верни обратно», «отмени», «я передумал»):\n$actionTrace")
+            memory.append("system", "ЖУРНАЛ ПОСЛЕДНИХ ДЕЙСТВИЙ VIX (используй для понимания просьб «верни обратно», «отмени», «я передумал»):\n$actionTrace")
         }
         val webData = plan.actions.zip(results)
             .filter { (action, result) -> action.toolId == "internet.https_get" && result.success }
