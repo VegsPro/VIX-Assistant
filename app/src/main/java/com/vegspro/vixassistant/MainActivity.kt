@@ -531,12 +531,17 @@ class MainActivity : ComponentActivity() {
                 val requiredPermission = when {
                     answer.contains("Требуется разрешение: accessibility", true) -> "accessibility"
                     answer.contains("Требуется разрешение: notification_access", true) -> "notification_access"
+                    answer.contains("Требуется разрешение: camera", true) -> "camera"
                     else -> ""
                 }
                 if (requiredPermission.isNotBlank()) {
                     pendingPermissionCommand = command
                     permissionPrompt = requiredPermission
-                    responseText = if (requiredPermission == "accessibility") "Чтобы управлять элементами на экране, включи специальный доступ VIX в Android." else "Чтобы читать уведомления и управлять медиасессиями, включи доступ VIX к уведомлениям."
+                    responseText = when (requiredPermission) {
+                        "accessibility" -> "Чтобы управлять элементами на экране, включи специальный доступ VIX в Android."
+                        "notification_access" -> "Чтобы читать уведомления и управлять медиасессиями, включи доступ VIX к уведомлениям."
+                        else -> "Чтобы управлять фонариком, разреши VIX доступ к камере."
+                    }
                     statusText = "Нужно разрешение Android"
                 } else {
                     responseText = answer
@@ -564,14 +569,21 @@ class MainActivity : ComponentActivity() {
             return
         }
         val pending = pendingTorchCommand
-        if (requestCode == 410 && pending != null) {
+        if (requestCode == 410) {
             pendingTorchCommand = null
             permissionPrompt = ""
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                responseText = executor.execute(pending)
-                statusText = "Команда обработана локально"
-                speak(responseText)
+                if (pending != null) {
+                    responseText = executor.execute(pending)
+                    statusText = "Команда обработана локально"
+                    speak(responseText)
+                } else {
+                    val pendingAgentCommand = pendingPermissionCommand
+                    pendingPermissionCommand = null
+                    if (pendingAgentCommand != null) executeLocalCommand(pendingAgentCommand)
+                }
             } else {
+                pendingPermissionCommand = null
                 responseText = "Без разрешения камеры я не могу управлять фонариком."
                 statusText = "Доступ не предоставлен"
             }
