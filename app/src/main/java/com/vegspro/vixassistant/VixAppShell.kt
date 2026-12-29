@@ -107,6 +107,7 @@ fun AssistantHome(
     var page by remember { mutableStateOf("voice") }
     var settingsPage by remember { mutableStateOf("root") }
     var draft by remember { mutableStateOf("") }
+    var pendingImageDataUrl by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var activeId by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var messages by remember { mutableStateOf(emptyList<UiMessage>()) }
@@ -149,8 +150,29 @@ fun AssistantHome(
     val workspacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) onWorkspaceSelected(uri) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val label = uri.lastPathSegment?.substringAfterLast(':') ?: "Прикреплённый файл"
-            addUiMessage(prefs, history, activeId, messages + UiMessage("user", "📎 " + label, System.currentTimeMillis()), saveHistory) { result -> history = result.first; messages = result.second }
+            runCatching {
+                val label = uri.lastPathSegment?.substringAfterLast(':') ?: "Прикреплённый файл"
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                if (mime.startsWith("image/")) {
+                    val options = BitmapFactory.Options().apply { inSampleSize = 3 }
+                    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: error("Не удалось прочитать изображение.")
+                    val scaled = if (bitmap.width > 1280 || bitmap.height > 1280) {
+                        val ratio = minOf(1280f / bitmap.width, 1280f / bitmap.height)
+                        Bitmap.createScaledBitmap(bitmap, (bitmap.width * ratio).toInt(), (bitmap.height * ratio).toInt(), true)
+                    } else bitmap
+                    val bytes = java.io.ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 78, it) }.toByteArray()
+                    require(bytes.size <= 3500000) { "Изображение слишком большое для отправки модели." }
+                    pendingImageDataUrl = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                    draft = "Посмотри изображение: $label"
+                } else if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml")) {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(262145) } ?: error("Не удалось прочитать файл.")
+                    require(bytes.size <= 262144) { "Текстовый файл больше 256 КБ." }
+                    pendingImageDataUrl = null
+                    draft = "Прочитай и проанализируй файл $label:\\n\\n" + bytes.toString(Charsets.UTF_8)
+                } else {
+                    error("Пока поддерживаются изображения и текстовые файлы. PDF и офисные документы требуют отдельного просмотрщика.")
+                }
+            }.onFailure { draft = it.message ?: "Не удалось прикрепить файл." }
         }
     }
     var micPermissionDenied by remember { mutableStateOf(false) }
@@ -181,7 +203,9 @@ fun AssistantHome(
         val next = messages + UiMessage("user", value, now) + UiMessage("assistant", "", assistantSlot)
         addUiMessage(prefs, history, activeId, next, saveHistory) { result -> history = result.first; messages = result.second }
         draft = ""
-        onCommand(value)
+        val image = pendingImageDataUrl
+        pendingImageDataUrl = null
+        onCommand(if (image != null) "$value\\n[VIX_IMAGE_DATA:$image]" else value)
     }
     LaunchedEffect(response, streamingAssistantTime) {
         if (streamingAssistantTime != 0L && response.isNotBlank() && response != lastResponse) {
