@@ -8,6 +8,7 @@ import org.json.JSONObject
 class MediaControlsTool : AssistantTool {
     override val id: String = "android.media_controls"
     override fun isAvailable(): Boolean = VixNotificationListenerService.isConnected()
+    override val requiredPermission: String? get() = if (isAvailable()) null else "notification_access"
 
     override fun canRetry(input: String): Boolean = runCatching { JSONObject(input).optString("operation") in setOf("play", "pause") }.getOrDefault(false)
 

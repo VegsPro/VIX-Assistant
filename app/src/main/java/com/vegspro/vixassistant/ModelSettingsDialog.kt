@@ -1,5 +1,6 @@
 package com.vegspro.vixassistant
 
+import androidx.compose.material3.OutlinedButton
 import android.os.Handler
 import android.os.Looper
 
@@ -109,7 +110,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
         title = { Text("Языковая модель") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(provider.displayName) }
+                OutlinedButton(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(provider.displayName) }
                 DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
                     ModelProvider.entries.forEach { option ->
                         DropdownMenuItem(text = { Text(option.displayName) }, onClick = {
@@ -130,7 +131,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
                 }
 
                 if (provider == ModelProvider.OPENROUTER) {
-                    Button(onClick = { modelMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { modelMenu = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(openRouterModels.firstOrNull { it.first == model }?.second ?: "Выбрать модель OpenRouter")
                     }
                     DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
@@ -152,7 +153,7 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
                                     Text(option.size)
                                 }
                                 Text(option.description)
-                                Button(onClick = { downloadLocalModel(option.tag) }, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = { downloadLocalModel(option.tag) }, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (model == option.tag) "Выбрана • скачать ещё раз" else "Скачать и выбрать")
                                 }
                             }
@@ -175,11 +176,11 @@ fun ModelSettingsDialog(initial: ModelConfiguration?, onDismiss: () -> Unit, onS
             }
         },
         confirmButton = {
-            Button(
+            OutlinedButton(
                 onClick = { runCatching { onSave(ModelConfiguration(provider, model.trim(), baseUrl.trim(), apiKey.trim())) } },
                 enabled = model.isNotBlank() && baseUrl.isNotBlank() && !downloading
             ) { Text("Сохранить") }
         },
-        dismissButton = { Button(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Отмена") } }
     )
 }

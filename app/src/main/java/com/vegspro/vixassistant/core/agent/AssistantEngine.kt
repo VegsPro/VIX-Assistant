@@ -18,10 +18,11 @@ import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryTool
 import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
+import com.vegspro.vixassistant.core.voice.ScenarioStore
 
 class AssistantEngine(
     private val context: Context,
-    localExecutor: LocalCommandExecutor,
+    private val localExecutor: LocalCommandExecutor,
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
     private val autonomyStore: AutonomySettingsStore,
@@ -36,6 +37,7 @@ class AssistantEngine(
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
+    private val scenarioStore = ScenarioStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
@@ -43,14 +45,24 @@ class AssistantEngine(
 
     fun run(request: String): String {
         cancelRequested = false
+        return runInternal(request, allowScenarioLaunch = true)
+    }
+
+    private fun runInternal(request: String, allowScenarioLaunch: Boolean): String {
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
+        if (allowScenarioLaunch) {
+            scenarioStore.findLaunch(request)?.let { scenario ->
+                return executeScenario(scenario)
+            }
+        }
+        scenarioStore.handleCommand(request)?.let { return rememberAnswer(it) }
         val localPlan = offlinePlanner.plan(request)
         val plan = if (localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
             val configuration = modelConfig.load()
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
             val context = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
-            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { it.isAvailable() && autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation) }
+            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
@@ -99,6 +111,46 @@ class AssistantEngine(
             }
         }
         return rememberAnswer(results.lastOrNull()?.message ?: "Задача не выполнена.")
+    }
+
+    private fun executeScenario(scenario: ScenarioStore.Scenario): String {
+        if (scenario.steps.isEmpty()) return rememberAnswer("Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом.")
+        var index = scenarioStore.beginOrResumeExecution(scenario.name)
+        if (index >= scenario.steps.size) {
+            scenarioStore.clearExecution()
+            index = 0
+        }
+        val completed = mutableListOf<String>()
+        while (index < scenario.steps.size) {
+            if (cancelRequested) {
+                scenarioStore.clearExecution()
+                return rememberAnswer("Выполнение сценария «${scenario.name}» остановлено.")
+            }
+            val step = scenario.steps[index]
+            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val result = if (pause != null) {
+                val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
+                Thread.sleep(seconds * 1000L)
+                "Пауза ${seconds} сек."
+            } else runInternal(step, allowScenarioLaunch = false)
+
+            if (result.contains("Требуется разрешение:", ignoreCase = true)) {
+                scenarioStore.setExecutionIndex(scenario.name, index)
+                return rememberAnswer("Сценарий «${scenario.name}» ждёт разрешение перед шагом ${index + 1}:\n$result\nПосле включения доступа продолжу с этого шага.")
+            }
+            val failed = listOf("Пока не умею", "Не удалось", "Ошибка", "Действие заблокировано", "Действие отклонено", "Задача остановлена", "Чтобы отвечать", "сначала выбери языковую модель")
+                .any { result.startsWith(it, ignoreCase = true) }
+            if (failed) {
+                scenarioStore.clearExecution()
+                return rememberAnswer("Сценарий «${scenario.name}» остановлен на шаге ${index + 1} («$step»):\n$result")
+            }
+            completed += "${index + 1}. $step → $result"
+            index += 1
+            scenarioStore.setExecutionIndex(scenario.name, index)
+            if (index < scenario.steps.size && pause == null) Thread.sleep(350L)
+        }
+        scenarioStore.clearExecution()
+        return rememberAnswer("Сценарий «${scenario.name}» выполнен:\n" + completed.joinToString("\n"))
     }
 
     private fun rememberAnswer(answer: String): String { if (assistantSettings.memoryEnabled) memory.append("assistant", answer); return answer }

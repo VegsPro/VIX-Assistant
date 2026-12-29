@@ -7,6 +7,7 @@ import org.json.JSONObject
 class ScreenAccessibilityTool : AssistantTool {
     override val id: String = "android.screen_accessibility"
     override fun isAvailable(): Boolean = VixAccessibilityService.instance() != null
+    override val requiredPermission: String? get() = if (isAvailable()) null else "accessibility"
 
     override fun canRetry(input: String): Boolean = runCatching { JSONObject(input).optString("operation") == "inspect" }.getOrDefault(false)
 

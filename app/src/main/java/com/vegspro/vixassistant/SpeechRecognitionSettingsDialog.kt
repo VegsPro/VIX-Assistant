@@ -1,5 +1,8 @@
 package com.vegspro.vixassistant
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
@@ -48,10 +51,6 @@ private data class SpeechModelOption(
 )
 
 private val speechModelOptions = listOf(
-    SpeechModelOption(SttModel.PARAKEET_EOU, "Parakeet EOU 120M", "≈153 МБ", "8,6 / 10",
-        "Быстрая потоковая расшифровка с малым расходом памяти.",
-        "25 европейских языков, автоматическое определение",
-        "Лучший стартовый вариант для постоянного использования."),
     SpeechModelOption(SttModel.PARAKEET, "Parakeet TDT v3", "≈891 МБ", "9,0 / 10",
         "Более крупная модель с пунктуацией и хорошей многоязычной поддержкой.",
         "25 европейских языков, включая русский и украинский",
@@ -71,6 +70,8 @@ fun SpeechRecognitionSettingsDialog(
     initialCloudApiKey: String,
     onDismiss: () -> Unit,
     onSelect: (SttModel) -> Unit,
+    initialSystemRussian: Boolean,
+    onSelectSystemRussian: () -> Unit,
     onCloudSettingsChange: (Boolean, String, String, String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -132,6 +133,24 @@ fun SpeechRecognitionSettingsDialog(
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Это модели, которые слушают и превращают аудио в текст. Они не отвечают на вопросы и не являются языковыми моделями ассистента.")
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Android Speech Services • Русский", fontWeight = FontWeight.SemiBold)
+                        Text("Системное распознавание Android с русским языком. Не загружает отдельную модель VIX и почти не занимает дополнительную память приложения.")
+                        Text("Размер: системный пакет Android • Офлайн зависит от установленного русского языкового пакета.", fontSize = 11.sp)
+                        if (initialSystemRussian) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
+                        OutlinedButton(onClick = onSelectSystemRussian, enabled = !downloading, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (initialSystemRussian) "Выбрано" else "Выбрать русский распознаватель")
+                        }
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:com.google.android.tts")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.onFailure {
+                                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }, modifier = Modifier.fillMaxWidth(), enabled = !downloading) { Text("Настроить русский офлайн-пакет") }
+                    }
+                }
                 speechModelOptions.forEach { option ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,16 +162,16 @@ fun SpeechRecognitionSettingsDialog(
                             Text(option.description)
                             Text("Языки: " + option.languages)
                             Text(option.recommendation)
-                            if (selectedModel == option.model) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
+                            if (selectedModel == option.model && !initialSystemRussian) Text("Сейчас используется", fontWeight = FontWeight.SemiBold)
                             if (downloadingModel == option.model && downloading) {
                                 if (progressKnown) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { download(option) }, enabled = !downloading, modifier = Modifier.weight(1f)) {
-                                    Text(if (selectedModel == option.model) "Проверить / загрузить" else "Скачать и выбрать")
+                                OutlinedButton(onClick = { download(option) }, enabled = !downloading, modifier = Modifier.weight(1f)) {
+                                    Text(if (selectedModel == option.model && !initialSystemRussian) "Проверить / загрузить" else "Скачать и выбрать")
                                 }
-                                if (selectedModel == option.model) OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Готово") }
+                                if (selectedModel == option.model && !initialSystemRussian) OutlinedButton(onClick = onDismiss, enabled = !downloading) { Text("Готово") }
                             }
                         }
                     }
@@ -182,7 +201,7 @@ fun SpeechRecognitionSettingsDialog(
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("API key") }, visualTransformation = PasswordVisualTransformation()
                 )
-                Button(
+                OutlinedButton(
                     onClick = { onCloudSettingsChange(cloudEnabled, cloudEndpoint, cloudModel, cloudApiKey); status = "Настройки облачного STT сохранены." },
                     enabled = !downloading && (!cloudEnabled || (cloudEndpoint.startsWith("https://") && cloudModel.isNotBlank() && cloudApiKey.isNotBlank())),
                     modifier = Modifier.fillMaxWidth()

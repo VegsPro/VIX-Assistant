@@ -1,5 +1,6 @@
 package com.vegspro.vixassistant
 
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -195,7 +196,7 @@ fun AutonomySettingsDialog(
             }
         },
         confirmButton = {
-            Button(
+            OutlinedButton(
                 onClick = { onSave(selected, tools, overrides, maxRetries.toInt()) },
                 colors = ButtonDefaults.buttonColors(containerColor = AutonomyBlue, contentColor = Color.White),
                 shape = RoundedCornerShape(14.dp)

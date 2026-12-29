@@ -1,6 +1,9 @@
 package com.vegspro.vixassistant.core.tools
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.media.AudioManager
 import android.hardware.camera2.CameraManager
@@ -49,6 +52,9 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun setTorch(enabled: Boolean): String {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            return "Требуется разрешение: camera"
+        }
         return try {
             val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val id = manager.cameraIdList.firstOrNull {

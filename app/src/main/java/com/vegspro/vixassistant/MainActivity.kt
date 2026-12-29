@@ -58,6 +58,7 @@ import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
 import com.vegspro.vixassistant.core.termux.TermuxTool
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
+import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
@@ -121,12 +122,14 @@ class MainActivity : ComponentActivity() {
     private var agentLog by mutableStateOf(listOf<String>())
     private var taskRunning by mutableStateOf(false)
     private var pendingTorchCommand: String? = null
+    private var permissionPrompt by mutableStateOf("")
+    private var pendingPermissionCommand: String? = null
     private var pendingApproval by mutableStateOf<PlannedAction?>(null)
     private var approvalFuture: CompletableFuture<Boolean>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(5, 10, 19)
+        window.statusBarColor = android.graphics.Color.rgb(8, 14, 24)
         window.navigationBarColor = android.graphics.Color.rgb(5, 10, 19)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) window.decorView.systemUiVisibility = 0
         executor = LocalCommandExecutor(this)
@@ -258,13 +261,24 @@ class MainActivity : ComponentActivity() {
         statusText = "Готов к голосовой команде"
         setContent {
             VixTheme {
-                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModel.name, onSpeechModelChange = { modelName -> val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); statusText = "Модель распознавания сохранена: " + selected.name }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" })
+                AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModelId, onSpeechModelChange = { modelName -> if (modelName == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) { speechRecognitionSettingsStore.sttModelId = modelName; localSpeechEngine.setSttModel(SttModel.PARAKEET_EOU); refreshBackgroundWakeRecognizer(); statusText = "Выбран системный русский распознаватель Android" } else { val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); refreshBackgroundWakeRecognizer(); statusText = "Модель распознавания сохранена: " + selected.name } }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" }, permissionPrompt = permissionPrompt, onPermissionPromptAction = ::handlePermissionPromptAction)
             }
         }
         handleWakeIntent(intent)
         if (intent?.action == ACTION_OPEN_VOICE_FROM_TILE) mainHandler.postDelayed({ startOfflineListening() }, 500)
     }
 
+
+    private fun refreshBackgroundWakeRecognizer() {
+        if (!wakeSettings.enabled || !wakeSettings.backgroundAllowed) return
+        stopService(Intent(this, WakeWordService::class.java))
+        mainHandler.postDelayed({
+            if (wakeSettings.enabled && wakeSettings.backgroundAllowed &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                runCatching { ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java)) }
+            }
+        }, 350L)
+    }
 
     private fun setBackgroundWake(enabled: Boolean): Boolean {
         if (enabled) {
@@ -386,9 +400,78 @@ class MainActivity : ComponentActivity() {
             cloudSpeechEngine.configure(speechRecognitionSettingsStore.cloudEndpoint, speechRecognitionSettingsStore.cloudModel, speechRecognitionSettingsStore.cloudApiKey)
             statusText = "Подготавливаю облачное распознавание…"
             cloudSpeechEngine.startListening()
+        } else if (speechRecognitionSettingsStore.sttModelId == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) {
+            startSystemRussianListening()
         } else {
             statusText = "Подготавливаю локальный распознаватель…"
             localSpeechEngine.startListening()
+        }
+    }
+
+    private fun startSystemRussianListening() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            recognitionRequested = false
+            statusText = "Локальное русское распознавание недоступно"
+            responseText = "Для этой модели нужен Android 12+ и системный on-device распознаватель. Установи Speech Services by Google и скачай русский офлайн-пакет."
+            return
+        }
+        runCatching {
+            recognizer?.destroy()
+            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            val active = recognizer ?: error("Не удалось создать системный распознаватель")
+            active.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { statusText = "Слушаю по-русски…" }
+                override fun onBeginningOfSpeech() { statusText = "Распознаю русскую речь…" }
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() { statusText = "Обрабатываю фразу…" }
+                override fun onError(error: Int) {
+                    recognitionRequested = false
+                    recognizer?.destroy()
+                    recognizer = null
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH -> "Не удалось разобрать фразу. Попробуй сказать ещё раз."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "Русский язык не поддерживается системным распознавателем. Установи русский языковой пакет."
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Русский языковой пакет не загружен. Скачай его в настройках Speech Services."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Системный распознаватель не смог запуститься офлайн. Проверь русский языковой пакет."
+                        else -> "Системное распознавание завершилось с ошибкой ($error)."
+                    }
+                    statusText = "Голос не распознан"
+                    responseText = message
+                }
+                override fun onResults(results: Bundle?) {
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                    recognitionRequested = false
+                    recognizer?.destroy()
+                    recognizer = null
+                    if (text.isNotBlank()) {
+                        partialTranscript = text
+                        statusText = "Распознано по-русски"
+                        processCommand(text)
+                    } else {
+                        statusText = "Пустая расшифровка"
+                    }
+                }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (text.isNotBlank()) partialTranscript = text
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            statusText = "Запускаю русский распознаватель…"
+            active.startListening(intent)
+        }.onFailure { error ->
+            recognitionRequested = false
+            statusText = "Не удалось запустить русский распознаватель"
+            responseText = error.message ?: "Неизвестная ошибка системного STT."
         }
     }
 
@@ -424,13 +507,25 @@ class MainActivity : ComponentActivity() {
         executeLocalCommand(command.trim())
     }
 
+    private fun handlePermissionPromptAction(type: String) {
+        when (type) {
+            "camera" -> requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
+            "microphone" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
+            "show_microphone" -> permissionPrompt = "microphone"
+            "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 411)
+            "accessibility" -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            "notification_access" -> runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            "dismiss" -> { permissionPrompt = ""; pendingPermissionCommand = null; pendingTorchCommand = null }
+        }
+    }
+
     private fun executeLocalCommand(command: String) {
         responseText = ""
         partialTranscript = command
         if ((command.contains("фонар") || command.contains("вспышк")) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             pendingTorchCommand = command
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
+            permissionPrompt = "camera"
             statusText = "Нужно разрешение камеры для фонарика"
             return
         }
@@ -440,10 +535,27 @@ class MainActivity : ComponentActivity() {
         taskExecutor.execute {
             val answer = runCatching { engine.run(command) }.getOrElse { "Ошибка агента: " + (it.message ?: "неизвестная ошибка") }
             runOnUiThread {
-                responseText = answer
+                val requiredPermission = when {
+                    answer.contains("Требуется разрешение: accessibility", true) -> "accessibility"
+                    answer.contains("Требуется разрешение: notification_access", true) -> "notification_access"
+                    answer.contains("Требуется разрешение: camera", true) -> "camera"
+                    else -> ""
+                }
+                if (requiredPermission.isNotBlank()) {
+                    pendingPermissionCommand = command
+                    permissionPrompt = requiredPermission
+                    responseText = when (requiredPermission) {
+                        "accessibility" -> "Чтобы управлять элементами на экране, включи специальный доступ VIX в Android."
+                        "notification_access" -> "Чтобы читать уведомления и управлять медиасессиями, включи доступ VIX к уведомлениям."
+                        else -> "Чтобы управлять фонариком, разреши VIX доступ к камере."
+                    }
+                    statusText = "Нужно разрешение Android"
+                } else {
+                    responseText = answer
+                    statusText = "Готов"
+                    if (!isErrorMessage(answer)) speak(answer)
+                }
                 taskRunning = false
-                statusText = "Готов"
-                if (!isErrorMessage(answer)) speak(answer)
             }
         }
     }
@@ -453,22 +565,32 @@ class MainActivity : ComponentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 409) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                permissionPrompt = ""
                 startOfflineListening()
             } else {
                 recognitionRequested = false
+                permissionPrompt = "microphone"
                 statusText = "Доступ к микрофону не предоставлен"
-                responseText = "Разреши VIX Assistant использовать микрофон в настройках Android."
+                responseText = "Включи разрешение в карточке внизу экрана."
             }
             return
         }
         val pending = pendingTorchCommand
-        if (requestCode == 410 && pending != null) {
+        if (requestCode == 410) {
             pendingTorchCommand = null
+            permissionPrompt = ""
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                responseText = executor.execute(pending)
-                statusText = "Команда обработана локально"
-                speak(responseText)
+                if (pending != null) {
+                    responseText = executor.execute(pending)
+                    statusText = "Команда обработана локально"
+                    speak(responseText)
+                } else {
+                    val pendingAgentCommand = pendingPermissionCommand
+                    pendingPermissionCommand = null
+                    if (pendingAgentCommand != null) executeLocalCommand(pendingAgentCommand)
+                }
             } else {
+                pendingPermissionCommand = null
                 responseText = "Без разрешения камеры я не могу управлять фонариком."
                 statusText = "Доступ не предоставлен"
             }
@@ -484,7 +606,7 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         recognitionRequested = true
         statusText = "Можешь перебить VIX голосом..."
-        localSpeechEngine.startListening()
+        if (speechRecognitionSettingsStore.sttModelId == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) startSystemRussianListening() else localSpeechEngine.startListening()
     }
 
     private fun normalizeSpeech(value: String): String =
@@ -607,6 +729,24 @@ class MainActivity : ComponentActivity() {
         localSpeechEngine.stopListening()
         playVoiceCue(ToneGenerator.TONE_PROP_ACK)
         if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainHandler.postDelayed({
+            val pending = pendingPermissionCommand ?: return@postDelayed
+            val granted = when (permissionPrompt) {
+                "accessibility" -> com.vegspro.vixassistant.core.accessibility.VixAccessibilityService.instance() != null
+                "notification_access" -> VixNotificationListenerService.isConnected()
+                else -> false
+            }
+            if (granted) {
+                pendingPermissionCommand = null
+                permissionPrompt = ""
+                statusText = "Доступ включён. Продолжаю задачу…"
+                executeLocalCommand(pending)
+            }
+        }, 700L)
     }
 
     override fun onDestroy() {
