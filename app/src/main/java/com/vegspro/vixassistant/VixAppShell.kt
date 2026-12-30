@@ -162,6 +162,7 @@ fun AssistantHome(
     var libraryDocuments by remember { mutableStateOf(memoryLibraryStore.documents()) }
     var libraryRules by remember { mutableStateOf(memoryLibraryStore.contextRules()) }
     var selectedLibraryPath by remember { mutableStateOf<String?>(null) }
+    var libraryEditorOpen by remember { mutableStateOf(false) }
     var libraryDocumentName by remember { mutableStateOf("") }
     var libraryDocumentContent by remember { mutableStateOf("") }
     var libraryStatus by remember { mutableStateOf("") }
@@ -771,6 +772,7 @@ fun AssistantHome(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(onClick = {
                                         selectedLibraryPath = null
+                                        libraryEditorOpen = true
                                         libraryDocumentName = ""
                                         libraryDocumentContent = "# Новый документ\\n\\n"
                                         libraryStatus = ""
@@ -793,10 +795,20 @@ fun AssistantHome(
                                         .onFailure { libraryStatus = it.message ?: "Не удалось сохранить контекст." }
                                 }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(7.dp)); Text("Сохранить контекст") }
                                 if (libraryStatus.isNotBlank()) Text(libraryStatus, color = accentColor, fontSize = 11.sp)
+                                Text("Автоматический индекс контекста", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                                OutlinedTextField(
+                                    value = memoryLibraryStore.generatedIndex(),
+                                    onValueChange = {},
+                                    modifier = Modifier.fillMaxWidth(),
+                                    readOnly = true,
+                                    minLines = 3,
+                                    maxLines = 7,
+                                    label = { Text("Названия файлов и краткое содержание") }
+                                )
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 8.dp))
-                                if (selectedLibraryPath != null || libraryDocumentName.isNotBlank()) {
+                                if (libraryEditorOpen) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { selectedLibraryPath = null; libraryDocumentName = ""; libraryDocumentContent = ""; libraryStatus = "" }) { Icon(Icons.Default.ArrowBack, "К списку файлов", tint = muted) }
+                                        IconButton(onClick = { selectedLibraryPath = null; libraryEditorOpen = false; libraryDocumentName = ""; libraryDocumentContent = ""; libraryStatus = "" }) { Icon(Icons.Default.ArrowBack, "К списку файлов", tint = muted) }
                                         Text(if (selectedLibraryPath == null) "Новый документ" else "Редактирование", color = fg, fontWeight = FontWeight.SemiBold)
                                     }
                                     OutlinedTextField(
@@ -819,15 +831,18 @@ fun AssistantHome(
                                         Button(onClick = {
                                             runCatching {
                                                 val target = libraryDocumentName.trim().let { if (it.endsWith(".md", true)) it else "$it.md" }
+                                                val previous = selectedLibraryPath
+                                                if (previous != null && previous != target) memoryLibraryStore.rename(previous, target)
                                                 memoryLibraryStore.write(target, libraryDocumentContent)
                                                 libraryDocuments = memoryLibraryStore.documents()
                                                 selectedLibraryPath = target
+                                                libraryEditorOpen = true
                                                 libraryDocumentName = target
                                                 libraryStatus = "Сохранено: $target"
                                             }.onFailure { libraryStatus = it.message ?: "Не удалось сохранить документ." }
                                         }, enabled = libraryDocumentName.isNotBlank(), modifier = Modifier.weight(1f)) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(5.dp)); Text("Сохранить") }
                                         if (selectedLibraryPath != null) OutlinedButton(onClick = {
-                                            runCatching { memoryLibraryStore.delete(selectedLibraryPath!!); libraryDocuments = memoryLibraryStore.documents(); selectedLibraryPath = null; libraryDocumentName = ""; libraryDocumentContent = ""; libraryStatus = "Документ удалён." }
+                                            runCatching { memoryLibraryStore.delete(selectedLibraryPath!!); libraryDocuments = memoryLibraryStore.documents(); selectedLibraryPath = null; libraryEditorOpen = false; libraryDocumentName = ""; libraryDocumentContent = ""; libraryStatus = "Документ удалён." }
                                                 .onFailure { libraryStatus = it.message ?: "Не удалось удалить документ." }
                                         }) { Icon(Icons.Default.DeleteOutline, "Удалить", tint = Color(0xFFFF6B78)) }
                                     }
@@ -843,6 +858,7 @@ fun AssistantHome(
                                                     .clickable {
                                                         runCatching {
                                                             selectedLibraryPath = document.path
+                                                            libraryEditorOpen = true
                                                             libraryDocumentName = document.path
                                                             libraryDocumentContent = memoryLibraryStore.read(document.path)
                                                             libraryStatus = ""
