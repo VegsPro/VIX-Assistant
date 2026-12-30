@@ -16,6 +16,7 @@ import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
 import com.vegspro.vixassistant.core.voice.ScenarioStore
+import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
 import audio.soniqo.speech.SttModel
 import android.content.Intent
 import android.net.Uri
@@ -157,6 +158,13 @@ fun AssistantHome(
     val assistantPrefs = remember { context.getSharedPreferences("vix_assistant_preferences", 0) }
     val scenarioStore = remember { ScenarioStore(context) }
     var scenarioItems by remember { mutableStateOf(scenarioStore.all()) }
+    val memoryLibraryStore = remember { MemoryLibraryStore(context) }
+    var libraryDocuments by remember { mutableStateOf(memoryLibraryStore.documents()) }
+    var libraryRules by remember { mutableStateOf(memoryLibraryStore.contextRules()) }
+    var selectedLibraryPath by remember { mutableStateOf<String?>(null) }
+    var libraryDocumentName by remember { mutableStateOf("") }
+    var libraryDocumentContent by remember { mutableStateOf("") }
+    var libraryStatus by remember { mutableStateOf("") }
     var scenarioNameDraft by remember { mutableStateOf("") }
     var scenarioStepsDraft by remember { mutableStateOf("") }
     var selectedScenarioName by remember { mutableStateOf<String?>(null) }
@@ -193,6 +201,10 @@ fun AssistantHome(
             weatherLocation = assistantPrefs.getString("weather_location", "") ?: ""
         }
         if (page == "settings" && settingsPage == "Сценарии") scenarioItems = scenarioStore.all()
+        if (page == "settings" && settingsPage == "Библиотека памяти") {
+            libraryDocuments = memoryLibraryStore.documents()
+            libraryRules = memoryLibraryStore.contextRules()
+        }
     }
     var voice by remember { mutableStateOf(prefs.getString("voice", "Системный") ?: "Системный") }
     var speed by remember { mutableFloatStateOf(prefs.getFloat("speed", 1f)) }
@@ -208,6 +220,18 @@ fun AssistantHome(
     var interrupt by remember { mutableStateOf(initialInterruptEnabled) }
     var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
     val workspacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) onWorkspaceSelected(uri) }
+    val libraryFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val rawName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Импорт.md"
+            val name = runCatching { java.net.URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName).let { if (it.endsWith(".md", true)) it else "$it.md" }
+            val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("Не удалось прочитать файл.")
+            require(text.toByteArray(Charsets.UTF_8).size <= 1_048_576) { "Файл больше 1 МБ." }
+            memoryLibraryStore.write(name, text)
+            libraryDocuments = memoryLibraryStore.documents()
+            libraryStatus = "Импортирован $name"
+        }.onFailure { libraryStatus = it.message ?: "Не удалось импортировать файл." }
+    }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -667,7 +691,7 @@ fun AssistantHome(
                             }
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
-                                listOf("Голос", "Параметры ассистента", "Сценарии", "ИИ и автономность").forEach { label ->
+                                listOf("Голос", "Параметры ассистента", "Библиотека памяти", "Сценарии", "ИИ и автономность").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(label) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
@@ -740,6 +764,107 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Записывать голосовые диалоги в чат", color = fg, modifier = Modifier.weight(1f)); Switch(saveVoiceHistory, { saveVoiceHistory = it; prefs.edit().putBoolean("voice_history", it).apply() }) }
                                 Text("Голосовые реплики сохраняются в текущем чате. Новая беседа создаётся только кнопкой «Новый», а не при каждом включении микрофона.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
                                 OutlinedButton(onClick = { showClear = true }, modifier = Modifier.fillMaxWidth()) { Text("Удалить все диалоги и память") }
+                            }
+                            "Библиотека памяти" -> {
+                                SectionHeader(title = "Библиотека памяти VIX")
+                                Text("Личные знания хранятся на устройстве в отдельных Markdown-файлах. VIX получает индекс названий и кратких описаний, а полный текст читает только по необходимости.", color = muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(onClick = {
+                                        selectedLibraryPath = null
+                                        libraryDocumentName = ""
+                                        libraryDocumentContent = "# Новый документ\\n\\n"
+                                        libraryStatus = ""
+                                    }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Новый .md") }
+                                    OutlinedButton(onClick = { libraryFilePicker.launch(arrayOf("text/markdown", "text/plain", "application/octet-stream")) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.FileUpload, null); Spacer(Modifier.width(6.dp)); Text("Загрузить") }
+                                }
+                                Text("Контекст и сортировка", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                                Text("Опиши правила группировки, приоритеты и то, как VIX должен использовать документы. Список файлов и краткое содержание индексируются автоматически.", color = muted, fontSize = 11.sp)
+                                OutlinedTextField(
+                                    value = libraryRules,
+                                    onValueChange = { libraryRules = it.take(16000) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minLines = 4,
+                                    maxLines = 9,
+                                    label = { Text("Контекст библиотеки / правила сортировки") },
+                                    placeholder = { Text("# Сортировка\\n\\nРабота/ — проекты\\nЛичное/ — предпочтения\\nVIX должен сначала искать...") }
+                                )
+                                OutlinedButton(onClick = {
+                                    runCatching { memoryLibraryStore.saveContextRules(libraryRules); libraryStatus = "Контекст сохранён." }
+                                        .onFailure { libraryStatus = it.message ?: "Не удалось сохранить контекст." }
+                                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(7.dp)); Text("Сохранить контекст") }
+                                if (libraryStatus.isNotBlank()) Text(libraryStatus, color = accentColor, fontSize = 11.sp)
+                                Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 8.dp))
+                                if (selectedLibraryPath != null || libraryDocumentName.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { selectedLibraryPath = null; libraryDocumentName = ""; libraryDocumentContent = ""; libraryStatus = "" }) { Icon(Icons.Default.ArrowBack, "К списку файлов", tint = muted) }
+                                        Text(if (selectedLibraryPath == null) "Новый документ" else "Редактирование", color = fg, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    OutlinedTextField(
+                                        value = libraryDocumentName,
+                                        onValueChange = { libraryDocumentName = it.take(180) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        label = { Text("Имя файла (.md)") },
+                                        placeholder = { Text("Сортировка/Предпочтения.md") }
+                                    )
+                                    OutlinedTextField(
+                                        value = libraryDocumentContent,
+                                        onValueChange = { libraryDocumentContent = it.take(1_048_576) },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp),
+                                        minLines = 12,
+                                        maxLines = 28,
+                                        label = { Text("Содержимое Markdown") }
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Button(onClick = {
+                                            runCatching {
+                                                val target = libraryDocumentName.trim().let { if (it.endsWith(".md", true)) it else "$it.md" }
+                                                memoryLibraryStore.write(target, libraryDocumentContent)
+                                                libraryDocuments = memoryLibraryStore.documents()
+                                                selectedLibraryPath = target
+                                                libraryDocumentName = target
+                                                libraryStatus = "Сохранено: $target"
+                                            }.onFailure { libraryStatus = it.message ?: "Не удалось сохранить документ." }
+                                        }, enabled = libraryDocumentName.isNotBlank(), modifier = Modifier.weight(1f)) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(5.dp)); Text("Сохранить") }
+                                        if (selectedLibraryPath != null) OutlinedButton(onClick = {
+                                            runCatching { memoryLibraryStore.delete(selectedLibraryPath!!); libraryDocuments = memoryLibraryStore.documents(); selectedLibraryPath = null; libraryDocumentName = ""; libraryDocumentContent = ""; libraryStatus = "Документ удалён." }
+                                                .onFailure { libraryStatus = it.message ?: "Не удалось удалить документ." }
+                                        }) { Icon(Icons.Default.DeleteOutline, "Удалить", tint = Color(0xFFFF6B78)) }
+                                    }
+                                } else {
+                                    SectionHeader(title = "Файлы • ${libraryDocuments.size}")
+                                    if (libraryDocuments.isEmpty()) {
+                                        Text("Библиотека пока пуста. Создай первый Markdown-документ или загрузи существующий .md.", color = muted, fontSize = 12.sp)
+                                    } else {
+                                        libraryDocuments.forEach { document ->
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(15.dp))
+                                                    .background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp))
+                                                    .clickable {
+                                                        runCatching {
+                                                            selectedLibraryPath = document.path
+                                                            libraryDocumentName = document.path
+                                                            libraryDocumentContent = memoryLibraryStore.read(document.path)
+                                                            libraryStatus = ""
+                                                        }.onFailure { libraryStatus = it.message ?: "Не удалось открыть файл." }
+                                                    }.padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(accentPanel), contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Default.Description, null, tint = accentColor)
+                                                }
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(document.path, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                                    Text(document.summary.ifBlank { "Markdown-документ" }, color = muted, fontSize = 10.sp, maxLines = 2)
+                                                }
+                                                Text(if (document.sizeBytes < 1024) "${document.sizeBytes} Б" else String.format(Locale.ROOT, "%.1f КБ", document.sizeBytes / 1024.0), color = muted, fontSize = 10.sp)
+                                                Icon(Icons.Default.ChevronRight, null, tint = muted)
+                                            }
+                                        }
+                                    }
+                                    Text("Документы: локальные и приватные. Максимальный размер одного файла: 1 МБ.", color = muted, fontSize = 10.sp)
+                                }
                             }
                             "Сценарии" -> {
                                 SectionHeader(title = "Сценарии действий")
