@@ -117,7 +117,23 @@ fun AssistantHome(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
     var page by remember { mutableStateOf("voice") }
-    var settingsPage by remember { mutableStateOf("root") }
+    var settingsStack by remember { mutableStateOf(listOf("root")) }
+    val settingsPage = settingsStack.last()
+    var settingsDirection by remember { mutableIntStateOf(1) }
+    fun openSettingsPage(destination: String) {
+        settingsDirection = 1
+        settingsStack = settingsStack + destination
+    }
+    fun goBackSettingsPage() {
+        if (settingsStack.size > 1) {
+            settingsDirection = -1
+            settingsStack = settingsStack.dropLast(1)
+        }
+    }
+    fun resetSettingsNavigation() {
+        settingsDirection = 1
+        settingsStack = listOf("root")
+    }
     var draft by remember { mutableStateOf("") }
     var pendingImageDataUrl by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
@@ -242,7 +258,7 @@ fun AssistantHome(
             showSpeechModels -> showSpeechModels = false
             showModel -> showModel = false
             showAutonomy -> showAutonomy = false
-            page == "settings" && settingsPage != "root" -> settingsPage = "root"
+            page == "settings" && settingsStack.size > 1 -> goBackSettingsPage()
             page != "voice" -> { page = "voice"; showMore = false }
         }
     }
@@ -334,7 +350,7 @@ fun AssistantHome(
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 320f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (page == "settings" && settingsPage != "root") settingsPage = "root" else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
+                    IconButton(onClick = { if (page == "settings" && settingsStack.size > 1) goBackSettingsPage() else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
                     Column(Modifier.weight(1f)) {
                         Text(when(page) { "chat" -> "Диалог"; "history" -> "История"; "settings" -> if (settingsPage == "root") "Настройки" else settingsPage; else -> "Профиль" }, color = fg, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                         Text("VIX ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
@@ -392,7 +408,7 @@ fun AssistantHome(
                             IconButton(onClick = { page = "profile" }) {
                                 Icon(Icons.Default.AccountCircle, "Профиль", tint = muted)
                             }
-                            IconButton(onClick = { page = "settings"; settingsPage = "root" }) {
+                            IconButton(onClick = { page = "settings"; resetSettingsNavigation() }) {
                                 Icon(Icons.Default.Settings, "Настройки", tint = muted)
                             }
                         }
@@ -593,8 +609,8 @@ fun AssistantHome(
                             targetState = settingsPage,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
                             transitionSpec = {
-                                (androidx.compose.animation.slideInHorizontally(initialOffsetX = { it / 8 }, animationSpec = tween(220)) + androidx.compose.animation.fadeIn(tween(220))) togetherWith
-                                    (androidx.compose.animation.slideOutHorizontally(targetOffsetX = { -it / 12 }, animationSpec = tween(150)) + androidx.compose.animation.fadeOut(tween(150)))
+                                (androidx.compose.animation.slideInHorizontally(initialOffsetX = { width -> if (settingsDirection > 0) width / 7 else -width / 7 }, animationSpec = tween(240)) + androidx.compose.animation.fadeIn(tween(220))) togetherWith
+                                    (androidx.compose.animation.slideOutHorizontally(targetOffsetX = { width -> if (settingsDirection > 0) -width / 10 else width / 10 }, animationSpec = tween(190)) + androidx.compose.animation.fadeOut(tween(180)))
                             },
                             label = "settings-submenu-transition"
                         ) { activeSettingsPage ->
@@ -607,7 +623,7 @@ fun AssistantHome(
                                 Triple("О приложении", Icons.Default.Info, "Версия, сведения, разрешения и лицензии")
                             )
                             settingsEntries.forEach { (label, icon, description) ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { settingsPage = if (label == "Ассистент") "Настройки ассистента" else label }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(if (label == "Ассистент") "Настройки ассистента" else label) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -621,7 +637,7 @@ fun AssistantHome(
                                 SectionHeader(title = "Общие настройки")
                                 Text("Оформление приложения, системные уведомления и управление сохранёнными данными.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
                                 listOf("Внешний вид", "Уведомления", "Приватность").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { settingsPage = label }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { openSettingsPage(label) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
                                     }
