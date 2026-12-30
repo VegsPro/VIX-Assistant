@@ -589,8 +589,16 @@ fun AssistantHome(
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
                         // Settings details switch immediately. AnimatedContent kept both
                         // long text layouts alive during transitions and caused visible overlap.
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = settingsPage,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
+                            transitionSpec = {
+                                (androidx.compose.animation.slideInHorizontally(initialOffsetX = { it / 8 }, animationSpec = tween(220)) + androidx.compose.animation.fadeIn(tween(220))) togetherWith
+                                    (androidx.compose.animation.slideOutHorizontally(targetOffsetX = { -it / 12 }, animationSpec = tween(150)) + androidx.compose.animation.fadeOut(tween(150)))
+                            },
+                            label = "settings-submenu-transition"
+                        ) { activeSettingsPage ->
                         Column(Modifier.fillMaxWidth()) {
-                            val activeSettingsPage = settingsPage
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
                             val settingsEntries = listOf(
@@ -635,6 +643,7 @@ fun AssistantHome(
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
+                                OutlinedButton(onClick = { context.startActivity(Intent(context, VixLiveActivity::class.java).putExtra("vix_context", messages.takeLast(16).joinToString("\\n") { (if (it.role == "user") "Пользователь: " else "VIX: ") + it.text })) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.GraphicEq, null); Spacer(Modifier.width(7.dp)); Text("VIX Live • Живой разговор") }
                                 OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
                                 OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialCloudEnabled) "Облачное STT • " + initialCloudModel else "Локальное STT • " + if (selectedSttModelName == "ANDROID_RUSSIAN") "Android • Русский" else when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
@@ -791,7 +800,7 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.18.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.19.0 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientOutlinedButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -800,6 +809,7 @@ fun AssistantHome(
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к уведомлениям") }
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к экрану") }
                             }
+                        }
                         }
                         }
                     }

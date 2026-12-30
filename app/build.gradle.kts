@@ -11,8 +11,8 @@ android {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.18.1"
+        versionCode = 33
+        versionName = "0.19.0"
     }
     signingConfigs {
         create("release") {
@@ -30,7 +30,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     buildFeatures { compose = true }
@@ -61,6 +61,7 @@ dependencies {
     implementation("com.github.slaviboy:SiriAnimation:1.0.0")
     implementation("com.github.skydoves:cloudy:0.7.1")
     implementation("audio.soniqo:speech:0.0.30")
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
