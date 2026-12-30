@@ -17,7 +17,7 @@ class MemoryLibraryTool(private val library: MemoryLibraryStore) : AssistantTool
             }.ifBlank { "Библиотека пока пуста." })
             "read" -> {
                 val content = library.read(request.getString("path"))
-                ToolResult(true, if (content.length > 18_000) content.take(18_000) + "\\n\\n[Показана первая часть документа. Полный текст доступен в редакторе библиотеки.]" else content)
+                ToolResult(true, if (content.length > 18_000) content.take(18_000) + "\n\n[Показана первая часть документа. Полный текст доступен в редакторе библиотеки.]" else content)
             }
             "write" -> ToolResult(true, library.write(request.getString("path"), request.getString("content")))
             "delete" -> ToolResult(true, library.delete(request.getString("path")))
@@ -33,9 +33,9 @@ class MemoryLibraryTool(private val library: MemoryLibraryStore) : AssistantTool
                     val startOffset = (index - 500).coerceAtLeast(0)
                     val excerpt = content.substring(startOffset, minOf(content.length, startOffset + minOf(2500, remaining)))
                     remaining -= excerpt.length
-                    "**${document.path}**\\n${excerpt}"
+                    "**${document.path}**\n${excerpt}"
                 }
-                ToolResult(true, excerpts.joinToString("\\n\\n").ifBlank { "Совпадений нет." })
+                ToolResult(true, excerpts.joinToString("\n\n").ifBlank { "Совпадений нет." })
             }
             "context_read" -> ToolResult(true, library.contextRules())
             "context_write" -> ToolResult(true, library.saveContextRules(request.getString("content")))
