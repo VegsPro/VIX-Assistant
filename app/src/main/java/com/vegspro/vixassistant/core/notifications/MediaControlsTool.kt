@@ -30,7 +30,7 @@ class MediaControlsTool : AssistantTool {
             val states = VixNotificationListenerService.instanceOrNull()?.activeMediaControllers().orEmpty()
                 .filter { targetPackage == null || it.packageName == targetPackage }
                 .mapNotNull { it.playbackState?.state }
-            if (states.any { it == expected || (operation == "stop" && it == PlaybackState.STATE_STOPPED) }) return true
+            if (states.any { it == expected || (operation == "stop" && it in setOf(PlaybackState.STATE_STOPPED, PlaybackState.STATE_NONE)) }) return true
             if (attempt < 7) Thread.sleep(150)
         }
         return false
@@ -54,7 +54,11 @@ class MediaControlsTool : AssistantTool {
         when (operation) {
             "play" -> controller.transportControls.play()
             "pause" -> controller.transportControls.pause()
-            "stop" -> controller.transportControls.stop()
+            "stop" -> {
+                val actions = controller.playbackState?.actions ?: 0L
+                if (actions and PlaybackState.ACTION_STOP == 0L) error("Приложение «${preferred?.label ?: controller.packageName}» не поддерживает команду полной остановки через Android MediaSession.")
+                controller.transportControls.stop()
+            }
             "next" -> controller.transportControls.skipToNext()
             "previous" -> controller.transportControls.skipToPrevious()
             "favorite" -> {
@@ -67,6 +71,7 @@ class MediaControlsTool : AssistantTool {
             else -> error("Неизвестная команда управления медиа.")
         }
         val app = preferred?.label ?: controller.packageName
-        ToolResult(true, "Команда $operation отправлена приложению $app.")
+        val confirmation = if (operation == "favorite") "Отправил приложению $app запрос добавить текущий трек в избранное." else "Команда $operation отправлена приложению $app."
+        ToolResult(true, confirmation)
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось управлять воспроизведением.") }
 }
