@@ -228,6 +228,7 @@ class WakeWordService : Service() {
         stopCurrentListening()
         if (!ttsReady || textToSpeech == null || stopped) {
             awaitingFollowUpCommand = true
+            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
             handler.postDelayed({ startListening() }, 700)
             return
         }
@@ -235,11 +236,13 @@ class WakeWordService : Service() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
                 awaitingFollowUpCommand = true
+                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 450)
             }
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
                 awaitingFollowUpCommand = true
+                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 700)
             }
         })
