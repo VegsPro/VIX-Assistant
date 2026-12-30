@@ -13,7 +13,7 @@ class MediaControlsTool : AssistantTool {
     override val requiredPermission: String? get() = if (isAvailable()) null else "notification_access"
 
     override fun canRetry(input: String): Boolean =
-        runCatching { JSONObject(input).optString("operation") in setOf("play", "pause", "stop") }.getOrDefault(false)
+        runCatching { JSONObject(input).optString("operation") in setOf("play", "pause") }.getOrDefault(false)
 
     override fun verify(input: String, result: ToolResult): Boolean {
         if (!result.success) return false
@@ -24,8 +24,9 @@ class MediaControlsTool : AssistantTool {
             "pause", "stop" -> PlaybackState.STATE_PAUSED
             else -> return true
         }
-        val targetPackage = result.message.substringAfter("приложению ", "").trim().trimEnd(' ', '.')
-            .takeIf { it.isNotBlank() }
+        val connectedService = VixNotificationListenerService.instanceOrNull()
+        val targetPackage = connectedService?.let { PreferredMediaAppStore(it).get()?.packageName }
+            ?: result.message.substringAfter("приложению ", "").trim().trimEnd(' ', '.').takeIf { it.isNotBlank() }
         repeat(8) { attempt ->
             val states = VixNotificationListenerService.instanceOrNull()?.activeMediaControllers().orEmpty()
                 .filter { targetPackage == null || it.packageName == targetPackage }
