@@ -2,6 +2,8 @@ package com.vegspro.vixassistant.core.agent
 
 import android.content.Context
 import com.vegspro.vixassistant.core.memory.ConversationMemory
+import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
+import com.vegspro.vixassistant.core.memory.MemoryLibraryTool
 import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.AutonomyPolicy
@@ -34,10 +36,11 @@ class AssistantEngine(
     private val onModelReply: (String) -> Unit = {},
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
+    private val memoryLibrary = MemoryLibraryStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
@@ -61,7 +64,9 @@ class AssistantEngine(
             val configuration = modelConfig.load()
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
-            val context = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            val conversationContext = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            val libraryContext = memoryLibrary.contextSnapshot()
+            val context = listOf(conversationContext, libraryContext).filter { it.isNotBlank() }.joinToString("\n\n")
             runCatching { modelPlanner.plan(request, configuration, registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
