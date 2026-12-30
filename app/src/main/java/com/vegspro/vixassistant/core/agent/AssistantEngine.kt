@@ -132,7 +132,10 @@ class AssistantEngine(
             index = 0
         }
         scenarioStore.beginReport(scenario.name)
-        val completed = mutableListOf<String>()
+        val completed = scenarioStore.lastExecutionReport()?.steps.orEmpty()
+            .filter { it.status == "SUCCEEDED" }
+            .map { "${it.index}. ${it.command} → ${it.result}" }
+            .toMutableList()
         while (index < scenario.steps.size) {
             if (cancelRequested) {
                 scenarioStore.recordReportStep(scenario.name, index, scenario.steps[index], "CANCELLED", "Остановлено пользователем.")
