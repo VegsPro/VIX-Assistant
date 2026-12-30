@@ -94,19 +94,20 @@ class MemoryLibraryStore(context: Context) {
             append("ПОЛЬЗОВАТЕЛЬСКИЙ КОНТЕКСТ И ПРАВИЛА СОРТИРОВКИ БИБЛИОТЕКИ:\n")
             append(rules.take(5000)).append("\n\n")
         }
-        append("ИНДЕКС БИБЛИОТЕКИ VIX (локальные Markdown-документы):\n")
-        val docs = documents()
-        if (docs.isEmpty()) append("Документов пока нет.")
-        docs.forEach { doc ->
-            append("- ").append(doc.path).append(" | ").append(formatBytes(doc.sizeBytes))
-            if (doc.summary.isNotBlank()) append(" | ").append(doc.summary)
-            append('\n')
-        }
-        append("\nДля подробностей используй инструмент memory.library: сначала list/search, затем read нужного .md. Не выдумывай содержимое документов.")
+        append("АВТОМАТИЧЕСКИЙ ИНДЕКС БИБЛИОТЕКИ VIX:\n")
+        append(generatedIndex()).append("\n")
+        append("Для подробностей используй инструмент memory.library: сначала list/search, затем read нужного .md. Не выдумывай содержимое документов.")
     }.take(maxChars)
 
     @Synchronized
-    fun generatedIndex(): String = buildString {
+    fun generatedIndex(): String = if (indexFile.exists()) indexFile.readText(Charsets.UTF_8) else buildIndexText()
+
+    @Synchronized
+    private fun refreshIndex() {
+        indexFile.writeText(buildIndexText(), Charsets.UTF_8)
+    }
+
+    private fun buildIndexText(): String = buildString {
         append("# Библиотека памяти VIX\n\n")
         append("Файлов: ${documents().size}\n\n")
         documents().forEach { doc ->
@@ -114,6 +115,14 @@ class MemoryLibraryStore(context: Context) {
             if (doc.summary.isNotBlank()) append("  \n  ").append(doc.summary)
             append('\n')
         }
+    }
+
+    private fun sortRank(path: String): Int {
+        val listed = contextRules().lineSequence().map { it.trim().removePrefix("- ").removePrefix("* ") }
+            .map { it.substringBefore(" |").substringBefore(" —").trim() }
+            .filter { it.endsWith(".md", true) }.toList()
+        val index = listed.indexOfFirst { it.equals(path, true) }
+        return if (index < 0) Int.MAX_VALUE else index
     }
 
     private fun markdownFiles(): List<File> = root.walkTopDown()
