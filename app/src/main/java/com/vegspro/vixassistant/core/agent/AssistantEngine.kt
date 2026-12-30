@@ -36,11 +36,11 @@ class AssistantEngine(
     private val onModelReply: (String) -> Unit = {},
     private val observer: (AgentEvent) -> Unit = {}
 ) {
+    private val memoryLibrary = MemoryLibraryStore(context)
     private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
-    private val memoryLibrary = MemoryLibraryStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
