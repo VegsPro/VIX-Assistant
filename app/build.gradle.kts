@@ -11,8 +11,8 @@ android {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.19.1"
+        versionCode = 35
+        versionName = "0.19.2"
     }
     signingConfigs {
         create("release") {
