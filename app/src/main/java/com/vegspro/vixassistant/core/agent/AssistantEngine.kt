@@ -179,8 +179,8 @@ class AssistantEngine(
                 scenarioStore.clearExecution()
                 return rememberAnswer("Сценарий «${scenario.name}» остановлен командой .stop. Успешно выполнено ${index} из ${scenario.steps.size} шагов.")
             }
-            val sleepMatch = Regex("""^\\.sleep\\s+(\\d+)$""", RegexOption.IGNORE_CASE).find(step)
-            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val sleepMatch = Regex("""^\.sleep\s+(\d+)$""", RegexOption.IGNORE_CASE).find(step)
+            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
             val result = when {
                 sleepMatch != null -> {
                     val seconds = sleepMatch.groupValues[1].toIntOrNull()?.coerceIn(0, 10) ?: 0

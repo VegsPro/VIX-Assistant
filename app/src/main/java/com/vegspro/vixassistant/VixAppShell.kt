@@ -902,7 +902,7 @@ fun AssistantHome(
                                 Text("Конструктор шагов", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
                                 Text("Каждая карточка это отдельное действие. Добавляй, удаляй и меняй порядок кнопками справа.", color = muted, fontSize = 11.sp)
                                 val scenarioCommands = listOf(
-                                    ".sleep 0-10" to "Пауза на указанное число секунд",
+                                    ".sleep " to "Пауза на указанное число секунд (0–10)",
                                     ".stop" to "Остановить выполнение сценария",
                                     ".say текст" to "Произнести фразу голосом",
                                     ".open название" to "Открыть приложение",
@@ -912,7 +912,7 @@ fun AssistantHome(
                                     ".home" to "Перейти на главный экран"
                                 )
                                 scenarioStepsDraft.forEachIndexed { index, command ->
-                                    var suggestionsOpen by remember(index, command) { mutableStateOf(false) }
+                                    var suggestionsOpen by remember(index) { mutableStateOf(false) }
                                     val matches = scenarioCommands.filter { (syntax, _) -> command.trim().startsWith(".") && syntax.startsWith(command.trim(), ignoreCase = true) }
                                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).padding(9.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
