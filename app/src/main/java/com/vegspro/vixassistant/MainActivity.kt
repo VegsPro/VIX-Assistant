@@ -13,9 +13,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.ToneGenerator
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import androidx.activity.ComponentActivity
@@ -97,7 +95,7 @@ class MainActivity : ComponentActivity() {
     private var lastSpokenText = ""
     private var interruptRecognizerActive = false
     private var interruptMonitorRetries = 0
-    private var toneGenerator: ToneGenerator? = null
+    private var voiceCuePlayer: MediaPlayer? = null
     private var continuousConversation by mutableStateOf(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var executor: LocalCommandExecutor
@@ -143,7 +141,6 @@ class MainActivity : ComponentActivity() {
         elevenLabsSettingsStore = ElevenLabsSettingsStore(this)
         speechRecognitionSettingsStore = SpeechRecognitionSettingsStore(this)
         continuousConversation = voiceSettings.continuousConversation
-        toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 85) }.getOrNull()
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
         engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
@@ -394,7 +391,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
             return
         }
-        playVoiceCue(ToneGenerator.TONE_PROP_PROMPT)
+        playVoiceCue(R.raw.vix_wake)
         responseText = ""
         partialTranscript = ""
         if (speechRecognitionSettingsStore.cloudEnabled) {
@@ -479,7 +476,7 @@ class MainActivity : ComponentActivity() {
     private fun stopOfflineListening() {
         val wasListening = recognitionRequested
         recognitionRequested = false
-        if (wasListening) playVoiceCue(ToneGenerator.TONE_PROP_NACK, 110)
+        if (wasListening) playVoiceCue(R.raw.vix_end)
         localSpeechEngine.stopListening()
         cloudSpeechEngine.stopListening()
         recognizer?.cancel()
@@ -497,7 +494,7 @@ class MainActivity : ComponentActivity() {
             statusText = "Готов"
             return
         }
-        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+        playVoiceCue(R.raw.vix_confirmation)
         executeLocalCommand(command)
     }
 
@@ -539,7 +536,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         statusText = "Планирую задачу..."
-        playVoiceCue(ToneGenerator.TONE_PROP_BEEP2, 125)
+        playVoiceCue(R.raw.vix_thinking)
         agentLog = emptyList()
         taskRunning = true
         taskExecutor.execute {
@@ -607,9 +604,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun playVoiceCue(tone: Int, durationMs: Int = 150) {
-        if (voiceSettings.soundCues) runCatching {
-            toneGenerator?.startTone(tone, durationMs)
+    private fun playVoiceCue(soundResource: Int) {
+        if (!voiceSettings.soundCues) return
+        runCatching {
+            voiceCuePlayer?.let { player ->
+                player.setOnCompletionListener(null)
+                player.release()
+            }
+            voiceCuePlayer = MediaPlayer.create(this, soundResource)?.apply {
+                setVolume(0.82f, 0.82f)
+                setOnCompletionListener { completed ->
+                    if (voiceCuePlayer === completed) voiceCuePlayer = null
+                    completed.release()
+                }
+                start()
+            }
         }
     }
 
@@ -721,7 +730,6 @@ class MainActivity : ComponentActivity() {
         }
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
-            playVoiceCue(ToneGenerator.TONE_PROP_BEEP, 105)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; startInterruptionMonitor() } }
                 override fun onDone(utteranceId: String?) { runOnUiThread { finishSpeech() } }
@@ -739,7 +747,7 @@ class MainActivity : ComponentActivity() {
         ttsSpeaking = false
         recognitionRequested = false
         localSpeechEngine.stopListening()
-        playVoiceCue(ToneGenerator.TONE_PROP_ACK, 190)
+        playVoiceCue(R.raw.vix_end)
         if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
     }
 
@@ -771,8 +779,8 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
-        toneGenerator?.release()
-        toneGenerator = null
+        voiceCuePlayer?.let { player -> runCatching { player.setOnCompletionListener(null); player.release() } }
+        voiceCuePlayer = null
         elevenPlayer?.release()
         elevenPlayer = null
         speechExecutor.shutdownNow()
