@@ -171,13 +171,36 @@ class AssistantEngine(
                 scenarioStore.clearExecution()
                 return rememberAnswer("Сценарий «${scenario.name}» остановлен. Успешно выполнено ${index} из ${scenario.steps.size} шагов.")
             }
-            val step = scenario.steps[index]
-            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
-            val result = if (pause != null) {
-                val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
-                Thread.sleep(seconds * 1000L)
-                "Пауза ${seconds} сек."
-            } else runInternal(step, allowScenarioLaunch = false)
+            val step = scenario.steps[index].trim()
+            val lowerStep = step.lowercase(java.util.Locale.ROOT)
+            if (lowerStep == ".stop") {
+                scenarioStore.recordReportStep(scenario.name, index, step, "CANCELLED", "Остановлено командой .stop.")
+                scenarioStore.finishReport(scenario.name, "CANCELLED")
+                scenarioStore.clearExecution()
+                return rememberAnswer("Сценарий «${scenario.name}» остановлен командой .stop. Успешно выполнено ${index} из ${scenario.steps.size} шагов.")
+            }
+            val sleepMatch = Regex("""^\\.sleep\\s+(\\d+)$""", RegexOption.IGNORE_CASE).find(step)
+            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val result = when {
+                sleepMatch != null -> {
+                    val seconds = sleepMatch.groupValues[1].toIntOrNull()?.coerceIn(0, 10) ?: 0
+                    Thread.sleep(seconds * 1000L)
+                    "Пауза ${seconds} сек."
+                }
+                pause != null -> {
+                    val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
+                    Thread.sleep(seconds * 1000L)
+                    "Пауза ${seconds} сек."
+                }
+                lowerStep.startsWith(".say ") -> step.substringAfter(" ").trim().takeIf { it.isNotBlank() }?.let { "Произнесено: $it" } ?: "Команда .say требует текст."
+                lowerStep.startsWith(".open ") -> runInternal("Открой " + step.substringAfter(" ").trim(), allowScenarioLaunch = false)
+                lowerStep.startsWith(".tap ") -> runInternal("Нажми " + step.substringAfter(" ").trim(), allowScenarioLaunch = false)
+                lowerStep.startsWith(".type ") -> runInternal("Введи текст " + step.substringAfter(" ").trim(), allowScenarioLaunch = false)
+                lowerStep == ".back" -> runInternal("Нажми кнопку назад", allowScenarioLaunch = false)
+                lowerStep == ".home" -> runInternal("Перейди на главный экран", allowScenarioLaunch = false)
+                step.startsWith(".") -> "Неизвестная команда конструктора: $step"
+                else -> runInternal(step, allowScenarioLaunch = false)
+            }
 
             if (result.contains("Требуется разрешение:", ignoreCase = true)) {
                 scenarioStore.recordReportStep(scenario.name, index, step, "WAITING_FOR_PERMISSION", result)
