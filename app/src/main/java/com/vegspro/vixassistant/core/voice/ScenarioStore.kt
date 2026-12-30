@@ -104,7 +104,7 @@ class ScenarioStore(context: Context) {
     @Synchronized
     fun beginReport(name: String) {
         val existing = lastExecutionReport()
-        if (existing != null && existing.name.equals(name, true) && existing.status == "RUNNING") return
+        if (existing != null && existing.name.equals(name, true) && existing.status in setOf("RUNNING", "WAITING_FOR_PERMISSION")) return
         saveReport(ExecutionReport(name, "RUNNING", System.currentTimeMillis(), System.currentTimeMillis(), emptyList()))
     }
 
