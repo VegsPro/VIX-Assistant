@@ -125,15 +125,18 @@ class ScenarioStore(context: Context) {
     }
 
     @Synchronized
-    fun lastExecutionReport(): ExecutionReport? = runCatching {
-        val item = JSONObject(prefs.getString("last_execution_report", null) ?: return null)
-        val stepsJson = item.optJSONArray("steps") ?: JSONArray()
-        val steps = (0 until stepsJson.length()).mapNotNull { i ->
-            val step = stepsJson.optJSONObject(i) ?: return@mapNotNull null
-            ReportStep(step.optInt("index"), step.optString("command"), step.optString("status"), step.optString("result"))
-        }
-        ExecutionReport(item.optString("name"), item.optString("status"), item.optLong("started_at"), item.optLong("updated_at"), steps)
-    }.getOrNull()
+    fun lastExecutionReport(): ExecutionReport? {
+        val raw = prefs.getString("last_execution_report", null) ?: return null
+        return runCatching {
+            val item = JSONObject(raw)
+            val stepsJson = item.optJSONArray("steps") ?: JSONArray()
+            val steps = (0 until stepsJson.length()).mapNotNull { i ->
+                val step = stepsJson.optJSONObject(i) ?: return@mapNotNull null
+                ReportStep(step.optInt("index"), step.optString("command"), step.optString("status"), step.optString("result"))
+            }
+            ExecutionReport(item.optString("name"), item.optString("status"), item.optLong("started_at"), item.optLong("updated_at"), steps)
+        }.getOrNull()
+    }
 
     private fun saveReport(report: ExecutionReport) {
         val steps = JSONArray()
