@@ -781,7 +781,7 @@ fun AssistantHome(
                                         libraryDocumentContent = "# Новый документ\\n\\n"
                                         libraryStatus = ""
                                     }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Новый .md") }
-                                    OutlinedButton(onClick = { libraryFilePicker.launch(arrayOf("text/markdown", "text/plain", "application/octet-stream")) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.FileUpload, null); Spacer(Modifier.width(6.dp)); Text("Загрузить") }
+                                    OutlinedButton(onClick = { libraryFilePicker.launch(arrayOf("text/markdown", "text/plain")) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.FileUpload, null); Spacer(Modifier.width(6.dp)); Text("Загрузить") }
                                 }
                                 Text("Контекст и сортировка", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
                                 Text("Опиши правила группировки, приоритеты и то, как VIX должен использовать документы. Список файлов и краткое содержание индексируются автоматически.", color = muted, fontSize = 11.sp)
