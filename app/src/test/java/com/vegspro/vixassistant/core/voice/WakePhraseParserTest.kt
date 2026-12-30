@@ -29,6 +29,16 @@ class WakePhraseParserTest {
         assertNull(WakePhraseParser.extractCommand("включи музыку"))
     }
 
+    @Test fun acceptsLatinVixAndRussianViksVariants() {
+        assertEquals("пауза", WakePhraseParser.extractCommand("VIX, пауза"))
+        assertEquals("пауза", WakePhraseParser.extractCommand("Викс, пауза"))
+        assertEquals("пауза", WakePhraseParser.extractCommand("Векс, пауза"))
+    }
+
+    @Test fun acceptsWakeWordWithoutPunctuationBeforeCommand() {
+        assertEquals("следующий трек", WakePhraseParser.extractCommand("Викс следующий трек"))
+    }
+
     @Test fun recognizesWakeAddressOnlyAtTheBeginning() {
         org.junit.Assert.assertTrue(WakePhraseParser.isAddressedToVex("Эй, Векс, открой настройки"))
         org.junit.Assert.assertFalse(WakePhraseParser.isAddressedToVex("включи музыку"))
