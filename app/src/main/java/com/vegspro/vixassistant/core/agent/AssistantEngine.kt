@@ -131,14 +131,17 @@ class AssistantEngine(
             scenarioStore.clearExecution()
             index = 0
         }
+        scenarioStore.beginReport(scenario.name)
         val completed = mutableListOf<String>()
         while (index < scenario.steps.size) {
             if (cancelRequested) {
+                scenarioStore.recordReportStep(scenario.name, index, scenario.steps[index], "CANCELLED", "Остановлено пользователем.")
+                scenarioStore.finishReport(scenario.name, "CANCELLED")
                 scenarioStore.clearExecution()
-                return rememberAnswer("Выполнение сценария «${scenario.name}» остановлено.")
+                return rememberAnswer("Сценарий «${scenario.name}» остановлен. Успешно выполнено ${index} из ${scenario.steps.size} шагов.")
             }
             val step = scenario.steps[index]
-            val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
+            val pause = Regex("""(?:подожди|пауза|ожидай)\\s+(\\d+)\\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
             val result = if (pause != null) {
                 val seconds = pause.groupValues[1].toIntOrNull()?.coerceIn(1, 15) ?: 1
                 Thread.sleep(seconds * 1000L)
@@ -146,22 +149,36 @@ class AssistantEngine(
             } else runInternal(step, allowScenarioLaunch = false)
 
             if (result.contains("Требуется разрешение:", ignoreCase = true)) {
+                scenarioStore.recordReportStep(scenario.name, index, step, "WAITING_FOR_PERMISSION", result)
                 scenarioStore.setExecutionIndex(scenario.name, index)
-                return rememberAnswer("Сценарий «${scenario.name}» ждёт разрешение перед шагом ${index + 1}:\n$result\nПосле включения доступа продолжу с этого шага.")
+                return rememberAnswer("Сценарий «${scenario.name}» приостановлен. Шаг ${index + 1} из ${scenario.steps.size}: требуется разрешение. После его включения запусти сценарий повторно, и VIX продолжит с этого шага.\n$result")
             }
-            val failed = listOf("Пока не умею", "Не удалось", "Ошибка", "Действие заблокировано", "Действие отклонено", "Задача остановлена", "Чтобы отвечать", "сначала выбери языковую модель")
-                .any { result.startsWith(it, ignoreCase = true) }
-            if (failed) {
+            if (isScenarioStepFailure(result)) {
+                scenarioStore.recordReportStep(scenario.name, index, step, "FAILED", result)
+                scenarioStore.finishReport(scenario.name, "FAILED")
                 scenarioStore.clearExecution()
-                return rememberAnswer("Сценарий «${scenario.name}» остановлен на шаге ${index + 1} («$step»):\n$result")
+                return rememberAnswer("Сценарий «${scenario.name}» не выполнен полностью. Успешно: ${index} из ${scenario.steps.size}. Ошибка на шаге ${index + 1}: «$step».\nПричина: $result")
             }
+            scenarioStore.recordReportStep(scenario.name, index, step, "SUCCEEDED", result)
             completed += "${index + 1}. $step → $result"
             index += 1
             scenarioStore.setExecutionIndex(scenario.name, index)
             if (index < scenario.steps.size && pause == null) Thread.sleep(350L)
         }
+        scenarioStore.finishReport(scenario.name, "SUCCEEDED")
         scenarioStore.clearExecution()
-        return rememberAnswer("Сценарий «${scenario.name}» выполнен:\n" + completed.joinToString("\n"))
+        return rememberAnswer("Сценарий «${scenario.name}» выполнен полностью. Успешно: ${completed.size} из ${scenario.steps.size} шагов.\n" + completed.joinToString("\n"))
+    }
+
+    private fun isScenarioStepFailure(result: String): Boolean {
+        val value = result.trim().lowercase(java.util.Locale.ROOT)
+        return listOf(
+            "пока не умею", "не удалось", "ошибка", "действие заблокировано",
+            "действие отклонено", "задача остановлена", "чтобы отвечать",
+            "сначала выбери языковую модель", "не найден", "не поддерживает",
+            "нет разрешения", "доступ не предоставлен", "не получилось",
+            "не смог", "недоступен", "не зарегистрирован", "проверка результата не пройдена"
+        ).any(value::contains)
     }
 
     private fun rememberAnswer(answer: String): String { if (assistantSettings.memoryEnabled) memory.append("assistant", answer); return answer }
