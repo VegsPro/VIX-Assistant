@@ -271,7 +271,7 @@ class WakeWordService : Service() {
             return if (play.success) play.message else "Открыл «${preferred.label}». Выбор приложения сохранён, но оно пока не предоставило активную медиасессию. Запусти в нём любой трек один раз, и дальше VIX сможет управлять воспроизведением."
         }
 
-        val appPattern = Regex("""^(?:открой|запусти|открывай)\\s+(.+?)(?:\\s+и\\s+(?:включи|запусти)\\s+музыку|\\s+(?:для|чтобы)\\s+слушать\\s+музыку)?$""", RegexOption.IGNORE_CASE)
+        val appPattern = Regex("""^(?:открой|запусти|открывай)\s+(.+?)(?:\s+и\s+(?:включи|запусти)\s+музыку|\s+(?:для|чтобы)\s+слушать\s+музыку)?$""", RegexOption.IGNORE_CASE)
         val appMatch = appPattern.find(value)
         val operation: String
         val app: String?
