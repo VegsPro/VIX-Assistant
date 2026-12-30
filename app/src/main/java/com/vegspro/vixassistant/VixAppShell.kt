@@ -158,6 +158,7 @@ fun AssistantHome(
     val assistantPrefs = remember { context.getSharedPreferences("vix_assistant_preferences", 0) }
     val scenarioStore = remember { ScenarioStore(context) }
     var scenarioItems by remember { mutableStateOf(scenarioStore.all()) }
+    var scenarioReport by remember { mutableStateOf(scenarioStore.lastExecutionReport()) }
     val memoryLibraryStore = remember { MemoryLibraryStore(context) }
     var libraryDocuments by remember { mutableStateOf(memoryLibraryStore.documents()) }
     var libraryRules by remember { mutableStateOf(memoryLibraryStore.contextRules()) }
@@ -201,7 +202,10 @@ fun AssistantHome(
         if (page == "settings" && settingsPage == "Параметры ассистента") {
             weatherLocation = assistantPrefs.getString("weather_location", "") ?: ""
         }
-        if (page == "settings" && settingsPage == "Сценарии") scenarioItems = scenarioStore.all()
+        if (page == "settings" && settingsPage == "Сценарии") {
+            scenarioItems = scenarioStore.all()
+            scenarioReport = scenarioStore.lastExecutionReport()
+        }
         if (page == "settings" && settingsPage == "Библиотека памяти") {
             libraryDocuments = memoryLibraryStore.documents()
             libraryRules = memoryLibraryStore.contextRules()
@@ -931,6 +935,35 @@ fun AssistantHome(
                                     }
                                 } else Text("Пока нет сценариев. Создай первый или скажи: «Запиши новый сценарий утро».", color = muted, fontSize = 11.sp)
                                 Text("Голосовые команды: «Запиши новый сценарий [имя]», затем перечисляй действия по одному, «Заверши сценарий». Запуск: «Запусти сценарий [имя]» или просто произнеси точное название сценария. Назови сценарий «Запуск», чтобы запускать его одним словом.", color = muted, fontSize = 11.sp)
+                                scenarioReport?.let { report ->
+                                    SectionHeader(title = "Последний отчёт выполнения")
+                                    val reportLabel = when (report.status) {
+                                        "SUCCEEDED" -> "Выполнен полностью"
+                                        "FAILED" -> "Остановлен с ошибкой"
+                                        "WAITING_FOR_PERMISSION" -> "Ожидает разрешения"
+                                        "CANCELLED" -> "Остановлен пользователем"
+                                        else -> "Выполняется"
+                                    }
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp)).padding(12.dp)) {
+                                        Text(report.name, color = fg, fontWeight = FontWeight.SemiBold)
+                                        Text(reportLabel + " • шагов: ${report.steps.size}", color = if (report.status == "FAILED") Color(0xFFFF7B86) else accentColor, fontSize = 11.sp)
+                                        report.steps.takeLast(8).forEach { step ->
+                                            Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.Top) {
+                                                Icon(
+                                                    if (step.status == "SUCCEEDED") Icons.Default.CheckCircle else if (step.status == "FAILED") Icons.Default.ErrorOutline else Icons.Default.Schedule,
+                                                    null,
+                                                    tint = if (step.status == "SUCCEEDED") accentColor else if (step.status == "FAILED") Color(0xFFFF7B86) else muted,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(Modifier.width(7.dp))
+                                                Column {
+                                                    Text("${step.index}. ${step.command}", color = fg, fontSize = 11.sp)
+                                                    Text(step.result, color = muted, fontSize = 10.sp, maxLines = 3)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             "Параметры ассистента" -> {
                                 Text("Свой контекст и характер", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
