@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import com.vegspro.vixassistant.core.accessibility.VixAccessibilityService
+import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import org.json.JSONObject
 import java.util.Locale
 
@@ -53,7 +54,10 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
                     val launched = service?.launchPackage(match.packageName)
                         ?: runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
                     if (!launched) error("Android запретил запуск приложения из фона. Включи службу специальных возможностей VIX, чтобы он мог открывать приложения, когда свёрнут.")
-                    ToolResult(true, "Открываю ${match.label}.")
+                    if (request.optBoolean("rememberAsMediaApp", false)) {
+                        PreferredMediaAppStore(context).remember(match.packageName, match.label)
+                    }
+                    ToolResult(true, if (request.optBoolean("rememberAsMediaApp", false)) "Открываю ${match.label} и сохраняю его как твоё музыкальное приложение." else "Открываю ${match.label}.")
                 }
             }
             "vix" -> {
