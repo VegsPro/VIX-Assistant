@@ -40,6 +40,7 @@ class WakeWordService : Service() {
     private var localSpeechEngine: LocalSpeechEngine? = null
     private var systemRecognizer: SpeechRecognizer? = null
     private var useSystemRussian = false
+    private var pendingWakeIntent: PendingIntent? = null
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
@@ -87,6 +88,11 @@ class WakeWordService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_ACK_WAKE) {
+            pendingWakeIntent = null
+            updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             WakeListenerSettings(this).enabled = false
             stopSelf()
@@ -266,6 +272,7 @@ class WakeWordService : Service() {
             this, 20, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        pendingWakeIntent = openPending
         val manager = getSystemService(NotificationManager::class.java)
         manager.notify(NOTIFICATION_ID, buildNotification(result?.take(120) ?: "Услышал: «$utterance»", openPending))
     }
@@ -284,7 +291,7 @@ class WakeWordService : Service() {
     }
 
     private fun updateNotification(message: String) {
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message, pendingWakeIntent))
     }
 
     private fun createNotificationChannel() {
@@ -312,6 +319,7 @@ class WakeWordService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
+        const val ACTION_ACK_WAKE = "com.vegspro.vixassistant.action.ACK_WAKE"
         private const val CHANNEL_ID = "vix_wake_listener"
         private const val NOTIFICATION_ID = 4102
         private const val FOLLOW_UP_WINDOW_MS = 8_000L
