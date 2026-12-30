@@ -135,6 +135,7 @@ class MemoryLibraryStore(context: Context) {
         require(clean.isNotBlank() && clean.length <= 240) { "Укажи корректный путь к .md-файлу." }
         val parts = clean.split('/')
         require(parts.all { it.isNotBlank() && it != "." && it != ".." && !it.startsWith(".") }) { "Недопустимый путь к файлу." }
+        require(clean.substringAfterLast('/').lowercase() !in setOf("index.md", "library_context.md")) { "Это системный файл индекса или контекста библиотеки." }
         val target = File(root, parts.joinToString(File.separator)).canonicalFile
         require(target.path.startsWith(root.canonicalPath + File.separator)) { "Путь выходит за пределы библиотеки." }
         if (!allowNew) require(target.exists()) { "Файл не найден: $clean" }
