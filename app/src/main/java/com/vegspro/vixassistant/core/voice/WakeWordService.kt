@@ -21,6 +21,8 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import com.vegspro.vixassistant.MainActivity
 import com.vegspro.vixassistant.core.agent.AndroidAppsTool
+import com.vegspro.vixassistant.core.notifications.MediaControlsTool
+import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import org.json.JSONObject
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 
@@ -40,6 +42,7 @@ class WakeWordService : Service() {
     private var localSpeechEngine: LocalSpeechEngine? = null
     private var systemRecognizer: SpeechRecognizer? = null
     private var useSystemRussian = false
+    private var pendingWakeIntent: PendingIntent? = null
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
@@ -87,6 +90,12 @@ class WakeWordService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_ACK_WAKE) {
+            pendingWakeIntent = null
+            updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
+            if (!listening && !stopped) handler.postDelayed({ startListening() }, 250)
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             WakeListenerSettings(this).enabled = false
             stopSelf()
@@ -187,8 +196,10 @@ class WakeWordService : Service() {
         if (awaitingCommand) {
             awaitingFollowUpCommand = false
             val directResult = runBackgroundAppCommand(phrase)
-            if (directResult != null) showWakeNotification(phrase, directResult, true)
-            else showWakeNotification(phrase)
+            if (directResult != null) {
+                showWakeNotification(phrase, directResult, true)
+                speakAndResume(directResult)
+            } else showWakeNotification(phrase)
             return true
         }
 
@@ -206,15 +217,20 @@ class WakeWordService : Service() {
         }
         awaitingFollowUpCommand = false
         val directResult = runBackgroundAppCommand(command)
-        if (directResult != null) showWakeNotification(phrase, directResult, true)
-        else showWakeNotification(phrase)
+        if (directResult != null) {
+            showWakeNotification(phrase, directResult, true)
+            speakAndResume(directResult)
+        } else showWakeNotification(phrase)
         return true
     }
 
     private fun speakAndResume(message: String) {
+        awaitingFollowUpCommand = true
+        followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
         stopCurrentListening()
         if (!ttsReady || textToSpeech == null || stopped) {
             awaitingFollowUpCommand = true
+            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
             handler.postDelayed({ startListening() }, 700)
             return
         }
@@ -222,11 +238,13 @@ class WakeWordService : Service() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
                 awaitingFollowUpCommand = true
+                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 450)
             }
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
                 awaitingFollowUpCommand = true
+                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 700)
             }
         })
@@ -236,23 +254,62 @@ class WakeWordService : Service() {
     private fun runBackgroundAppCommand(command: String): String? {
         val value = command.trim()
         val lower = value.lowercase(Locale.ROOT)
+
+        val mediaOperation = when {
+            lower in listOf("стоп", "стоп музыка", "останови музыку", "останови воспроизведение") -> "stop"
+            lower in listOf("пауза", "поставь на паузу", "приостанови музыку", "пауза музыка") -> "pause"
+            lower in listOf("продолжи", "продолжай", "продолжи музыку", "включи воспроизведение") -> "play"
+            lower in listOf("дальше", "далее", "следующий", "следующий трек", "следующая песня", "переключи трек") -> "next"
+            lower in listOf("предыдущий", "предыдущий трек", "назад трек") -> "previous"
+            lower in listOf("любимое", "в любимое", "в избранное", "добавь в избранное", "добавь в любимое", "лайкни трек", "мне нравится") -> "favorite"
+            else -> null
+        }
+        if (mediaOperation != null) {
+            val result = MediaControlsTool().execute(JSONObject().put("operation", mediaOperation).toString())
+            return result.message
+        }
+
+        val startMusic = lower in listOf("включи музыку", "запусти музыку", "начни музыку", "включи воспроизведение")
+        if (startMusic) {
+            val preferred = PreferredMediaAppStore(this).get()
+                ?: return "Сначала скажи, в каком приложении слушать музыку, например: «Открой Кион и включи музыку»."
+            val launch = AndroidAppsTool(this).execute(
+                JSONObject().put("operation", "launch").put("app", preferred.label).put("rememberAsMediaApp", true).toString()
+            )
+            if (!launch.success) return launch.message
+            val play = MediaControlsTool().execute(JSONObject().put("operation", "play").toString())
+            return if (play.success) play.message else "Открыл «${preferred.label}». Выбор приложения сохранён, но оно пока не предоставило активную медиасессию. Запусти в нём любой трек один раз, и дальше VIX сможет управлять воспроизведением."
+        }
+
+        val appPattern = Regex("""^(?:открой|запусти|открывай)\s+(.+?)(?:\s+и\s+(?:включи|запусти)\s+музыку|\s+(?:для|чтобы)\s+слушать\s+музыку)?$""", RegexOption.IGNORE_CASE)
+        val appMatch = appPattern.find(value)
         val operation: String
         val app: String?
+        val rememberAsMediaApp: Boolean
         when {
-            lower.startsWith("открой ") || lower.startsWith("запусти ") || lower.startsWith("открывай ") -> {
+            appMatch != null -> {
                 operation = "launch"
-                app = value.substringAfter(' ').trim()
+                app = appMatch.groupValues[1].trim()
+                rememberAsMediaApp = lower.contains("музык")
             }
             lower.startsWith("закрой ") || lower.startsWith("сверни ") || lower in listOf("закрой приложение", "сверни приложение", "домой", "на главный экран") -> {
                 operation = "close"
                 app = null
+                rememberAsMediaApp = false
             }
             else -> return null
         }
         val payload = JSONObject().put("operation", operation)
         if (app != null) payload.put("app", app)
+        if (rememberAsMediaApp) payload.put("rememberAsMediaApp", true)
         val result = AndroidAppsTool(this).execute(payload.toString())
-        return if (result.success) result.message else "Не удалось выполнить фоновую команду: ${result.message}"
+        if (!result.success) return "Не удалось выполнить фоновую команду: ${result.message}"
+        if (rememberAsMediaApp) {
+            val play = MediaControlsTool().execute(JSONObject().put("operation", "play").toString())
+            if (play.success) return result.message + " " + play.message
+            return result.message + " Запомнил это приложение для музыки. Чтобы начать воспроизведение, выбери трек в самом приложении один раз."
+        }
+        return result.message
     }
 
     private fun showWakeNotification(utterance: String, result: String? = null, alreadyExecuted: Boolean = false) {
@@ -266,6 +323,7 @@ class WakeWordService : Service() {
             this, 20, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        pendingWakeIntent = openPending
         val manager = getSystemService(NotificationManager::class.java)
         manager.notify(NOTIFICATION_ID, buildNotification(result?.take(120) ?: "Услышал: «$utterance»", openPending))
     }
@@ -284,7 +342,7 @@ class WakeWordService : Service() {
     }
 
     private fun updateNotification(message: String) {
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message, pendingWakeIntent))
     }
 
     private fun createNotificationChannel() {
@@ -312,6 +370,7 @@ class WakeWordService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
+        const val ACTION_ACK_WAKE = "com.vegspro.vixassistant.action.ACK_WAKE"
         private const val CHANNEL_ID = "vix_wake_listener"
         private const val NOTIFICATION_ID = 4102
         private const val FOLLOW_UP_WINDOW_MS = 8_000L

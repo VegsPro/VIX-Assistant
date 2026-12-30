@@ -1,71 +1,54 @@
 # VIX Voice Interaction and Wake Word
 
-## Product naming
+## Wake phrase
 
-- Product and application name: **VIX Assistant**.
-- Spoken wake word / assistant address: **любую фразу**.
-- The keyword spotting recognizer must accept natural variants such as любую фразу, «Привет, ключевое слово», «Эй, ключевое слово» and «ключевое слово, ...».
-- Do not require the user to say the exact phrase «Привет, VIX».
+The assistant name is configurable. The default wake phrase is **VIX**. The parser accepts the configured name and common Russian recognition variants: «Викс», «Векс», «VIX», including prefixes such as «эй», «слушай» and «привет». The wake phrase must be at the beginning of the recognized utterance.
 
-## Expected interaction
+## Current background implementation
 
-VIX must distinguish between an address-only utterance and a request that already contains an instruction:
+The optional `WakeWordService` is a microphone foreground service. It must be explicitly enabled by the user while VIX is open:
 
-| User says | Expected behavior |
-| --- | --- |
-| любую фразу | Wake and begin listening for the request. |
-| «Привет, ключевое слово» | Wake, greet briefly, and listen. |
-| «ключевое слово, включи музыку» | Wake and execute the music request without asking the user to repeat it. |
-| «Эй, ключевое слово, открой Telegram» | Open Telegram if the required capability and permission are available. |
-| «ключевое слово, какая погода?» | Process the question and answer. |
-| «ключевое слово, поставь таймер на 10 минут» | Start the timer through an available, permission-compliant tool. |
+1. Grant microphone permission.
+2. In voice settings, enable **«Разрешить фоновую работу»**.
+3. Enable **«Пробуждать по имени»**.
+4. Keep the persistent foreground-service notification visible.
 
-Punctuation, pauses, and minor speech-recognition variations must not make the assistant miss an otherwise clear address.
+When the app is opened again, VIX attempts to restore this service if both switches remain enabled and microphone permission is still granted. The service uses the selected local speech recognizer: Android's on-device Russian recognizer when selected and available, otherwise the configured local Soniqo speech model. Ambient wake audio is not sent to the configured cloud speech endpoint.
 
-## Conversation behavior
+**Important:** this is not yet a dedicated low-power keyword spotter. It repeatedly runs general speech recognition and checks the final transcript for the assistant name. Accuracy, latency and battery use therefore depend on the selected recognizer, offline language pack, microphone route, background noise and device power management. It can miss «Викс» even while the service notification is present.
 
-1. If the utterance contains only the wake word or greeting, acknowledge it and listen for the next utterance.
-2. If the utterance contains both the wake word and a request, preserve the request and send it directly to the task planner. Never discard it and ask the user to repeat it.
-3. After waking, keep the conversation session active for a configurable period. During that session, the user should be able to speak naturally without repeating любую фразу before every sentence.
-4. Support interruption / barge-in: when VIX is speaking, the user can start speaking and VIX should stop or pause TTS and process the new input.
-5. Provide clear listening, thinking, speaking, success, and error states. Do not claim a device action succeeded until its tool confirms success.
-6. Make keyword spotting sensitivity, follow-up listening timeout, voice activation, and hands-free mode configurable.
+## What happens after detection
 
-## Recognition architecture
+- An address-only phrase such as «Викс» is acknowledged with speech and the service opens a short follow-up listening window.
+- Basic app launch/home commands and media transport commands can be handled directly by the background service.
+- Other requests are handed to the normal VIX assistant pipeline through a notification. Android generally does not allow an ordinary app to launch its Activity freely from the background, so the user may need to tap that notification.
+- The wake notification keeps its Activity PendingIntent while the service updates its listening-status text. Opening VIX acknowledges and clears the pending hand-off.
 
-Use a dedicated keyword spotting / keyword-spotting layer for любую фразу, separate from full speech-to-text. After detection, capture the complete utterance and pass it to speech recognition and the assistant pipeline. This avoids relying on a continuously running general-purpose speech recognizer as the only keyword spotting mechanism.
+The current implementation does **not** yet provide a full hands-free AI conversation from every background state, a Siri-style floating overlay/orb, or interruption of background TTS by a new utterance.
 
-The implementation should:
-- Support Russian recognition first, while keeping the design extensible to other languages.
-- Handle любую фразу at the beginning of a command and common greeting / attention prefixes.
-- Avoid triggering on every unrelated occurrence of similar-sounding words. Use configurable sensitivity and a short confirmation / visual feedback path where appropriate.
-- Prefer on-device keyword spotting detection where feasible, with an explicit explanation of battery and compatibility trade-offs.
-- Keep microphone processing local for keyword spotting detection when the selected engine supports it. Do not send ambient audio to a cloud model just to detect the wake word.
-- Allow the user to disable hands-free listening and use push-to-talk instead.
+## Media commands
 
-## Current prototype (0.4.0)
+The media tool supports play, pause, stop, next, previous and favorite. If the user asks VIX to open a particular app for music, the selected app is saved locally as the preferred music app. Later transport commands are routed to that app's active Android media session. VIX does not silently fall back to YouTube Music when a preferred app has no active media session.
 
-The app includes an optional, user-started microphone foreground service. It repeatedly runs Android on-device Russian speech recognition and checks the recognized utterance for любую фразу. When detected, it posts a notification containing the full utterance; tapping the notification opens VIX and passes that utterance to the local command handler. The user can stop the listener from the in-app control or the notification action.
+Favorite uses Android's media-session heart rating action. It only works when the music app exposes that capability; otherwise VIX reports that the app does not support it. Starting playback or selecting a track may still require an initial interaction inside the music app.
 
-This is an experimental compatibility bridge, not the final keyword spotting architecture. It is not a dedicated low-power keyword spotter, may consume noticeable battery, requires Android 12+ with an available on-device recognizer, and Android/OEM power policies may interrupt it. Background recognition currently requires tapping the notification before the command is processed. Continuous hands-free follow-up dialogue, barge-in, and true low-power keyword spotting remain future work.
+## Weather responses
+
+Weather requests must use the live weather tool, not model memory. After receiving weather data, VIX should give a short natural-language summary and practical advice, while keeping all reported facts accurate. It should not read raw weather fields aloud as a repetitive list.
 
 ## Android platform constraints
 
-Hands-free listening must be implemented within Android's microphone, foreground-service, notification, permission, and background-start restrictions. Request microphone permission clearly and explain why it is needed. Do not attempt to bypass Android permission or background-execution restrictions. If uninterrupted background keyword spotting listening is unavailable in a particular device or OS state, show the limitation and provide a supported fallback such as a foreground notification, push-to-talk, or supported assistant integration.
+The microphone foreground service must be started while the app is visible and the required microphone permission is granted. Android 12+ restricts starting foreground services from the background; Android 14+ enforces the microphone foreground-service type and while-in-use permission checks. Android may also limit background execution through OEM battery management.
 
-## Acceptance criteria
+Swiping the app from Recents is not the same as force-stopping it, but OEM task managers may still terminate background work. After a user force-stop in Android settings, an ordinary app cannot restart itself until the user launches it again. VIX does not attempt to bypass these system restrictions.
 
-- любую фразу wakes the assistant.
-- «Привет, ключевое слово» wakes the assistant.
-- «ключевое слово, включи музыку» is handled as one utterance and the command is not lost.
-- «ключевое слово, открой Telegram» is handled as one utterance.
-- Follow-up speech in an active session does not require the wake word each time.
-- The user can interrupt spoken output.
-- Wake-word and hands-free settings are user-configurable.
-- Permission denial, microphone unavailability, false activation, and recognition failure are surfaced honestly and do not crash the app.
-- Automated tests cover keyword spotting phrase normalization and extraction of the command following the wake word.
+Official Android documentation:
+- https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+- https://developer.android.com/develop/background-work/services/fgs/service-types
 
+## Next step for Alice-like wake behavior
 
-## Hands-free phrase-agnostic mode (0.7.2)
+A dedicated on-device keyword spotter should replace continuous general speech recognition. The openWakeWord Android port is a candidate runtime:
+- https://github.com/msnilsen/openwakeword-android
 
-The background listener no longer filters speech by the assistant name and never speaks a wake-word prompt. Every non-empty Russian transcript is surfaced as a notification; tapping it opens VIX and sends the full utterance through the normal assistant task pipeline. This avoids silently discarding ordinary speech. Android restricts launching activities from the background, so the notification tap remains the supported hand-off when the app is not already foregrounded. For immediate hands-free answers without a tap, keep the in-app continuous conversation screen active; it processes transcripts directly through the assistant engine.
+Its bundled models currently target English phrases (Hey Jarvis, Alexa, Hey Mycroft). A separate custom ONNX model trained for the Russian wake phrase «Викс» is required before this runtime can reliably detect VIX. Reusing an English model and simply renaming it would be misleading and would not make it recognize «Викс».

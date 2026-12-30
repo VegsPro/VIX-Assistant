@@ -13,9 +13,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.ToneGenerator
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import androidx.activity.ComponentActivity
@@ -97,7 +95,7 @@ class MainActivity : ComponentActivity() {
     private var lastSpokenText = ""
     private var interruptRecognizerActive = false
     private var interruptMonitorRetries = 0
-    private var toneGenerator: ToneGenerator? = null
+    private var voiceCuePlayer: MediaPlayer? = null
     private var continuousConversation by mutableStateOf(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var executor: LocalCommandExecutor
@@ -143,7 +141,6 @@ class MainActivity : ComponentActivity() {
         elevenLabsSettingsStore = ElevenLabsSettingsStore(this)
         speechRecognitionSettingsStore = SpeechRecognitionSettingsStore(this)
         continuousConversation = voiceSettings.continuousConversation
-        toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65) }.getOrNull()
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
         engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
@@ -264,10 +261,25 @@ class MainActivity : ComponentActivity() {
                 AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModelId, onSpeechModelChange = { modelName -> if (modelName == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) { speechRecognitionSettingsStore.sttModelId = modelName; localSpeechEngine.setSttModel(SttModel.PARAKEET_EOU); refreshBackgroundWakeRecognizer(); statusText = "Выбран системный русский распознаватель Android" } else { val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); refreshBackgroundWakeRecognizer(); statusText = "Модель распознавания сохранена: " + selected.name } }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" }, permissionPrompt = permissionPrompt, onPermissionPromptAction = ::handlePermissionPromptAction)
             }
         }
+        ensureBackgroundWakeRunning()
         handleWakeIntent(intent)
         if (intent?.action == ACTION_OPEN_VOICE_FROM_TILE) mainHandler.postDelayed({ startOfflineListening() }, 500)
     }
 
+
+    /** Re-attach the user-enabled microphone service when the app is opened again. */
+    private fun ensureBackgroundWakeRunning() {
+        if (!wakeSettings.enabled || !wakeSettings.backgroundAllowed) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            statusText = "Фоновое прослушивание приостановлено: нет разрешения на микрофон."
+            return
+        }
+        runCatching {
+            ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+        }.onFailure {
+            statusText = "Не удалось восстановить фоновое прослушивание: " + (it.message ?: "ошибка Android")
+        }
+    }
 
     private fun refreshBackgroundWakeRecognizer() {
         if (!wakeSettings.enabled || !wakeSettings.backgroundAllowed) return
@@ -315,6 +327,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleWakeIntent(source: Intent?) {
         val utterance = source?.getStringExtra(EXTRA_WAKE_UTTERANCE) ?: return
+        runCatching {
+            startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_ACK_WAKE))
+        }
         if (source.getBooleanExtra(EXTRA_WAKE_ALREADY_EXECUTED, false)) {
             responseText = source.getStringExtra(EXTRA_WAKE_RESULT).orEmpty().ifBlank { "Команда выполнена в фоне." }
             statusText = "Локальная команда выполнена в фоне"
@@ -394,7 +409,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
             return
         }
-        playVoiceCue(ToneGenerator.TONE_PROP_PROMPT)
+        playVoiceCue(R.raw.vix_wake)
         responseText = ""
         partialTranscript = ""
         if (speechRecognitionSettingsStore.cloudEnabled) {
@@ -477,7 +492,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopOfflineListening() {
+        val wasListening = recognitionRequested
         recognitionRequested = false
+        if (wasListening) playVoiceCue(R.raw.vix_end)
         localSpeechEngine.stopListening()
         cloudSpeechEngine.stopListening()
         recognizer?.cancel()
@@ -495,7 +512,7 @@ class MainActivity : ComponentActivity() {
             statusText = "Готов"
             return
         }
-        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+        playVoiceCue(R.raw.vix_confirmation)
         executeLocalCommand(command)
     }
 
@@ -537,7 +554,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         statusText = "Планирую задачу..."
-        playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
+        playVoiceCue(R.raw.vix_thinking)
         agentLog = emptyList()
         taskRunning = true
         taskExecutor.execute {
@@ -605,8 +622,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun playVoiceCue(tone: Int) {
-        if (voiceSettings.soundCues) runCatching { toneGenerator?.startTone(tone, 180) }
+    private fun playVoiceCue(soundResource: Int) {
+        if (!voiceSettings.soundCues) return
+        runCatching {
+            voiceCuePlayer?.let { player ->
+                player.setOnCompletionListener(null)
+                player.release()
+            }
+            voiceCuePlayer = MediaPlayer.create(this, soundResource)?.apply {
+                setVolume(0.82f, 0.82f)
+                setOnCompletionListener { completed ->
+                    if (voiceCuePlayer === completed) voiceCuePlayer = null
+                    completed.release()
+                }
+                start()
+            }
+        }
     }
 
     private fun startInterruptionMonitor() {
@@ -717,7 +748,6 @@ class MainActivity : ComponentActivity() {
         }
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
-            playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; startInterruptionMonitor() } }
                 override fun onDone(utteranceId: String?) { runOnUiThread { finishSpeech() } }
@@ -735,7 +765,7 @@ class MainActivity : ComponentActivity() {
         ttsSpeaking = false
         recognitionRequested = false
         localSpeechEngine.stopListening()
-        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+        playVoiceCue(R.raw.vix_end)
         if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
     }
 
@@ -767,8 +797,8 @@ class MainActivity : ComponentActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
-        toneGenerator?.release()
-        toneGenerator = null
+        voiceCuePlayer?.let { player -> runCatching { player.setOnCompletionListener(null); player.release() } }
+        voiceCuePlayer = null
         elevenPlayer?.release()
         elevenPlayer = null
         speechExecutor.shutdownNow()
