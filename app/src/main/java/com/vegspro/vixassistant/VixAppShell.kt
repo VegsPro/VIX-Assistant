@@ -785,6 +785,7 @@ fun AssistantHome(
                                 }
                                 Text("Контекст и сортировка", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
                                 Text("Опиши правила группировки, приоритеты и то, как VIX должен использовать документы. Список файлов и краткое содержание индексируются автоматически.", color = muted, fontSize = 11.sp)
+                                Text("Чтобы задать порядок списка, добавь пути отдельными строками, например: - Сортировка/Что-то.md. Остальные файлы будут идти по имени.", color = muted, fontSize = 10.sp)
                                 OutlinedTextField(
                                     value = libraryRules,
                                     onValueChange = { libraryRules = it.take(16000) },
@@ -795,7 +796,7 @@ fun AssistantHome(
                                     placeholder = { Text("# Сортировка\\n\\nРабота/ — проекты\\nЛичное/ — предпочтения\\nVIX должен сначала искать...") }
                                 )
                                 OutlinedButton(onClick = {
-                                    runCatching { memoryLibraryStore.saveContextRules(libraryRules); libraryStatus = "Контекст сохранён." }
+                                    runCatching { memoryLibraryStore.saveContextRules(libraryRules); libraryDocuments = memoryLibraryStore.documents(); libraryStatus = "Контекст сохранён." }
                                         .onFailure { libraryStatus = it.message ?: "Не удалось сохранить контекст." }
                                 }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(7.dp)); Text("Сохранить контекст") }
                                 if (libraryStatus.isNotBlank()) Text(libraryStatus, color = accentColor, fontSize = 11.sp)
