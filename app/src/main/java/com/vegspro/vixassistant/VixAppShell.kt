@@ -168,7 +168,7 @@ fun AssistantHome(
     var libraryDocumentContent by remember { mutableStateOf("") }
     var libraryStatus by remember { mutableStateOf("") }
     var scenarioNameDraft by remember { mutableStateOf("") }
-    var scenarioStepsDraft by remember { mutableStateOf("") }
+    var scenarioStepsDraft by remember { mutableStateOf(listOf("")) }
     var selectedScenarioName by remember { mutableStateOf<String?>(null) }
     var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", "") ?: "") }
     var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "") ?: "") }
@@ -899,29 +899,52 @@ fun AssistantHome(
                                     label = { Text("Название сценария") },
                                     placeholder = { Text("Например, Утро") }
                                 )
-                                OutlinedTextField(
-                                    value = scenarioStepsDraft,
-                                    onValueChange = { scenarioStepsDraft = it.take(6000) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    minLines = 4,
-                                    maxLines = 8,
-                                    label = { Text("Команды, по одной на строку") },
-                                    placeholder = { Text("Открой Spotify\nОткрой календарь\nОткрой погоду") }
+                                Text("Конструктор шагов", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                                Text("Каждая карточка это отдельное действие. Добавляй, удаляй и меняй порядок кнопками справа.", color = muted, fontSize = 11.sp)
+                                val scenarioCommands = listOf(
+                                    ".sleep 0-10" to "Пауза на указанное число секунд",
+                                    ".stop" to "Остановить выполнение сценария",
+                                    ".say текст" to "Произнести фразу голосом",
+                                    ".open название" to "Открыть приложение",
+                                    ".tap текст" to "Нажать элемент с указанным текстом",
+                                    ".type текст" to "Ввести текст в активное поле",
+                                    ".back" to "Нажать системную кнопку «Назад»",
+                                    ".home" to "Перейти на главный экран"
                                 )
-                                OutlinedButton(
-                                    onClick = {
-                                        runCatching { scenarioStore.upsert(scenarioNameDraft, scenarioStepsDraft.lines()); scenarioItems = scenarioStore.all(); selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = "" }
-                                    },
-                                    enabled = scenarioNameDraft.isNotBlank() && scenarioStepsDraft.lines().any { it.isNotBlank() },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(if (selectedScenarioName == null) "Сохранить сценарий" else "Обновить сценарий") }
+                                scenarioStepsDraft.forEachIndexed { index, command ->
+                                    var suggestionsOpen by remember(index, command) { mutableStateOf(false) }
+                                    val matches = scenarioCommands.filter { (syntax, _) -> command.trim().startsWith(".") && syntax.startsWith(command.trim(), ignoreCase = true) }
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(16.dp)).padding(9.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(28.dp).clip(CircleShape).background(accentPanel), contentAlignment = Alignment.Center) { Text("${index + 1}", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                            Spacer(Modifier.width(8.dp))
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedTextField(value = command, onValueChange = { value -> scenarioStepsDraft = scenarioStepsDraft.toMutableList().also { it[index] = value.take(500) }; suggestionsOpen = value.trim().startsWith(".") }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Команда ${index + 1}") }, placeholder = { Text("Например: Открой KIOM") })
+                                                DropdownMenu(expanded = suggestionsOpen && matches.isNotEmpty(), onDismissRequest = { suggestionsOpen = false }, modifier = Modifier.background(Color(0xFF101B2B))) {
+                                                    matches.forEach { (syntax, description) ->
+                                                        DropdownMenuItem(text = { Column { Text(syntax, color = fg, fontWeight = FontWeight.SemiBold); Text(description, color = muted, fontSize = 10.sp) } }, onClick = { scenarioStepsDraft = scenarioStepsDraft.toMutableList().also { it[index] = if (syntax.contains("текст") || syntax.contains("название")) "$syntax " else syntax }; suggestionsOpen = false })
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = { if (scenarioStepsDraft.size > 1) scenarioStepsDraft = scenarioStepsDraft.filterIndexed { i, _ -> i != index } else scenarioStepsDraft = listOf("") }) { Icon(Icons.Default.DeleteOutline, "Убрать команду", tint = Color(0xFFFF7784)) }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            IconButton(enabled = index > 0, onClick = { val items = scenarioStepsDraft.toMutableList(); val item = items.removeAt(index); items.add(index - 1, item); scenarioStepsDraft = items }) { Icon(Icons.Default.KeyboardArrowUp, "Переместить выше", tint = if (index > 0) accentColor else muted) }
+                                            IconButton(enabled = index < scenarioStepsDraft.lastIndex, onClick = { val items = scenarioStepsDraft.toMutableList(); val item = items.removeAt(index); items.add(index + 1, item); scenarioStepsDraft = items }) { Icon(Icons.Default.KeyboardArrowDown, "Переместить ниже", tint = if (index < scenarioStepsDraft.lastIndex) accentColor else muted) }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick = { scenarioStepsDraft = (scenarioStepsDraft + "").take(40) }, enabled = scenarioStepsDraft.size < 40, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(7.dp)); Text("Добавить команду") }
+                                Text("Подсказки команд", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                                scenarioCommands.forEach { (syntax, description) -> Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) { Text(syntax, color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(112.dp)); Text(description, color = muted, fontSize = 10.sp, modifier = Modifier.weight(1f)) } }
+                                OutlinedButton(onClick = { runCatching { scenarioStore.upsert(scenarioNameDraft, scenarioStepsDraft); scenarioItems = scenarioStore.all(); selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = listOf("") } }, enabled = scenarioNameDraft.isNotBlank() && scenarioStepsDraft.any { it.isNotBlank() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Save, null); Spacer(Modifier.width(7.dp)); Text(if (selectedScenarioName == null) "Сохранить сценарий" else "Обновить сценарий") }
                                 if (scenarioItems.isNotEmpty()) {
                                     SectionHeader(title = "Сохранённые сценарии")
                                     scenarioItems.forEach { scenario ->
                                         Row(
                                             Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(15.dp))
                                                 .background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp))
-                                                .clickable { selectedScenarioName = scenario.name; scenarioNameDraft = scenario.name; scenarioStepsDraft = scenario.steps.joinToString("\n") }
+                                                .clickable { selectedScenarioName = scenario.name; scenarioNameDraft = scenario.name; scenarioStepsDraft = scenario.steps.ifEmpty { listOf("") } }
                                                 .padding(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -929,7 +952,7 @@ fun AssistantHome(
                                                 Text(scenario.name, color = fg, fontWeight = FontWeight.SemiBold)
                                                 Text("${scenario.steps.size} шагов", color = muted, fontSize = 10.sp)
                                             }
-                                            IconButton(onClick = { scenarioStore.delete(scenario.name); scenarioItems = scenarioStore.all(); if (selectedScenarioName == scenario.name) { selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = "" } }) {
+                                            IconButton(onClick = { scenarioStore.delete(scenario.name); scenarioItems = scenarioStore.all(); if (selectedScenarioName == scenario.name) { selectedScenarioName = null; scenarioNameDraft = ""; scenarioStepsDraft = listOf("") } }) {
                                                 Icon(Icons.Default.DeleteOutline, "Удалить сценарий", tint = muted)
                                             }
                                         }
