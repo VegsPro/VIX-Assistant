@@ -205,13 +205,13 @@ class AssistantEngine(
             if (result.contains("Требуется разрешение:", ignoreCase = true)) {
                 scenarioStore.recordReportStep(scenario.name, index, step, "WAITING_FOR_PERMISSION", result)
                 scenarioStore.setExecutionIndex(scenario.name, index)
-                return rememberAnswer("Сценарий «${scenario.name}» приостановлен. Шаг ${index + 1} из ${scenario.steps.size}: требуется разрешение. После его включения запусти сценарий повторно, и VIX продолжит с этого шага.\n$result")
+                return rememberAnswer("Для продолжения нужно разрешение Android. Включи его и снова запусти сценарий, VIX продолжит с этого шага.")
             }
             if (isScenarioStepFailure(result)) {
                 scenarioStore.recordReportStep(scenario.name, index, step, "FAILED", result)
                 scenarioStore.finishReport(scenario.name, "FAILED")
                 scenarioStore.clearExecution()
-                return rememberAnswer("Сценарий «${scenario.name}» не выполнен полностью. Успешно: ${index} из ${scenario.steps.size}. Ошибка на шаге ${index + 1}: «$step».\nПричина: $result")
+                return rememberAnswer("Не получилось выполнить шаг «$step»: $result")
             }
             scenarioStore.recordReportStep(scenario.name, index, step, "SUCCEEDED", result)
             completed += "${index + 1}. $step → $result"
@@ -221,7 +221,7 @@ class AssistantEngine(
         }
         scenarioStore.finishReport(scenario.name, "SUCCEEDED")
         scenarioStore.clearExecution()
-        return rememberAnswer("Сценарий «${scenario.name}» выполнен полностью. Успешно: ${completed.size} из ${scenario.steps.size} шагов.\n" + completed.joinToString("\n"))
+        return rememberAnswer(completed.lastOrNull()?.substringAfter(" → ")?.takeIf { it.isNotBlank() } ?: "Готово.")
     }
 
     private fun isScenarioStepFailure(result: String): Boolean {
