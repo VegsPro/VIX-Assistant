@@ -64,6 +64,7 @@ private val AutonomyMuted = Color(0xFF9AADC9)
 private val toolNames = linkedMapOf(
     "android.local_command" to "Приложения и системные действия",
     "android.workspace" to "Файлы выбранной папки",
+    "memory.library" to "Библиотека памяти VIX",
     "android.termux" to "Команды Termux",
     "android.screen_accessibility" to "Управление экраном",
     "internet.https_get" to "Чтение HTTPS-страниц",
