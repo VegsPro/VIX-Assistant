@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
         elevenLabsSettingsStore = ElevenLabsSettingsStore(this)
         speechRecognitionSettingsStore = SpeechRecognitionSettingsStore(this)
         continuousConversation = voiceSettings.continuousConversation
-        toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65) }.getOrNull()
+        toneGenerator = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 85) }.getOrNull()
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
         engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
@@ -477,7 +477,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopOfflineListening() {
+        val wasListening = recognitionRequested
         recognitionRequested = false
+        if (wasListening) playVoiceCue(ToneGenerator.TONE_PROP_NACK, 110)
         localSpeechEngine.stopListening()
         cloudSpeechEngine.stopListening()
         recognizer?.cancel()
@@ -537,7 +539,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         statusText = "Планирую задачу..."
-        playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
+        playVoiceCue(ToneGenerator.TONE_PROP_BEEP2, 125)
         agentLog = emptyList()
         taskRunning = true
         taskExecutor.execute {
@@ -605,8 +607,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun playVoiceCue(tone: Int) {
-        if (voiceSettings.soundCues) runCatching { toneGenerator?.startTone(tone, 180) }
+    private fun playVoiceCue(tone: Int, durationMs: Int = 150) {
+        if (voiceSettings.soundCues) runCatching {
+            toneGenerator?.startTone(tone, durationMs)
+        }
     }
 
     private fun startInterruptionMonitor() {
@@ -717,7 +721,7 @@ class MainActivity : ComponentActivity() {
         }
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
-            playVoiceCue(ToneGenerator.TONE_PROP_BEEP)
+            playVoiceCue(ToneGenerator.TONE_PROP_BEEP, 105)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; startInterruptionMonitor() } }
                 override fun onDone(utteranceId: String?) { runOnUiThread { finishSpeech() } }
@@ -735,7 +739,7 @@ class MainActivity : ComponentActivity() {
         ttsSpeaking = false
         recognitionRequested = false
         localSpeechEngine.stopListening()
-        playVoiceCue(ToneGenerator.TONE_PROP_ACK)
+        playVoiceCue(ToneGenerator.TONE_PROP_ACK, 190)
         if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
     }
 
