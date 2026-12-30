@@ -99,15 +99,15 @@ class AssistantEngine(
                 action.toolId == "memory.library" && result.success &&
                     runCatching { org.json.JSONObject(action.input).optString("operation") in setOf("read", "search", "list", "context_read") }.getOrDefault(false)
             }
-            .joinToString("\n\n") { (action, result) -> "Операция ${action.input}:\\n${result.message}" }
+            .joinToString("\n\n") { (action, result) -> "Операция ${action.input}:\n${result.message}" }
         if (libraryData.isNotBlank()) {
             val configuration = modelConfig.load()
             if (configuration != null) {
                 val summaryRequest = buildString {
                     append("Ответь на исходный вопрос пользователя, используя содержимое его локальной Markdown-библиотеки ниже. ")
                     append("Не выдумывай факты и не добавляй сведения, которых нет в документах. Если найденного недостаточно, прямо скажи, чего не хватает. ")
-                    append("Исходный запрос: ").append(request).append("\\n\\n")
-                    append("Содержимое и результаты поиска в локальной библиотеке VIX:\\n")
+                    append("Исходный запрос: ").append(request).append("\n\n")
+                    append("Содержимое и результаты поиска в локальной библиотеке VIX:\n")
                     append(libraryData.take(18000))
                 }
                 val memoryContext = memoryLibrary.contextSnapshot()
