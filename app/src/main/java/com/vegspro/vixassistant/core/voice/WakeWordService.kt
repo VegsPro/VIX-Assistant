@@ -196,8 +196,10 @@ class WakeWordService : Service() {
         if (awaitingCommand) {
             awaitingFollowUpCommand = false
             val directResult = runBackgroundAppCommand(phrase)
-            if (directResult != null) showWakeNotification(phrase, directResult, true)
-            else showWakeNotification(phrase)
+            if (directResult != null) {
+                showWakeNotification(phrase, directResult, true)
+                speakAndResume(directResult)
+            } else showWakeNotification(phrase)
             return true
         }
 
@@ -215,8 +217,10 @@ class WakeWordService : Service() {
         }
         awaitingFollowUpCommand = false
         val directResult = runBackgroundAppCommand(command)
-        if (directResult != null) showWakeNotification(phrase, directResult, true)
-        else showWakeNotification(phrase)
+        if (directResult != null) {
+            showWakeNotification(phrase, directResult, true)
+            speakAndResume(directResult)
+        } else showWakeNotification(phrase)
         return true
     }
 
