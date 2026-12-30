@@ -351,13 +351,25 @@ fun AssistantHome(
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsStack.size > 1) goBackSettingsPage() else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
-                    Column(Modifier.weight(1f)) {
-                        Text(when(page) { "chat" -> "Диалог"; "history" -> "История"; "settings" -> if (settingsPage == "root") "Настройки" else settingsPage; else -> "Профиль" }, color = fg, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                        Text("VIX ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                    if (page == "profile") {
+                        Spacer(Modifier.weight(1f))
+                        IconButton(
+                            onClick = { showProfileSettings = true },
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))
+                        ) { Icon(Icons.Default.ManageAccounts, "Редактор профиля", tint = fg) }
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { page = "settings"; resetSettingsNavigation() },
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))
+                        ) { Icon(Icons.Default.Settings, "Общие настройки", tint = fg) }
+                    } else {
+                        Column(Modifier.weight(1f)) {
+                            Text(when(page) { "chat" -> "Диалог"; "history" -> "История"; "settings" -> if (settingsPage == "root") "Настройки" else settingsPage; else -> "Профиль" }, color = fg, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                            Text("VIX ASSISTANT", color = muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                        }
+                        if (page == "chat") IconButton(onClick = { showMore = !showMore }) { Icon(Icons.Default.MoreVert, null, tint = fg) }
+                        if (page == "history") TextButton(onClick = { startNew() }) { Icon(Icons.Default.Add, null); Text("Новый") }
                     }
-                    if (page == "chat") IconButton(onClick = { showMore = !showMore }) { Icon(Icons.Default.MoreVert, null, tint = fg) }
-
-                    if (page == "history") TextButton(onClick = { startNew() }) { Icon(Icons.Default.Add, null); Text("Новый") }
                 }
             }
             androidx.compose.animation.AnimatedContent(
@@ -479,25 +491,35 @@ fun AssistantHome(
                                 )
                             }
                         }
-                        Box(Modifier.fillMaxWidth().heightIn(min = 68.dp, max = 156.dp), contentAlignment = Alignment.TopCenter) {
+                        Column(Modifier.fillMaxWidth().heightIn(min = 68.dp, max = 190.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = orbState == SiriAnimationState.THINKING || showAgentThoughts,
                                 enter = androidx.compose.animation.fadeIn(tween(180)),
                                 exit = androidx.compose.animation.fadeOut(tween(160))
                             ) {
-                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).heightIn(max = 132.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.58f), fontSize = 11.sp)
-                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.58f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    if (showAgentThoughts && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.40f), fontSize = 9.sp, maxLines = 1)
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(max = 132.dp)
+                                        .clip(RoundedCornerShape(18.dp)).background(cardSurface)
+                                        .border(1.dp, accentSoftBorder, RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.68f), fontSize = 11.sp)
+                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.72f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    if (showAgentThoughts && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 9.sp, maxLines = 1)
                                     if (showAgentThoughts) agentLog.takeLast(2).forEach { line ->
-                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.58f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.72f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                             if (agentLog.isNotEmpty() || response.isNotBlank() || taskRunning || transcript.isNotBlank()) {
-                                Text(if (showAgentThoughts) "Скрыть ход работы" else "Показать ход работы",
-                                    color = Color(0xFFA6AFBA).copy(alpha = 0.48f), fontSize = 9.sp,
-                                    modifier = Modifier.align(Alignment.BottomCenter).clickable { showAgentThoughts = !showAgentThoughts }.padding(3.dp))
+                                Text(
+                                    if (showAgentThoughts) "Скрыть ход работы" else "Показать ход работы",
+                                    color = Color(0xFFA6AFBA).copy(alpha = 0.62f), fontSize = 9.sp,
+                                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { showAgentThoughts = !showAgentThoughts }.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -834,10 +856,6 @@ fun AssistantHome(
                     val count = history.size
                     val totalMessages = history.sumOf { it.messages.size }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { showProfileSettings = true }, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))) { Icon(Icons.Default.Settings, "Настройки профиля", tint = fg) }
-                            OutlinedButton(onClick = { page = "settings"; resetSettingsNavigation() }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Default.Tune, null); Spacer(Modifier.width(6.dp)); Text("Общие настройки") }
-                        }
                         Spacer(Modifier.height(8.dp))
                         Box(contentAlignment = Alignment.Center) {
                             Box(Modifier.size(112.dp).clip(CircleShape).background(Color(0xFF172233)).border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape), contentAlignment = Alignment.Center) {
