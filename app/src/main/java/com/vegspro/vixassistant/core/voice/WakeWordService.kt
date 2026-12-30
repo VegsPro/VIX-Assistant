@@ -225,6 +225,8 @@ class WakeWordService : Service() {
     }
 
     private fun speakAndResume(message: String) {
+        awaitingFollowUpCommand = true
+        followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
         stopCurrentListening()
         if (!ttsReady || textToSpeech == null || stopped) {
             awaitingFollowUpCommand = true
