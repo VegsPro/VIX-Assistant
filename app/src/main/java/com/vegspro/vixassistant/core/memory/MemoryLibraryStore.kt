@@ -15,13 +15,16 @@ data class LibraryDocument(
 class MemoryLibraryStore(context: Context) {
     private val root = File(context.filesDir, "vix-memory-library").apply { mkdirs() }
     private val rulesFile = File(root, "LIBRARY_CONTEXT.md")
+    private val indexFile = File(root, "INDEX.md")
+
+    init { refreshIndex() }
 
     @Synchronized
     fun documents(): List<LibraryDocument> = markdownFiles().map { file ->
         val text = runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
         val relative = relativePath(file)
         LibraryDocument(relative, file.name, file.length(), extractSummary(text), file.lastModified())
-    }.sortedBy { it.path.lowercase() }
+    }.sortedWith(compareBy<LibraryDocument> { sortRank(it.path) }.thenBy { it.path.lowercase() })
 
     @Synchronized
     fun read(path: String): String = resolve(path).also {
@@ -36,6 +39,7 @@ class MemoryLibraryStore(context: Context) {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_FILE_BYTES) { "Файл больше 1 МБ." }
         file.parentFile?.mkdirs()
         file.writeText(content, Charsets.UTF_8)
+        refreshIndex()
         return "Сохранено: ${relativePath(file)} (${formatBytes(file.length())})."
     }
 
@@ -44,6 +48,7 @@ class MemoryLibraryStore(context: Context) {
         val file = resolve(path)
         require(file.isFile && file.extension.equals("md", true)) { "Markdown-файл не найден." }
         require(file.delete()) { "Не удалось удалить файл." }
+        refreshIndex()
         return "Удалён файл: $path"
     }
 
@@ -56,6 +61,7 @@ class MemoryLibraryStore(context: Context) {
         require(!target.exists()) { "Файл с таким именем уже существует." }
         target.parentFile?.mkdirs()
         require(source.renameTo(target)) { "Не удалось переименовать файл." }
+        refreshIndex()
         return "Переименовано: $oldPath → ${relativePath(target)}"
     }
 
@@ -76,6 +82,7 @@ class MemoryLibraryStore(context: Context) {
     fun saveContextRules(value: String): String {
         require(value.toByteArray(Charsets.UTF_8).size <= 64 * 1024) { "Контекст сортировки больше 64 КБ." }
         rulesFile.writeText(value, Charsets.UTF_8)
+        refreshIndex()
         return "Контекст библиотеки сохранён."
     }
 
@@ -110,7 +117,7 @@ class MemoryLibraryStore(context: Context) {
     }
 
     private fun markdownFiles(): List<File> = root.walkTopDown()
-        .filter { it.isFile && it.extension.equals("md", true) && it != rulesFile }
+        .filter { it.isFile && it.extension.equals("md", true) && it != rulesFile && it != indexFile }
         .take(500)
         .toList()
 
@@ -127,8 +134,8 @@ class MemoryLibraryStore(context: Context) {
 
     private fun relativePath(file: File): String = file.relativeTo(root).invariantSeparatorsPath
     private fun extractSummary(text: String): String = text.lineSequence()
-        .map { it.trim().removePrefix("#").trim() }
-        .firstOrNull { it.isNotBlank() && !it.startsWith("<!--") }
+        .map { it.trim() }
+        .firstOrNull { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("<!--") && !it.startsWith("---") }
         ?.replace(Regex("\\s+"), " ")?.take(180).orEmpty()
 
     private fun formatBytes(bytes: Long): String = when {
