@@ -512,7 +512,7 @@ fun AssistantHome(
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(cardSurface), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 TextButton(onClick = { showMore = false; showClear = true }) { Text("Очистить") }
                                 TextButton(onClick = { showMore = false; page = "history" }) { Text("История") }
-                                TextButton(onClick = { showMore = false; page = "settings"; settingsPage = "root" }) { Text("Настройки") }
+                                TextButton(onClick = { showMore = false; page = "settings"; resetSettingsNavigation() }) { Text("Настройки") }
                             }
                         }
                         if (messages.isEmpty()) {
@@ -646,7 +646,7 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
                                 listOf("Голос", "Параметры ассистента", "Сценарии", "ИИ и автономность").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { settingsPage = label }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(label) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
                                     }
@@ -836,7 +836,7 @@ fun AssistantHome(
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { showProfileSettings = true }, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(14.dp))) { Icon(Icons.Default.Settings, "Настройки профиля", tint = fg) }
-                            OutlinedButton(onClick = { page = "settings"; settingsPage = "root" }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Default.Tune, null); Spacer(Modifier.width(6.dp)); Text("Общие настройки") }
+                            OutlinedButton(onClick = { page = "settings"; resetSettingsNavigation() }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Default.Tune, null); Spacer(Modifier.width(6.dp)); Text("Общие настройки") }
                         }
                         Spacer(Modifier.height(8.dp))
                         Box(contentAlignment = Alignment.Center) {
