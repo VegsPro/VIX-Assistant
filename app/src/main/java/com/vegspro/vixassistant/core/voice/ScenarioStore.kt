@@ -7,6 +7,8 @@ import org.json.JSONObject
 /** User-authored persistent command chains. */
 class ScenarioStore(context: Context) {
     data class Scenario(val name: String, val steps: List<String>)
+    data class ReportStep(val index: Int, val command: String, val status: String, val result: String)
+    data class ExecutionReport(val name: String, val status: String, val startedAt: Long, val updatedAt: Long, val steps: List<ReportStep>)
     private val prefs = context.getSharedPreferences("vix_scenarios", Context.MODE_PRIVATE)
 
     @Synchronized
@@ -97,6 +99,54 @@ class ScenarioStore(context: Context) {
         val prefix = prefixes.firstOrNull { lower.startsWith(it) }
         val name = if (prefix == null) command else command.substring(prefix.length).trim()
         return all().firstOrNull { it.name.equals(name, true) }
+    }
+
+    @Synchronized
+    fun beginReport(name: String) {
+        val existing = lastExecutionReport()
+        if (existing != null && existing.name.equals(name, true) && existing.status in setOf("RUNNING", "WAITING_FOR_PERMISSION")) return
+        saveReport(ExecutionReport(name, "RUNNING", System.currentTimeMillis(), System.currentTimeMillis(), emptyList()))
+    }
+
+    @Synchronized
+    fun recordReportStep(name: String, index: Int, command: String, status: String, result: String) {
+        val current = lastExecutionReport()?.takeIf { it.name.equals(name, true) }
+            ?: ExecutionReport(name, "RUNNING", System.currentTimeMillis(), System.currentTimeMillis(), emptyList())
+        val step = ReportStep(index + 1, command.take(500), status, result.take(1200))
+        val updated = current.steps.filterNot { it.index == index + 1 } + step
+        saveReport(current.copy(status = if (status == "WAITING_FOR_PERMISSION") "WAITING_FOR_PERMISSION" else "RUNNING", updatedAt = System.currentTimeMillis(), steps = updated.sortedBy { it.index }))
+    }
+
+    @Synchronized
+    fun finishReport(name: String, status: String) {
+        val current = lastExecutionReport()?.takeIf { it.name.equals(name, true) }
+            ?: ExecutionReport(name, status, System.currentTimeMillis(), System.currentTimeMillis(), emptyList())
+        saveReport(current.copy(status = status, updatedAt = System.currentTimeMillis()))
+    }
+
+    @Synchronized
+    fun lastExecutionReport(): ExecutionReport? {
+        val raw = prefs.getString("last_execution_report", null) ?: return null
+        return runCatching {
+            val item = JSONObject(raw)
+            val stepsJson = item.optJSONArray("steps") ?: JSONArray()
+            val steps = (0 until stepsJson.length()).mapNotNull { i ->
+                val step = stepsJson.optJSONObject(i) ?: return@mapNotNull null
+                ReportStep(step.optInt("index"), step.optString("command"), step.optString("status"), step.optString("result"))
+            }
+            ExecutionReport(item.optString("name"), item.optString("status"), item.optLong("started_at"), item.optLong("updated_at"), steps)
+        }.getOrNull()
+    }
+
+    private fun saveReport(report: ExecutionReport) {
+        val steps = JSONArray()
+        report.steps.forEach { step ->
+            steps.put(JSONObject().put("index", step.index).put("command", step.command).put("status", step.status).put("result", step.result))
+        }
+        prefs.edit().putString("last_execution_report", JSONObject()
+            .put("name", report.name).put("status", report.status)
+            .put("started_at", report.startedAt).put("updated_at", report.updatedAt)
+            .put("steps", steps).toString()).apply()
     }
 
     @Synchronized

@@ -2,6 +2,8 @@ package com.vegspro.vixassistant.core.agent
 
 import android.content.Context
 import com.vegspro.vixassistant.core.memory.ConversationMemory
+import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
+import com.vegspro.vixassistant.core.memory.MemoryLibraryTool
 import com.vegspro.vixassistant.core.models.ModelConfigStore
 import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.AutonomyPolicy
@@ -34,7 +36,8 @@ class AssistantEngine(
     private val onModelReply: (String) -> Unit = {},
     private val observer: (AgentEvent) -> Unit = {}
 ) {
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings)))
+    private val memoryLibrary = MemoryLibraryStore(context)
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
@@ -61,7 +64,9 @@ class AssistantEngine(
             val configuration = modelConfig.load()
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
-            val context = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            val conversationContext = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            val libraryContext = memoryLibrary.contextSnapshot()
+            val context = listOf(conversationContext, libraryContext).filter { it.isNotBlank() }.joinToString("\n\n")
             runCatching { modelPlanner.plan(request, configuration, registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
@@ -88,6 +93,34 @@ class AssistantEngine(
                 "${index + 1}. tool=${action.toolId}; input=${action.input}; description=${action.description}; success=${result.success}; result=${result.message.take(500)}"
             }.joinToString("\n")
             memory.append("system", "ЖУРНАЛ ПОСЛЕДНИХ ДЕЙСТВИЙ VIX (используй для понимания просьб «верни обратно», «отмени», «я передумал»):\n$actionTrace")
+        }
+        val libraryData = plan.actions.zip(results)
+            .filter { (action, result) ->
+                action.toolId == "memory.library" && result.success &&
+                    runCatching { org.json.JSONObject(action.input).optString("operation") in setOf("read", "search", "list", "context_read") }.getOrDefault(false)
+            }
+            .joinToString("\n\n") { (action, result) -> "Операция ${action.input}:\n${result.message}" }
+        if (libraryData.isNotBlank()) {
+            val configuration = modelConfig.load()
+            if (configuration != null) {
+                val summaryRequest = buildString {
+                    append("Ответь на исходный вопрос пользователя, используя содержимое его локальной Markdown-библиотеки ниже. ")
+                    append("Не выдумывай факты и не добавляй сведения, которых нет в документах. Если найденного недостаточно, прямо скажи, чего не хватает. ")
+                    append("Исходный запрос: ").append(request).append("\n\n")
+                    append("Содержимое и результаты поиска в локальной библиотеке VIX:\n")
+                    append(libraryData.take(18000))
+                }
+                val memoryContext = memoryLibrary.contextSnapshot()
+                val summary = runCatching {
+                    modelPlanner.plan(
+                        summaryRequest, configuration, emptyList(), memoryContext,
+                        assistantSettings.assistantName, assistantSettings.profanityEnabled,
+                        onModelReply, assistantSettings.userName, assistantSettings.customContext,
+                        assistantSettings.weatherLocation
+                    ).assistantReply
+                }.getOrNull()
+                if (!summary.isNullOrBlank()) return rememberAnswer(summary)
+            }
         }
         val webData = plan.actions.zip(results)
             .filter { (action, result) -> action.toolId == "internet.https_get" && result.success }
@@ -126,11 +159,17 @@ class AssistantEngine(
             scenarioStore.clearExecution()
             index = 0
         }
-        val completed = mutableListOf<String>()
+        scenarioStore.beginReport(scenario.name)
+        val completed = scenarioStore.lastExecutionReport()?.steps.orEmpty()
+            .filter { it.status == "SUCCEEDED" }
+            .map { "${it.index}. ${it.command} → ${it.result}" }
+            .toMutableList()
         while (index < scenario.steps.size) {
             if (cancelRequested) {
+                scenarioStore.recordReportStep(scenario.name, index, scenario.steps[index], "CANCELLED", "Остановлено пользователем.")
+                scenarioStore.finishReport(scenario.name, "CANCELLED")
                 scenarioStore.clearExecution()
-                return rememberAnswer("Выполнение сценария «${scenario.name}» остановлено.")
+                return rememberAnswer("Сценарий «${scenario.name}» остановлен. Успешно выполнено ${index} из ${scenario.steps.size} шагов.")
             }
             val step = scenario.steps[index]
             val pause = Regex("""(?:подожди|пауза|ожидай)\s+(\d+)\s*(?:секунд|сек|с)""", RegexOption.IGNORE_CASE).find(step)
@@ -141,22 +180,36 @@ class AssistantEngine(
             } else runInternal(step, allowScenarioLaunch = false)
 
             if (result.contains("Требуется разрешение:", ignoreCase = true)) {
+                scenarioStore.recordReportStep(scenario.name, index, step, "WAITING_FOR_PERMISSION", result)
                 scenarioStore.setExecutionIndex(scenario.name, index)
-                return rememberAnswer("Сценарий «${scenario.name}» ждёт разрешение перед шагом ${index + 1}:\n$result\nПосле включения доступа продолжу с этого шага.")
+                return rememberAnswer("Сценарий «${scenario.name}» приостановлен. Шаг ${index + 1} из ${scenario.steps.size}: требуется разрешение. После его включения запусти сценарий повторно, и VIX продолжит с этого шага.\n$result")
             }
-            val failed = listOf("Пока не умею", "Не удалось", "Ошибка", "Действие заблокировано", "Действие отклонено", "Задача остановлена", "Чтобы отвечать", "сначала выбери языковую модель")
-                .any { result.startsWith(it, ignoreCase = true) }
-            if (failed) {
+            if (isScenarioStepFailure(result)) {
+                scenarioStore.recordReportStep(scenario.name, index, step, "FAILED", result)
+                scenarioStore.finishReport(scenario.name, "FAILED")
                 scenarioStore.clearExecution()
-                return rememberAnswer("Сценарий «${scenario.name}» остановлен на шаге ${index + 1} («$step»):\n$result")
+                return rememberAnswer("Сценарий «${scenario.name}» не выполнен полностью. Успешно: ${index} из ${scenario.steps.size}. Ошибка на шаге ${index + 1}: «$step».\nПричина: $result")
             }
+            scenarioStore.recordReportStep(scenario.name, index, step, "SUCCEEDED", result)
             completed += "${index + 1}. $step → $result"
             index += 1
             scenarioStore.setExecutionIndex(scenario.name, index)
             if (index < scenario.steps.size && pause == null) Thread.sleep(350L)
         }
+        scenarioStore.finishReport(scenario.name, "SUCCEEDED")
         scenarioStore.clearExecution()
-        return rememberAnswer("Сценарий «${scenario.name}» выполнен:\n" + completed.joinToString("\n"))
+        return rememberAnswer("Сценарий «${scenario.name}» выполнен полностью. Успешно: ${completed.size} из ${scenario.steps.size} шагов.\n" + completed.joinToString("\n"))
+    }
+
+    private fun isScenarioStepFailure(result: String): Boolean {
+        val value = result.trim().lowercase(java.util.Locale.ROOT)
+        return listOf(
+            "пока не умею", "не удалось", "ошибка", "действие заблокировано",
+            "действие отклонено", "задача остановлена", "чтобы отвечать",
+            "сначала выбери языковую модель", "не найден", "не поддерживает",
+            "нет разрешения", "доступ не предоставлен", "не получилось",
+            "не смог", "недоступен", "не зарегистрирован", "проверка результата не пройдена"
+        ).any(value::contains)
     }
 
     private fun rememberAnswer(answer: String): String { if (assistantSettings.memoryEnabled) memory.append("assistant", answer); return answer }
