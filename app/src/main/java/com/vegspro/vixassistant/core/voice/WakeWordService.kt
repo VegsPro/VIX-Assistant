@@ -93,6 +93,7 @@ class WakeWordService : Service() {
         if (intent?.action == ACTION_ACK_WAKE) {
             pendingWakeIntent = null
             updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
+            if (!listening && !stopped) handler.postDelayed({ startListening() }, 250)
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP) {
