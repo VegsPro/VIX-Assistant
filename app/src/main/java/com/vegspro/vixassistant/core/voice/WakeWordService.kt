@@ -170,10 +170,24 @@ class WakeWordService : Service() {
             keywordEngine = engine
             keywordDetection.reset()
             val capture = AudioCapture()
-            capture.setListener { message -> handler.post { updateNotification(message); stopKeywordListening(); listening = false; if (!stopped) handler.postDelayed({ startListening() }, 2500) } }
+            capture.setListener(object : AudioCapture.Listener {
+                override fun onMicReady() {
+                    handler.post {
+                        if (usingKeywordModel && !stopped) updateNotification("Микрофон активен • ожидаю фразу «" + store.installedKeyword() + "»")
+                    }
+                }
+                override fun onMicError(message: String) {
+                    handler.post {
+                        updateNotification(message)
+                        stopKeywordListening()
+                        listening = false
+                        if (!stopped) handler.postDelayed({ startListening() }, 2500)
+                    }
+                }
+            })
             keywordCapture = capture
             usingKeywordModel = true
-            updateNotification("Ожидаю фразу «" + store.installedKeyword() + "» • локальная модель")
+            updateNotification("Запускаю микрофон для обнаружения фразы…")
             capture.start()
             val worker = Thread({
                 while (!Thread.currentThread().isInterrupted && usingKeywordModel && !stopped) {
