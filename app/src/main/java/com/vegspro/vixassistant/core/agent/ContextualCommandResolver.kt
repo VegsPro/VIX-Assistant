@@ -26,7 +26,8 @@ internal object ContextualCommandResolver {
         val explicitlyNamesPreferredApp = preferredMediaAppLabel?.split(Regex("\\s+"))?.filter { it.length >= 3 }
             ?.any { normalized.contains(it.lowercase(Locale.ROOT)) } == true
 
-        return if ((opensAndPlays && explicitlyNamesPreferredApp) ||
+        return if ((pronounRequest && !preferredMediaAppLabel.isNullOrBlank()) ||
+            (opensAndPlays && explicitlyNamesPreferredApp) ||
             (askedAboutMusicApp && selectedReply != null &&
                 (pronounRequest || (opensAndPlays && explicitlyNamesSelectedApp)))
         ) "открой моё музыкальное приложение" else request
