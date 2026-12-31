@@ -44,6 +44,7 @@ class AssistantEngine(
     private val scenarioStore = ScenarioStore(context)
     private val taskStore = TaskStore(context)
     private val scheduledReminders = com.vegspro.vixassistant.core.voice.ScheduledReminderStore(context)
+    private val timers = com.vegspro.vixassistant.core.voice.TimerStore(context)
     private val personalOrganizer = com.vegspro.vixassistant.core.voice.PersonalOrganizerStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
@@ -65,6 +66,7 @@ class AssistantEngine(
         }
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
+        timers.handleCommand(request)?.let { return rememberAnswer(it) }
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
         if (assistantSettings.memoryEnabled) memory.append("user", originalRequest.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         // Chat attachments are copied into VIX-Worker by the document picker.
