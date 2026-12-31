@@ -11,7 +11,7 @@ class TaskStore(private val context: Context) {
     data class Task(val id: Long, val text: String, val createdAt: Long, val done: Boolean)
 
     private val directory = File(context.filesDir, "tasks").apply { mkdirs() }
-    private val file = File(directory, "tasks.md")
+    private val file = File(directory, "tasks.json")
     private val prefs = context.getSharedPreferences("vix_task_reminders", Context.MODE_PRIVATE)
 
     @Synchronized
@@ -120,7 +120,7 @@ class TaskStore(private val context: Context) {
         items.forEach { task ->
             array.put(JSONObject().put("id", task.id).put("text", task.text).put("createdAt", task.createdAt).put("done", task.done))
         }
-        val temp = File(directory, "tasks.md.tmp")
+        val temp = File(directory, "tasks.json.tmp")
         temp.writeText(array.toString(2), Charsets.UTF_8)
         if (file.exists()) file.delete()
         check(temp.renameTo(file)) { "Не удалось сохранить файл задач." }
