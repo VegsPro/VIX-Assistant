@@ -142,6 +142,11 @@ fun AssistantHome(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
     var page by remember { mutableStateOf("voice") }
+    var showKittenIntro by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1450)
+        showKittenIntro = false
+    }
     var settingsStack by remember { mutableStateOf(listOf("root")) }
     val settingsPage = settingsStack.last()
     var settingsDirection by remember { mutableIntStateOf(1) }
@@ -1820,9 +1825,63 @@ fun AssistantHome(
                  }
              }
          )
+        androidx.compose.animation.AnimatedVisibility(visible = showKittenIntro, enter = androidx.compose.animation.fadeIn(tween(100)), exit = androidx.compose.animation.fadeOut(tween(220))) { KittenStartupOverlay() }
         if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
         if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { OutlinedButton(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { OutlinedButton(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
     }
+    }
+}
+
+
+@Composable
+private fun KittenStartupOverlay() {
+    val blink = remember { androidx.compose.animation.core.Animatable(0f) }
+    val entrance = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(0.18f, 0.72f, 0.22f, 1f)),
+        label = "kitten-intro-scale"
+    )
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(220)
+        blink.animateTo(1f, tween(125, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        kotlinx.coroutines.delay(75)
+        blink.animateTo(0f, tween(245, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.75f, 0.25f, 1f)))
+    }
+    Box(
+        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF101A35), Color(0xFF050914), Color(0xFF02040A)), radius = 900f)),
+        contentAlignment = Alignment.Center
+    ) {
+        val floatGlow = rememberInfiniteTransition(label = "kitten-intro-glow")
+        val glowAlpha by floatGlow.animateFloat(initialValue = 0.22f, targetValue = 0.42f, animationSpec = infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse), label = "kitten-intro-glow-alpha")
+        Box(
+            Modifier.fillMaxWidth(0.78f).aspectRatio(0.96f).graphicsLayer {
+                scaleX = 0.90f + entrance.value * 0.10f
+                scaleY = 0.90f + entrance.value * 0.10f
+                alpha = entrance.value
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.fillMaxSize(0.92f).blur(42.dp).background(Brush.radialGradient(listOf(Color(0xFF08DDFB).copy(alpha = glowAlpha), Color(0xFF9B28FF).copy(alpha = glowAlpha * 0.72f), Color.Transparent)), CircleShape))
+            Image(painter = painterResource(R.drawable.vix_kitten_intro), contentDescription = "Неоновый котёнок VIX", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val amount = blink.value
+                if (amount > 0.001f) {
+                    val eyeW = size.width * 0.115f
+                    val eyeH = size.height * 0.105f * amount
+                    val eyeY = size.height * 0.535f
+                    listOf(size.width * 0.385f, size.width * 0.645f).forEachIndexed { index, cx ->
+                        val color = if (index == 0) Color(0xFF16CFFF) else Color(0xFFB32CFF)
+                        drawOval(Color(0xFF020612), topLeft = Offset(cx - eyeW / 2f, eyeY - eyeH / 2f), size = androidx.compose.ui.geometry.Size(eyeW, eyeH))
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(cx - eyeW * 0.48f, eyeY)
+                            quadraticTo(cx, eyeY + eyeH * 0.72f, cx + eyeW * 0.48f, eyeY)
+                        }
+                        drawPath(path, color.copy(alpha = 0.78f * amount), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                }
+            }
+        }
+        Text("VIX", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 54.dp), color = Color.White.copy(alpha = 0.58f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 5.sp)
     }
 }
 
