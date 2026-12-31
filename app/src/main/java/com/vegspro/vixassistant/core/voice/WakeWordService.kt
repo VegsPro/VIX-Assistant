@@ -134,7 +134,14 @@ class WakeWordService : Service() {
         try {
             stopKeywordListening()
             val engine = WakeWordEngine(this, store.directory)
-            if (!engine.isLoaded) { engine.close(); listening = false; updateNotification("Модель пробуждения не загрузилась: " + (engine.errorMessage ?: "проверь архив")); handler.postDelayed({ startListening() }, 3000); return }
+            if (!engine.isLoaded) {
+                engine.close()
+                listening = false
+                WakeListenerSettings(this).preferKeywordModel = false
+                updateNotification("KWS-модель не загрузилась. Переключился на точное распознавание речи: " + (engine.errorMessage ?: "проверь архив"))
+                handler.postDelayed({ startListening() }, 700)
+                return
+            }
             keywordEngine = engine
             keywordDetection.reset()
             val capture = AudioCapture()
