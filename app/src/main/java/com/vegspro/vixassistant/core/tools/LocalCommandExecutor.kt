@@ -85,6 +85,11 @@ class LocalCommandExecutor(private val context: Context) {
     } catch (e: Exception) { "Не удалось изменить громкость." }
 
     private fun stopwatch(command: String): String {
+        val currentBoot = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT) }.getOrDefault(-1)
+        val savedBoot = preferences.getInt("stopwatch_boot_count", -1)
+        if (currentBoot >= 0 && savedBoot >= 0 && currentBoot != savedBoot) {
+            preferences.edit().putBoolean("stopwatch_running", false).putLong("stopwatch_elapsed", 0L).putLong("stopwatch_started", 0L).apply()
+        }
         val running = preferences.getBoolean("stopwatch_running", false)
         val accumulated = preferences.getLong("stopwatch_elapsed", 0L)
         val started = preferences.getLong("stopwatch_started", 0L)
@@ -107,7 +112,7 @@ class LocalCommandExecutor(private val context: Context) {
             else -> {
                 if (running) "Секундомер уже запущен. " + formatStopwatch(accumulated + (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L))
                 else {
-                    preferences.edit().putBoolean("stopwatch_running", true).putLong("stopwatch_started", SystemClock.elapsedRealtime()).apply()
+                    preferences.edit().putBoolean("stopwatch_running", true).putLong("stopwatch_started", SystemClock.elapsedRealtime()).putInt("stopwatch_boot_count", currentBoot).apply()
                     "Секундомер запущен."
                 }
             }
