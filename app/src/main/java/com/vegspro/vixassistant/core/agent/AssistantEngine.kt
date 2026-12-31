@@ -56,7 +56,7 @@ class AssistantEngine(
     }
 
     private fun runInternal(originalRequest: String, allowScenarioLaunch: Boolean, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
-        val request = ContextualCommandResolver.resolve(originalRequest, memory.read())
+        val request = ContextualCommandResolver.resolve(originalRequest, memory.read(), preferredMediaAppLabel = com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore(context).get()?.label)
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
