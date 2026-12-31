@@ -48,7 +48,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(command)
-            command.startsWith("отправь sms ") || command.startsWith("напиши sms ") -> composeSms(originalCommand)
+            command.startsWith("отправь sms ") || command.startsWith("напиши sms ") || command.startsWith("отправь смс ") || command.startsWith("напиши смс ") -> composeSms(originalCommand)
             command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
@@ -184,7 +184,7 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun composeSms(command: String): String {
-        val match = Regex("""^(?:отправь|напиши) sms на номер ([+0-9() -]+) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
+        val match = Regex("""^(?:отправь|напиши) (?:sms|смс) на номер ([+0-9() -]+) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
             ?: return "Скажи: «Напиши SMS на номер [номер], текст [сообщение]»."
         val number = match.groupValues[1].replace(Regex("""[^+0-9]"""), "")
         val body = match.groupValues[2].trim()
