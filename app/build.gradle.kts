@@ -70,5 +70,7 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
     implementation("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
+    // Use the real JSON implementation in local JVM tests instead of Android's mockable stub.
+    testImplementation("org.json:json:20240303")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
