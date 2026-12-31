@@ -75,7 +75,11 @@ class AssistantEngine(
             val libraryContext = memoryLibrary.contextSnapshot()
             val taskContext = taskStore.contextSnapshot()
             val workspaceContext = workspaceManager.contextSnapshot()
-            val context = listOf(conversationContext, libraryContext, taskContext, workspaceContext).filter { it.isNotBlank() }.joinToString("\n\n")
+            val now = java.time.ZonedDateTime.now()
+            val currentDateTimeContext = "ТЕКУЩАЯ ДАТА И ВРЕМЯ УСТРОЙСТВА: " +
+                now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm:ss z", java.util.Locale("ru"))) +
+                ". Используй это значение для слов «сегодня», «завтра», дней недели и относительных дат. Не подменяй дату временем и не угадывай её."
+            val context = listOf(currentDateTimeContext, conversationContext, libraryContext, taskContext, workspaceContext).filter { it.isNotBlank() }.joinToString("\n\n")
             val availableTools = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }
             runCatching { modelPlanner.plan(request, configuration, availableTools, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
