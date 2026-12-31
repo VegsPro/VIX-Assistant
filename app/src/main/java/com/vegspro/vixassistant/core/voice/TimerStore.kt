@@ -77,10 +77,9 @@ class TimerStore(private val context: Context) {
                 "• ${it.label}: ${if (it.paused) "пауза, " else ""}${format(if (it.paused) it.remainingMs else (it.deadline - System.currentTimeMillis()).coerceAtLeast(0L))}"
             }
         }
-        if (Regex("""^(?:поставь|поставить|пауза|приостанови)(?:\s+этот)?\s+таймер(?:\s+(.+))?$""", RegexOption.IGNORE_CASE).matches(command) &&
-            (lower.startsWith("пауза") || lower.startsWith("приостанови"))) return pause()
-        if (lower in setOf("продолжи таймер", "возобнови таймер", "сними таймер с паузы")) return resume()
-        if (lower in setOf("отмени таймер", "останови таймер", "удали таймер")) return cancel()
+        if (lower in setOf("пауза", "пауза таймера", "поставь таймер на паузу", "приостанови таймер", "приостановить таймер")) return pause()
+        if (lower in setOf("продолжи таймер", "возобнови таймер", "сними таймер с паузы", "продолжить таймер")) return resume()
+        if (lower in setOf("отмени таймер", "останови таймер", "удали таймер", "отменить таймер")) return cancel()
         val start = Regex("""^(?:(?:поставь|запусти|создай|установи)\s+)?таймер(?:\s+на)?\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (start != null) {
             val parsed = parseDuration(start.groupValues[1]) ?: return "Не понял длительность. Например: «Поставь таймер на 10 минут»."
