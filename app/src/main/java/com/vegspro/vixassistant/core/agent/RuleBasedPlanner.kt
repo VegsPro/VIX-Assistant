@@ -50,9 +50,16 @@ class RuleBasedPlanner {
                 normalized.contains("в шторке") || normalized.contains("какие уведомления у меня")
             val asksRecent = !asksAll
             val scope = if (asksRecent) "recent" else "active"
-            val input = if (scope == "recent") JSONObject().put("scope", "recent").put("limit", 3).toString()
+            val lastMinute = normalized.contains("что мне пришло") ||
+                normalized.contains("за последнюю минуту") || normalized.contains("последнюю минуту") ||
+                normalized.contains("за минуту") || normalized.contains("последние 60 секунд")
+            val windowMs = if (lastMinute) 60_000L else 120_000L
+            val input = if (scope == "recent") JSONObject().put("scope", "recent").put("limit", 3).put("window_ms", windowMs).toString()
                 else JSONObject().put("scope", "active").toString()
-            val description = if (scope == "recent") "Кратко пересказать до трёх уведомлений за последние две минуты" else "Прочитать все уведомления, которые сейчас находятся в шторке"
+            val description = if (scope == "recent") {
+                val windowLabel = if (lastMinute) "последнюю минуту" else "последние две минуты"
+                "Кратко пересказать до трёх уведомлений за $windowLabel"
+            } else "Прочитать все уведомления, которые сейчас находятся в шторке"
             return TaskPlan(listOf(PlannedAction("android.notifications", input, ActionCategory.READ_LOCAL_DATA, description)))
         }
         if (normalized.startsWith("загрузи страницу ") || normalized.startsWith("прочитай страницу ")) {
