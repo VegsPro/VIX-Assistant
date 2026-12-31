@@ -751,13 +751,13 @@ fun AssistantHome(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(
                                         selected = wakeMode == WakeListenerSettings.MODE_FAST,
-                                        onClick = { wakeMode = WakeListenerSettings.MODE_FAST; wakeSettings.wakeMode = wakeMode; if (wakeSettings.enabled && wakeSettings.backgroundAllowed) { context.stopService(Intent(context, WakeWordService::class.java)); context.startForegroundService(Intent(context, WakeWordService::class.java)) } },
+                                        onClick = { wakeMode = WakeListenerSettings.MODE_FAST; wakeSettings.wakeMode = wakeMode; wakeSettings.preferKeywordModel = true; if (wakeSettings.enabled && wakeSettings.backgroundAllowed) runCatching { context.stopService(Intent(context, WakeWordService::class.java)); context.startForegroundService(Intent(context, WakeWordService::class.java)) } },
                                         label = { Text("Быстрый KWS") },
                                         leadingIcon = { Icon(Icons.Default.Bolt, null) }
                                     )
                                     FilterChip(
                                         selected = wakeMode == WakeListenerSettings.MODE_PRECISE,
-                                        onClick = { wakeMode = WakeListenerSettings.MODE_PRECISE; wakeSettings.wakeMode = wakeMode; if (wakeSettings.enabled && wakeSettings.backgroundAllowed) { context.stopService(Intent(context, WakeWordService::class.java)); context.startForegroundService(Intent(context, WakeWordService::class.java)) } },
+                                        onClick = { wakeMode = WakeListenerSettings.MODE_PRECISE; wakeSettings.wakeMode = wakeMode; wakeSettings.preferKeywordModel = false; if (wakeSettings.enabled && wakeSettings.backgroundAllowed) runCatching { context.stopService(Intent(context, WakeWordService::class.java)); context.startForegroundService(Intent(context, WakeWordService::class.java)) } },
                                         label = { Text("Точнее через STT") },
                                         leadingIcon = { Icon(Icons.Default.Tune, null) }
                                     )
