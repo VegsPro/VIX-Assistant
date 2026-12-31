@@ -882,6 +882,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        VixIslandOverlay.hide(this)
         islandPermissionGranted = Settings.canDrawOverlays(this)
         if (Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) {
             statusText = "Доступ к общим файлам устройства включён."
