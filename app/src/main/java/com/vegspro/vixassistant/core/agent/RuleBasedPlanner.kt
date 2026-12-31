@@ -43,7 +43,7 @@ class RuleBasedPlanner {
             return TaskPlan(listOf(PlannedAction("android.media_controls", JSONObject().put("operation", mediaOperation).toString(), ActionCategory.REVERSIBLE_SETTING, "Управление воспроизведением: $mediaOperation")))
         }
         val notificationRequest = normalized.contains("уведомлен") || normalized.contains("что мне пришло") ||
-            normalized.contains("что пришло") || normalized.contains("что нового") || normalized.contains("что у меня")
+            normalized.contains("что пришло") || normalized.contains("что нового") || normalized.contains("в шторке")
         if (notificationRequest) {
             val asksRecent = listOf("последн", "за минут", "за час", "сегодняшн", "нов").any(normalized::contains) ||
                 normalized.contains("что мне пришло") || normalized.contains("что пришло")
