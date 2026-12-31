@@ -43,9 +43,17 @@ class WakePhraseParserTest {
         assertEquals("открой настройки", WakePhraseParser.extractCommand("Эй компьютер, открой настройки", "Эй компьютер"))
     }
     
-    @Test fun customPhraseReplacesDefaultVixAliases() {
-        org.junit.Assert.assertFalse(WakePhraseParser.isAddressedToVex("Vex, открой настройки", "Эй компьютер"))
+    @Test fun customPhraseAndVixAreBothAccepted() {
+        org.junit.Assert.assertTrue(WakePhraseParser.isAddressedToVex("Vex, открой настройки", "Эй компьютер"))
         org.junit.Assert.assertTrue(WakePhraseParser.isAddressedToVex("Эй компьютер, открой настройки", "Эй компьютер"))
+    }
+
+    @Test fun recognizesQuietCommandsAndRejectsOrdinaryCommands() {
+        listOf("Стоп", "Цыц", "Замолчи", "Хватит", "Тише", "Прекрати слушать", "Отключись").forEach {
+            org.junit.Assert.assertTrue("$it should activate quiet mode", WakePhraseParser.isSilenceCommand(it))
+        }
+        org.junit.Assert.assertFalse(WakePhraseParser.isSilenceCommand("Открой Telegram"))
+        org.junit.Assert.assertFalse(WakePhraseParser.isSilenceCommand("Останови музыку"))
     }
 
     @Test fun normalizesYoAndRepeatedSpacesForModelMatching() {
