@@ -17,7 +17,28 @@ class MemoryLibraryStore(context: Context) {
     private val rulesFile = File(root, "LIBRARY_CONTEXT.md")
     private val indexFile = File(root, "INDEX.md")
 
-    init { refreshIndex() }
+    init {
+        seedStarterDocuments()
+        refreshIndex()
+    }
+
+    private fun seedStarterDocuments() {
+        val profile = File(root, "Личное/Профиль пользователя.md")
+        val projects = File(root, "Работа/Частые дела и проекты.md")
+        val omsk = File(root, "Справочники/Омск.md")
+        if (!profile.exists()) {
+            profile.parentFile?.mkdirs()
+            profile.writeText("# Профиль пользователя\n\nЗаполнять только фактами, которые пользователь явно сообщил. Не додумывать возраст, пол, профессию, адреса и биографию.\n\n## Предпочтения общения\n- Язык: русский.\n- Стиль: коротко, естественно, по делу.\n", Charsets.UTF_8)
+        }
+        if (!projects.exists()) {
+            projects.parentFile?.mkdirs()
+            projects.writeText("# Частые дела и проекты\n\n## VIX Assistant\n- Android-приложение голосового ассистента на Kotlin и Jetpack Compose.\n- Основные направления: локальное распознавание речи, пробуждение по имени, сценарии, библиотека Markdown и управление телефоном.\n\n## VpEgs\n- Android-приложение VPN-подписок и управления подключениями.\n- Не смешивать задачи VpEgs с VIX Assistant.\n", Charsets.UTF_8)
+        }
+        if (!omsk.exists()) {
+            omsk.parentFile?.mkdirs()
+            omsk.writeText("# Омск: локальные места и сервисы\n\nДобавлять только проверенные актуальные адреса, часы работы и ссылки. При запросе о местах сначала выполнять свежий поиск. Не выдумывать организации и контакты.\n", Charsets.UTF_8)
+        }
+    }
 
     @Synchronized
     fun documents(): List<LibraryDocument> = markdownFiles().map { file ->

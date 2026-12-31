@@ -12,7 +12,7 @@ class AssistantPreferencesStore(context: Context) {
         set(value) { userPrefs.edit().putString("profile_name", value.trim().take(40)).apply() }
 
     var assistantName: String
-        get() = prefs.getString("assistant_name", "VIX")?.trim().orEmpty().ifBlank { "VIX" }
+        get() = prefs.getString("assistant_name", "Викс")?.trim().orEmpty().ifBlank { "VIX" }
         set(value) { prefs.edit().putString("assistant_name", value.trim().take(32).ifBlank { "VIX" }).apply() }
 
     var profanityEnabled: Boolean
@@ -33,6 +33,6 @@ class AssistantPreferencesStore(context: Context) {
 
     /** User-confirmed city or area for local web lookups such as weather. */
     var weatherLocation: String
-        get() = prefs.getString("weather_location", "")?.trim().orEmpty()
+        get() = prefs.getString("weather_location", "Омск")?.trim().orEmpty().ifBlank { "Омск" }
         set(value) { prefs.edit().putString("weather_location", value.trim().take(120)).apply() }
 }

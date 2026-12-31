@@ -11,6 +11,18 @@ class ScenarioStore(context: Context) {
     data class ExecutionReport(val name: String, val status: String, val startedAt: Long, val updatedAt: Long, val steps: List<ReportStep>)
     private val prefs = context.getSharedPreferences("vix_scenarios", Context.MODE_PRIVATE)
 
+    init {
+        val existing = all().map { it.name.lowercase(java.util.Locale.ROOT) }.toMutableSet()
+        val starter = listOf(
+            Scenario("Открыть Telegram", listOf("Открой Telegram")),
+            Scenario("Погода Омск", listOf("Какая погода в Омске?")),
+            Scenario("Включить музыку", listOf("Открой выбранное музыкальное приложение", "Включи воспроизведение")),
+            Scenario("Запуск", listOf("Открой VIX"))
+        )
+        val missing = starter.filter { existing.add(it.name.lowercase(java.util.Locale.ROOT)) }
+        if (missing.isNotEmpty()) save(all() + missing)
+    }
+
     @Synchronized
     fun all(): List<Scenario> = runCatching {
         val array = JSONArray(prefs.getString("items", "[]"))
