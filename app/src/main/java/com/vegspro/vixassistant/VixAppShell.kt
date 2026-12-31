@@ -798,6 +798,24 @@ fun AssistantHome(
                                 }
                             }
                         }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = status.startsWith("Говорю") || status.contains("ElevenLabs") || status.contains("перебить VIX голосом", ignoreCase = true),
+                            enter = fadeIn(tween(130)) + androidx.compose.animation.expandVertically(tween(170)),
+                            exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(140))
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                FilledTonalButton(
+                                    onClick = onInterruptSpeech,
+                                    modifier = Modifier.height(34.dp),
+                                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 3.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = accentColor.copy(alpha = 0.18f), contentColor = fg)
+                                ) {
+                                    Icon(Icons.Default.StopCircle, null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Прервать речь", fontSize = 10.sp)
+                                }
+                            }
+                        }
                         Row(
                             Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                 .heightIn(min = 54.dp, max = 116.dp)
