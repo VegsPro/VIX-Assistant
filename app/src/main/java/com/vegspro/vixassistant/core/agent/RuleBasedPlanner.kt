@@ -42,8 +42,16 @@ class RuleBasedPlanner {
         if (mediaOperation != null) {
             return TaskPlan(listOf(PlannedAction("android.media_controls", JSONObject().put("operation", mediaOperation).toString(), ActionCategory.REVERSIBLE_SETTING, "Управление воспроизведением: $mediaOperation")))
         }
-        if (normalized in listOf("покажи уведомления", "прочитай уведомления", "последние уведомления", "что мне пришло", "что пришло", "что нового", "какие уведомления", "прочитай последние уведомления") || normalized.startsWith("что мне пришло ")) {
-            return TaskPlan(listOf(PlannedAction("android.notifications", JSONObject().put("limit", 3).toString(), ActionCategory.READ_LOCAL_DATA, "Кратко прочитать до трёх новых уведомлений за последнюю минуту")))
+        val notificationRequest = normalized.contains("уведомлен") || normalized.contains("что мне пришло") ||
+            normalized.contains("что пришло") || normalized.contains("что нового") || normalized.contains("что у меня")
+        if (notificationRequest) {
+            val asksRecent = listOf("последн", "за минут", "за час", "сегодняшн", "нов").any(normalized::contains) ||
+                normalized.contains("что мне пришло") || normalized.contains("что пришло")
+            val scope = if (asksRecent) "recent" else "active"
+            val input = if (scope == "recent") JSONObject().put("scope", "recent").put("limit", 3).toString()
+                else JSONObject().put("scope", "active").toString()
+            val description = if (scope == "recent") "Кратко пересказать до трёх уведомлений за последнюю минуту" else "Прочитать все уведомления, которые сейчас находятся в шторке"
+            return TaskPlan(listOf(PlannedAction("android.notifications", input, ActionCategory.READ_LOCAL_DATA, description)))
         }
         if (normalized.startsWith("загрузи страницу ") || normalized.startsWith("прочитай страницу ")) {
             val url = text.substringAfter("страницу ").trim()
