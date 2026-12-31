@@ -56,6 +56,11 @@ class WakePhraseParserTest {
         org.junit.Assert.assertFalse(WakePhraseParser.isSilenceCommand("Останови музыку"))
     }
 
+    @Test fun vixAliasStillWorksWhenCustomWakePhraseIsConfigured() {
+        assertEquals("стоп", WakePhraseParser.extractCommand("VIX, стоп", "Привет Луна"))
+        assertEquals("открой Telegram", WakePhraseParser.extractCommand("Викс, открой Telegram", "Привет Луна"))
+    }
+
     @Test fun normalizesYoAndRepeatedSpacesForModelMatching() {
         assertEquals(
             WakePhraseParser.normalizeForMatch("Привет   Луна"),
