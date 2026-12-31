@@ -739,6 +739,38 @@ fun AssistantHome(
                                 OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
                                 OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialCloudEnabled) "Облачное STT • " + initialCloudModel else "Локальное STT • " + if (selectedSttModelName == "ANDROID_RUSSIAN") "Android • Русский" else when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
+                                Text("Фраза пробуждения", color = fg, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(
+                                    value = wakePhrase,
+                                    onValueChange = { value -> wakePhrase = value.take(80); wakeSettings.wakePhrase = value },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Например: Викс, Vex, Эй компьютер") }
+                                )
+                                Text("Для «Викс» также понимаются варианты «Векс», «Vix» и «Vex». Для другой фразы введи её здесь. KWS-модель должна быть обучена именно на выбранной фразе.", color = muted, fontSize = 10.sp)
+                                Text("Ответ после пробуждения", color = fg, fontWeight = FontWeight.SemiBold)
+                                OutlinedTextField(
+                                    value = wakeResponse,
+                                    onValueChange = { value -> wakeResponse = value.take(80); wakeSettings.wakeResponse = value },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Например: Слушаю") }
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Локальная модель пробуждения", color = fg, fontWeight = FontWeight.SemiBold)
+                                        Text(if (wakeModelInstalled) "Установлена: " + wakeModelStore.installedKeyword() else "Модель ещё не загружена", color = muted, fontSize = 10.sp)
+                                    }
+                                    IconButton(onClick = { showWakeModelPrompt = true }) { Icon(Icons.Default.Download, contentDescription = "Загрузить модель", tint = accentColor) }
+                                }
+                                OutlinedButton(onClick = { wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("Импортировать свою KWS-модель (.zip)")
+                                }
+                                if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 10.sp)
+                                if (wakeModelInstalled && WakePhraseParser.normalizeForMatch(wakePhrase) != WakePhraseParser.normalizeForMatch(wakeModelStore.installedKeyword())) {
+                                    Text("Установленная модель распознаёт «" + wakeModelStore.installedKeyword() + "», а не «" + wakePhrase + "». Для KWS по своей фразе импортируй модель, обученную на ней. Пока используется распознавание речи.", color = Color(0xFFFFC56B), fontSize = 10.sp)
+                                }
+                                Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Разрешить фоновую работу", color = fg)
