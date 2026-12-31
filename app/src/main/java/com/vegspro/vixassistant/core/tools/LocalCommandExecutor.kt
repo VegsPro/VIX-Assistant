@@ -71,7 +71,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.startsWith("найди песню ") || command.startsWith("найди трек ") || command.startsWith("поищи песню ") || command.startsWith("найди видео ") -> searchMedia(originalCommand)
             command.contains("открой камеру") || command == "камера" -> openSystem(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, "Открываю камеру.")
             command.contains("открой видеокамеру") || command.contains("запусти видеокамеру") -> openSystem(MediaStore.INTENT_ACTION_VIDEO_CAMERA, "Открываю видеокамеру.")
-            command.contains("включи музыку") || command.contains("запусти музыку") || command.contains("открой музыку") -> openMusic()
+            command.contains("включи музыку") || command.contains("запусти музыку") || command.contains("открой музыку") || command.contains("музыкальное приложение") -> openMusic()
             command.startsWith("открой ") || command.startsWith("запусти ") -> openApp(command.substringAfter(' ').trim())
             else -> "Пока не умею выполнять эту команду офлайн. Попробуй: «открой настройки», «включи фонарик», «громче» или «поставь таймер на 5 минут»."
         }
@@ -396,19 +396,35 @@ class LocalCommandExecutor(private val context: Context) {
             val service = VixNotificationListenerService.instanceOrNull()
             if (service != null) {
                 var controller = service.activeMediaControllers().firstOrNull { it.packageName == target }
-                repeat(8) {
-                    if (controller != null) return@repeat
-                    Thread.sleep(150)
-                    controller = service.activeMediaControllers().firstOrNull { it.packageName == target }
+                // Some players publish their MediaSession only after their first screen is ready.
+                repeat(20) {
+                    if (controller == null) {
+                        Thread.sleep(250)
+                        controller = service.activeMediaControllers().firstOrNull { it.packageName == target }
+                    }
                 }
                 if (controller != null) {
-                    controller?.transportControls?.play()
-                    "Открыл «$label» и отправил команду воспроизведения."
+                    val mediaController = controller!!
+                    mediaController.transportControls.play()
+                    var isPlaying = false
+                    repeat(8) {
+                        if (mediaController.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) {
+                            isPlaying = true
+                        } else {
+                            Thread.sleep(200)
+                            mediaController.transportControls.play()
+                        }
+                    }
+                    if (isPlaying || mediaController.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) {
+                        "Открыл «$label». Android подтвердил, что воспроизведение началось."
+                    } else {
+                        "Открыл выбранное приложение «$label» и отправил Play, но оно не подтвердило начало воспроизведения. Возможно, сначала нужно выбрать трек."
+                    }
                 } else {
-                    "Открыл выбранное приложение «$label». Оно пока не предоставило Android медиасессию, поэтому автоматическое нажатие Play недоступно."
+                    "Открыл выбранное приложение «$label». Оно не предоставило Android медиасессию, поэтому нажать Play программно пока нельзя."
                 }
             } else {
-                "Открыл выбранное приложение «$label». Для автоматического Play включи доступ VIX к уведомлениям Android."
+                "Открыл выбранное приложение «$label». Для команды Play включи доступ VIX к уведомлениям Android."
             }
         } catch (e: Exception) { "Не удалось открыть выбранное музыкальное приложение: ${e.message ?: "ошибка Android"}" }
     }
