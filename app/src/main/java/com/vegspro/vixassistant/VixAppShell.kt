@@ -189,7 +189,9 @@ fun AssistantHome(
         if (uri != null) runCatching {
             val keyword = wakeModelStore.importBundle(uri)
             wakeModelInstalled = true
-            wakeModelStatus = "Установлена модель: " + keyword + ". Укажи эту же фразу в поле пробуждения."
+            wakePhrase = keyword
+            wakeSettings.wakePhrase = keyword
+            wakeModelStatus = "Установлена модель: " + keyword + ". Фраза пробуждения автоматически настроена под неё."
         }.onFailure { wakeModelStatus = it.message ?: "Не удалось импортировать модель." }
     }
     var selectedSttModelName by remember(initialSttModel) { mutableStateOf(initialSttModel) }
@@ -766,6 +768,7 @@ fun AssistantHome(
                                 if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 10.sp)
                                 if (wakeModelInstalled && WakePhraseParser.normalizeForMatch(wakePhrase) != WakePhraseParser.normalizeForMatch(wakeModelStore.installedKeyword())) {
                                     Text("Установленная модель распознаёт «" + wakeModelStore.installedKeyword() + "», а не «" + wakePhrase + "». Для KWS по своей фразе импортируй модель, обученную на ней. Пока используется распознавание речи.", color = Color(0xFFFFC56B), fontSize = 10.sp)
+                                    TextButton(onClick = { wakePhrase = wakeModelStore.installedKeyword(); wakeSettings.wakePhrase = wakePhrase }) { Text("Использовать фразу модели: " + wakeModelStore.installedKeyword()) }
                                 }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
