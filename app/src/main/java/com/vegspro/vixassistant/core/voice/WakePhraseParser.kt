@@ -18,7 +18,7 @@ object WakePhraseParser {
     fun normalizeForMatch(value: String): String = clean(value)
         .lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-        .replace(Regex("\s+"), " ")
+        .replace(Regex("\\s+"), " ")
         .trim()
 
     private fun clean(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)

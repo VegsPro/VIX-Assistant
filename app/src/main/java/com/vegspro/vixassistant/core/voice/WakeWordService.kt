@@ -150,7 +150,7 @@ class WakeWordService : Service() {
                         val activeEngine = keywordEngine ?: break
                         val required = activeEngine.audioSamplesNeeded
                         val pos = activeCapture.getRingPos()
-                        if (pos >= required) {
+                        if (activeCapture.getTotalSamples() >= required) {
                             val result = activeEngine.process(activeCapture.readChunk(pos, required))
                             if (result != null) {
                                 val now = android.os.SystemClock.elapsedRealtime()

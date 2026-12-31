@@ -27,6 +27,7 @@ public class AudioCapture {
     private final int ringSize = SAMPLE_RATE * 3;
     private final short[] ringBuffer;
     private volatile int ringPos;
+    private volatile long totalSamples;
 
     private AudioRecord recorder;
     private NoiseSuppressor noiseSuppressor;
@@ -47,6 +48,7 @@ public class AudioCapture {
 
     /** Ring buffer write position (for inference thread to snapshot). */
     public int getRingPos() { return ringPos; }
+    public long getTotalSamples() { return totalSamples; }
 
     /**
      * Read the most recent `samplesNeeded` samples from the ring buffer.
@@ -75,6 +77,7 @@ public class AudioCapture {
     public void start() {
         running = true;
         ringPos = 0;
+        totalSamples = 0;
         captureThread = new Thread(this::captureLoop, "AudioCapture");
         captureThread.start();
     }
@@ -170,6 +173,7 @@ public class AudioCapture {
                 for (int i = 0; i < read; i++) {
                     ringBuffer[ringPos] = readChunk[i];
                     ringPos = (ringPos + 1) % ringSize;
+                    totalSamples++;
                 }
 
                 // Track RMS for silence detection and activity monitoring
