@@ -485,9 +485,21 @@ class MainActivity : ComponentActivity() {
         // Idempotent start: rapid taps, recompositions and delayed callbacks must
         // never create parallel recognizers or show a false "listening" state.
         if (recognitionRequested || microphonePermissionPending || ttsSpeaking || taskRunning) return
-        // The foreground recognizer owns the microphone during an active conversation.
-        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
-            stopService(Intent(this, WakeWordService::class.java))
+        // Request an acknowledged release from the isolated background microphone process.
+        if (wakeSettings.enabled && wakeSettings.backgroundAllowed && !retry) {
+            if (!waitingForWakeMicRelease) {
+                waitingForWakeMicRelease = true
+                statusText = "Освобождаю фоновый микрофон…"
+                runCatching {
+                    startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_RELEASE_MIC))
+                    mainHandler.removeCallbacks(wakeMicReleaseTimeout)
+                    mainHandler.postDelayed(wakeMicReleaseTimeout, 2500L)
+                }.onFailure {
+                    waitingForWakeMicRelease = false
+                    statusText = "Не удалось передать управление микрофоном: " + (it.message ?: "ошибка Android")
+                }
+            }
+            return
         }
         // Explicit microphone activation always exits quiet mode.
         wakeSettings.silenced = false
