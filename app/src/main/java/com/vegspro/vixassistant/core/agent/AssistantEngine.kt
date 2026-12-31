@@ -55,11 +55,12 @@ class AssistantEngine(
         return runInternal(request, allowScenarioLaunch = true, agentMode = agentMode, voiceRequest = voiceRequest)
     }
 
-    private fun runInternal(request: String, allowScenarioLaunch: Boolean, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
+    private fun runInternal(originalRequest: String, allowScenarioLaunch: Boolean, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
+        val request = ContextualCommandResolver.resolve(originalRequest, memory.read())
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
-        if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
+        if (assistantSettings.memoryEnabled) memory.append("user", originalRequest.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         if (allowScenarioLaunch) {
             scenarioStore.findLaunch(request)?.let { scenario ->
                 return executeScenario(scenario, agentMode, voiceRequest)
