@@ -163,15 +163,20 @@ class WakeWordService : Service() {
         if (settings.silenced) awaitingFollowUpCommand = false
         if (!awaitingFollowUpCommand && settings.wakeMode == WakeListenerSettings.MODE_FAST && settings.preferKeywordModel) {
             val store = WakeModelStore(this)
-            val installedMatchesConfigured = WakePhraseParser.normalizeForMatch(settings.wakePhrase) ==
+            val installed = store.isInstalled()
+            val installedMatchesConfigured = installed &&
+                WakePhraseParser.normalizeForMatch(settings.wakePhrase) ==
                 WakePhraseParser.normalizeForMatch(store.installedKeyword())
-            // Voicute bundles are trained for one exact keyword (or a declared multi-keyword pack).
-            // Use the installed model for any configured phrase that matches its metadata,
-            // not only the built-in VIX aliases. A mismatch falls back to Russian STT.
-            if (store.isInstalled() && installedMatchesConfigured) {
+            // A keyword model can only detect the phrase it was trained for. Never
+            // silently pretend that a "Привет Луна" model can detect "Викс".
+            if (installedMatchesConfigured) {
                 startKeywordListening(store)
                 return
             }
+            updateNotification(
+                if (installed) "KWS-модель обучена на «${store.installedKeyword()}», а выбрана фраза «${settings.wakePhrase}». Перехожу на распознавание речи."
+                else "KWS-модель не установлена. Перехожу на локальное распознавание фразы «${settings.wakePhrase}»."
+            )
         }
         if (useSystemRussian) startSystemListening() else localSpeechEngine?.startListening()
     }
@@ -305,7 +310,10 @@ class WakeWordService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_500L)
         }
         runCatching { recognizer.startListening(intent) }.onFailure { error ->
             listening = false
