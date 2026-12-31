@@ -311,7 +311,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         runCatching {
-            ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_ACK_WAKE)
+            )
         }.onFailure {
             statusText = "Не удалось восстановить фоновое прослушивание: " + (it.message ?: "ошибка Android")
         }
