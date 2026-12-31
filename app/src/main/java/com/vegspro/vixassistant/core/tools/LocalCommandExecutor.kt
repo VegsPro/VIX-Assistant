@@ -10,7 +10,6 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.media.AudioManager
 import android.os.BatteryManager
-import android.app.SearchManager
 import android.os.Build
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
