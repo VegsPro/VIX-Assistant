@@ -9,11 +9,10 @@ import org.junit.Test
 class RuleBasedPlannerTest {
     private val planner = RuleBasedPlanner()
 
-    @Test fun appLaunchCreatesSafeNavigationAction() {
+    @Test fun appLaunchUsesModelToResolveUserIntent() {
         val plan = planner.plan("Открой Telegram")
-        assertEquals(1, plan.actions.size)
-        assertEquals(ActionCategory.NAVIGATE_OR_OPEN_APP, plan.actions.single().category)
-        assertEquals("android.local_command", plan.actions.single().toolId)
+        assertTrue(plan.actions.isEmpty())
+        assertTrue(plan.requiresModelReasoning)
     }
 
     @Test fun musicCommandWorksWithoutCloudModel() {
@@ -22,11 +21,11 @@ class RuleBasedPlannerTest {
         assertFalse(plan.requiresModelReasoning)
     }
 
-    @Test fun savedMusicAppPhraseUsesLocalMusicLauncher() {
+    @Test fun savedMusicAppPhraseUsesModelIntentResolution() {
         listOf("открой моё музыкальное приложение", "запусти моё музыкальное приложение").forEach { command ->
             val plan = planner.plan(command)
-            assertEquals(command, "android.local_command", plan.actions.single().toolId)
-            assertFalse(command, plan.requiresModelReasoning)
+            assertTrue(command, plan.actions.isEmpty())
+            assertTrue(command, plan.requiresModelReasoning)
         }
     }
 
@@ -79,6 +78,27 @@ class RuleBasedPlannerTest {
             assertEquals(command, "android.notifications", plan.actions.single().toolId)
             assertEquals(command, "active", org.json.JSONObject(plan.actions.single().input).getString("scope"))
             assertFalse(command, plan.requiresModelReasoning)
+        }
+    }
+
+    @Test fun dismissingNotificationShadeUsesDismissActionInsteadOfReading() {
+        listOf(
+            "Закрой все уведомления шторки",
+            "Смахни уведомления",
+            "Убери все уведомления",
+            "Очисти шторку уведомлений"
+        ).forEach { command ->
+            val plan = planner.plan(command)
+            assertEquals(command, "android.notifications", plan.actions.single().toolId)
+            assertEquals(command, "dismiss_all", org.json.JSONObject(plan.actions.single().input).getString("operation"))
+        }
+    }
+
+    @Test fun askingWhatIsInNotificationsReadsActiveShade() {
+        listOf("Что у меня в уведомлениях?", "Что сейчас в шторке?", "Покажи что в уведомлениях").forEach { command ->
+            val plan = planner.plan(command)
+            assertEquals(command, "android.notifications", plan.actions.single().toolId)
+            assertEquals(command, "active", org.json.JSONObject(plan.actions.single().input).getString("scope"))
         }
     }
 
