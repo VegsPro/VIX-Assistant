@@ -58,7 +58,7 @@ class AssistantEngine(
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         if (allowScenarioLaunch) {
             scenarioStore.findLaunch(request)?.let { scenario ->
-                return executeScenario(scenario)
+                return executeScenario(scenario, agentMode, voiceRequest)
             }
         }
         scenarioStore.handleCommand(request)?.let { return rememberAnswer(it) }
@@ -156,7 +156,7 @@ class AssistantEngine(
         return rememberAnswer(results.lastOrNull()?.message ?: "Задача не выполнена.")
     }
 
-    private fun executeScenario(scenario: ScenarioStore.Scenario): String {
+    private fun executeScenario(scenario: ScenarioStore.Scenario, agentMode: Boolean, voiceRequest: Boolean): String {
         if (scenario.steps.isEmpty()) return rememberAnswer("Сценарий «${scenario.name}» пока пустой. Добавь команды в настройках или запиши их голосом.")
         var index = scenarioStore.beginOrResumeExecution(scenario.name)
         if (index >= scenario.steps.size) {
