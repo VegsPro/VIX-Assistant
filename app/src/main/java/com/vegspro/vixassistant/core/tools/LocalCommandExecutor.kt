@@ -14,6 +14,7 @@ import android.os.Build
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import java.text.SimpleDateFormat
@@ -227,8 +228,16 @@ class LocalCommandExecutor(private val context: Context) {
             normalized.startsWith("набери номер ") -> "набери номер "
             else -> "позвони "
         }
-        val number = command.drop(prefix.length).trim().replace(Regex("""[^+0-9*#]"""), "")
-        if (number.count { it.isDigit() } < 3) return "Для звонка по номеру скажи, например: «Позвони по номеру плюс четыре три…»."
+        val target = command.drop(prefix.length).trim()
+        val number = target.replace(Regex("""[^+0-9*#]"""), "")
+        if (number.count { it.isDigit() } < 3) {
+            if (target.isBlank()) return "Назови контакт или номер телефона."
+            return try {
+                val contactUri = ContactsContract.Contacts.CONTENT_FILTER_URI.buildUpon().appendPath(target).build()
+                context.startActivity(Intent(Intent.ACTION_VIEW, contactUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Открыл контакты по запросу «$target». Выбери нужного человека и номер для звонка."
+            } catch (e: Exception) { "Не удалось открыть поиск контактов." }
+        }
         return try {
             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открыл номер $number в звонилке. Проверь номер и нажми кнопку вызова."
