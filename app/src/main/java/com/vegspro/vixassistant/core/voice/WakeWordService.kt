@@ -1,5 +1,7 @@
 package com.vegspro.vixassistant.core.voice
 
+import com.vegspro.vixassistant.VixIslandOverlay
+
 import androidx.core.app.NotificationCompat
 import android.app.Notification
 import android.app.NotificationChannel
@@ -183,6 +185,7 @@ class WakeWordService : Service() {
         awaitingFollowUpCommand = true
         followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
         updateNotification("Услышал фразу «" + word + "». Слушаю команду…")
+        VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Фраза пробуждения распознана")
         speakAndResume(WakeListenerSettings(this).wakeResponse)
     }
 
@@ -202,10 +205,10 @@ class WakeWordService : Service() {
             systemRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             systemRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
-                override fun onBeginningOfSpeech() { updateNotification("Слушаю русскую речь…") }
+                override fun onBeginningOfSpeech() { updateNotification("Слушаю русскую речь…"); VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Фоновое пробуждение") }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { updateNotification("Обрабатываю фразу…") }
+                override fun onEndOfSpeech() { updateNotification("Обрабатываю фразу…"); VixIslandOverlay.update(this@WakeWordService, "THINKING", "Распознаю", "Проверяю услышанную фразу") }
                 override fun onError(error: Int) {
                     val message = when (error) {
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Русский офлайн-пакет не установлен. Скачай его в Speech Services."
@@ -258,7 +261,10 @@ class WakeWordService : Service() {
 
     private fun handleFinalPhrase(phrase: String) {
         listening = false
-        if (phrase.isNotBlank()) handleWakePhrase(phrase)
+        if (phrase.isNotBlank()) {
+            val handled = handleWakePhrase(phrase)
+            if (!handled) VixIslandOverlay.hide(this)
+        }
         if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
     }
 
@@ -317,14 +323,16 @@ class WakeWordService : Service() {
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
+            override fun onStart(utteranceId: String?) { VixIslandOverlay.update(this@WakeWordService, "SPEAKING", "Говорю", message) }
             override fun onDone(utteranceId: String?) {
+                VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Жду твою команду")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 450)
             }
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
+                VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Жду твою команду")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 700)
