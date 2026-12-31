@@ -17,11 +17,12 @@ class VixNotificationListenerService : NotificationListenerService() {
     }.getOrDefault(emptyList())
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.isOngoing || sbn.packageName == packageName) return
         val extras = sbn.notification.extras
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()
         val text = extras.getCharSequence("android.text")?.toString().orEmpty()
         if (title.isNotBlank() || text.isNotBlank()) {
-            NotificationHistoryStore(this).append(NotificationEntry(sbn.packageName, title, text, sbn.postTime))
+            NotificationHistoryStore(this).append(NotificationEntry(sbn.packageName, title, text, sbn.postTime, sbn.key))
         }
     }
 
