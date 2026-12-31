@@ -16,6 +16,7 @@ import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
+import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
 import com.vegspro.vixassistant.core.voice.WakeWordService
@@ -154,6 +155,17 @@ fun AssistantHome(
         settingsStack = listOf("root")
     }
     var agentMode by remember { mutableStateOf(initialAgentMode) }
+    val preferredMediaStore = remember { PreferredMediaAppStore(context) }
+    var preferredMusicApp by remember { mutableStateOf(preferredMediaStore.get()) }
+    var musicAppSearch by remember { mutableStateOf("") }
+    val musicAppOptions = remember {
+        val pm = context.packageManager
+        val installed = if (Build.VERSION.SDK_INT >= 33) pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L)) else pm.getInstalledApplications(0)
+        installed.mapNotNull { info ->
+            if (info.packageName == context.packageName || pm.getLaunchIntentForPackage(info.packageName) == null) null
+            else PreferredMediaAppStore.PreferredApp(info.packageName, pm.getApplicationLabel(info).toString().trim())
+        }.filter { it.label.isNotBlank() }.distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.ROOT) }
+    }
     var fileSwipeOffset by remember(agentFilePath) { mutableFloatStateOf(0f) }
     var fileSwipeDismiss by remember(agentFilePath) { mutableStateOf(false) }
     val animatedFileSwipeOffset by animateFloatAsState(
@@ -887,12 +899,13 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Ассистент")
                                 Text("Поведение VIX, память, голосовые функции и инструменты.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Островок", "ИИ и автономность", "Сценарии").forEach { label ->
+                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Музыка", "Островок", "ИИ и автономность", "Сценарии").forEach { label ->
                                     SettingsNavigationCard(label = label, description = when (label) {
                                         "Параметры ассистента" -> "Имя, характер, контекст и память диалогов"
                                         "Библиотека памяти" -> "Факты и заметки, доступные VIX"
                                         "Задачи" -> "Список дел, статусы и напоминания"
                                         "Голос" -> "Распознавание, пробуждение и озвучивание"
+                                        "Музыка" -> "Выбор проигрывателя, который VIX будет открывать и управлять им"
                                         "Островок" -> "Плавающий индикатор активности"
                                         "ИИ и автономность" -> "Модели, инструменты и рабочая область"
                                         else -> "Автоматизация и голосовые сценарии"
@@ -901,6 +914,7 @@ fun AssistantHome(
                                         "Библиотека памяти" -> Icons.Default.Memory
                                         "Задачи" -> Icons.Default.TaskAlt
                                         "Голос" -> Icons.Default.GraphicEq
+                                        "Музыка" -> Icons.Default.MusicNote
                                         "Островок" -> Icons.Default.BubbleChart
                                         "ИИ и автономность" -> Icons.Default.SmartToy
                                         else -> Icons.Default.AccountTree
@@ -935,6 +949,43 @@ fun AssistantHome(
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (android.provider.Settings.canDrawOverlays(context)) "Проверить островок" else "Выдать разрешение Android") }
                                 Text("Разрешение «Поверх других приложений» нужно только для отображения островка поверх других программ. Его можно отключить в любой момент.", color = muted, fontSize = 10.sp)
+                            }
+                            "Музыка" -> {
+                                SectionHeader(title = "Музыкальное приложение")
+                                Text("Выбери проигрыватель, который VIX должен считать твоим основным. Эта настройка используется и при запуске музыки, и при отправке команд Play/Pause.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
+                                Text("Сейчас выбрано: ${preferredMusicApp?.label ?: "не выбрано"}", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                                OutlinedTextField(
+                                    value = musicAppSearch,
+                                    onValueChange = { musicAppSearch = it.take(60) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Найти приложение") },
+                                    leadingIcon = { Icon(Icons.Default.Search, null) }
+                                )
+                                if (preferredMusicApp != null) {
+                                    TextButton(onClick = { preferredMediaStore.clear(); preferredMusicApp = null }) {
+                                        Icon(Icons.Default.Close, null); Spacer(Modifier.width(5.dp)); Text("Сбросить выбор")
+                                    }
+                                }
+                                val filteredMusicApps = musicAppOptions.filter { it.label.contains(musicAppSearch, ignoreCase = true) || it.packageName.contains(musicAppSearch, ignoreCase = true) }.take(100)
+                                if (filteredMusicApps.isEmpty()) Text("Приложения не найдены.", color = muted, fontSize = 11.sp)
+                                filteredMusicApps.forEach { app ->
+                                    val selected = preferredMusicApp?.packageName == app.packageName
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(13.dp))
+                                            .background(if (selected) accentColor.copy(alpha = 0.12f) else cardSurface)
+                                            .clickable {
+                                                preferredMediaStore.remember(app.packageName, app.label)
+                                                preferredMusicApp = app
+                                                musicAppSearch = ""
+                                            }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.MusicNote, null, tint = if (selected) accentColor else muted)
+                                        Text(app.label, color = fg, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                                        if (selected) Icon(Icons.Default.CheckCircle, null, tint = accentColor)
+                                    }
+                                }
                             }
                             "Голос" -> {
                                 Text("Голос ассистента", color = fg, fontWeight = FontWeight.SemiBold)
