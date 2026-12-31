@@ -45,9 +45,23 @@ class RuleBasedPlanner {
         val notificationRequest = normalized.contains("уведомлен") || normalized.contains("что мне пришло") ||
             normalized.contains("что пришло") || normalized.contains("что нового") || normalized.contains("в шторке")
         if (notificationRequest) {
+            val asksToDismiss = listOf(
+                "закрой", "смахни", "убери", "очисти", "сверни", "удали", "скрой", "убрать", "очистить"
+            ).any(normalized::contains) && (normalized.contains("уведомлен") || normalized.contains("шторк"))
+            if (asksToDismiss) {
+                return TaskPlan(listOf(PlannedAction(
+                    "android.notifications",
+                    JSONObject().put("operation", "dismiss_all").toString(),
+                    ActionCategory.REVERSIBLE_SETTING,
+                    "Убрать все уведомления из шторки Android"
+                )))
+            }
             val asksAll = normalized.contains("все уведомлен") || normalized.contains("за всё время") ||
                 normalized.contains("за все время") || normalized.contains("сколько") || normalized.contains("в общем") ||
-                normalized.contains("в шторке") || normalized.contains("какие уведомления у меня")
+                normalized.contains("в шторке") || normalized.contains("какие уведомления у меня") ||
+                normalized.contains("что у меня в уведомлениях") || normalized.contains("что у меня в уведомление") ||
+                normalized.contains("что отображается") || normalized.contains("что сейчас отображается") ||
+                normalized.contains("покажи что в уведомлениях")
             val asksRecent = !asksAll
             val scope = if (asksRecent) "recent" else "active"
             val lastMinute = normalized.contains("что мне пришло") ||
@@ -99,11 +113,12 @@ class RuleBasedPlanner {
             if (name.isNotBlank()) return workspaceAction(JSONObject().put("operation", "write").put("name", name).put("content", body), ActionCategory.CREATE_OR_EDIT_LOCAL, "Создать файл $name")
         }
 
-        val openVerb = normalized.startsWith("открой ") || normalized.startsWith("запусти ")
-        val asksToInteractInsideApp = listOf("нажми плей", "нажми play", "нажми воспроизвести", "нажми кнопку", "нажми на", "и нажми").any(normalized::contains)
-        if (openVerb && asksToInteractInsideApp) {
-            return TaskPlan(emptyList(), requiresModelReasoning = true)
-        }
+        val openVerb = normalized.startsWith("открой ") || normalized.startsWith("запусти ") ||
+            normalized.startsWith("открывай ") || normalized.startsWith("запусти мне ")
+        // Opening is intent resolution, not a string-to-command shortcut. Let the model
+        // identify the target (app, system page, chat/contact, file, URL, etc.) and plan
+        // any follow-up screen interaction instead of forwarding the raw phrase locally.
+        if (openVerb) return TaskPlan(emptyList(), requiresModelReasoning = true)
         val supportedLocal = listOf(
             "фонар", "вспышк", "громче", "тише", "громкость", "включи звук", "восстанови звук", "таймер", "будильник", "разбуди меня в", "секундомер", "который час",
             "сколько времени", "сегодняшн", "какое сегодня", "какая сегодня",
