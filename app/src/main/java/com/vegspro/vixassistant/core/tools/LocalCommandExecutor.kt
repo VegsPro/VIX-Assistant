@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.app.SearchManager
 import android.os.Build
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
@@ -63,6 +64,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("заблокируй телефон") || command.contains("заблокируй экран") || command == "блокировка экрана" -> lockScreen()
             command.contains("сколько батареи") || command.contains("уровень батареи") || command.contains("заряд батареи") || command == "батарея" -> batteryStatus()
             command.contains("открой youtube") || command == "youtube" || command.contains("открой ютуб") -> openYouTube()
+            command.startsWith("найди песню ") || command.startsWith("найди трек ") || command.startsWith("поищи песню ") || command.startsWith("найди видео ") -> searchMedia(originalCommand)
             command.contains("открой камеру") || command == "камера" -> openSystem(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, "Открываю камеру.")
             command.contains("открой видеокамеру") || command.contains("запусти видеокамеру") -> openSystem(MediaStore.INTENT_ACTION_VIDEO_CAMERA, "Открываю видеокамеру.")
             command.contains("включи музыку") || command.contains("запусти музыку") || command.contains("открой музыку") -> openMusic()
@@ -315,6 +317,23 @@ class LocalCommandExecutor(private val context: Context) {
             else -> "не подключён"
         }
         return "Заряд аккумулятора $percent%. " + if (charging) "Идёт зарядка ($source)." else "Зарядка не подключена."
+    }
+
+    private fun searchMedia(command: String): String {
+        val normalized = command.lowercase(Locale("ru"))
+        val prefix = when {
+            normalized.startsWith("найди песню ") -> "найди песню "
+            normalized.startsWith("найди трек ") -> "найди трек "
+            normalized.startsWith("поищи песню ") -> "поищи песню "
+            else -> "найди видео "
+        }
+        val query = command.drop(prefix.length).trim()
+        if (query.isBlank()) return "Что именно найти?"
+        return try {
+            val url = "https://www.youtube.com/results?search_query=" + Uri.encode(query)
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Ищу «$query» на YouTube."
+        } catch (e: Exception) { "Не удалось открыть поиск видео." }
     }
 
     private fun openYouTube(): String {
