@@ -54,6 +54,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(originalCommand)
             command.startsWith("отправь sms ") || command.startsWith("напиши sms ") || command.startsWith("отправь смс ") || command.startsWith("напиши смс ") -> composeSms(originalCommand)
+            command.startsWith("напиши письмо на ") || command.startsWith("создай письмо на ") -> composeEmail(originalCommand)
             command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
@@ -228,6 +229,22 @@ class LocalCommandExecutor(private val context: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открыл SMS с готовым текстом для $number. Проверь сообщение и нажми «Отправить»."
         } catch (e: Exception) { "Не удалось открыть приложение сообщений." }
+    }
+
+    private fun composeEmail(command: String): String {
+        val match = Regex("""^(?:напиши|создай) письмо на ([^ ]+)\s+тема\s+(.+?)\s+текст\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
+            ?: return "Скажи: «Напиши письмо на адрес, тема тема письма, текст содержание»."
+        val address = match.groupValues[1].trim()
+        val subject = match.groupValues[2].trim().take(180)
+        val body = match.groupValues[3].trim().take(12000)
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) return "Проверь адрес электронной почты."
+        return try {
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(address)))
+                .putExtra(Intent.EXTRA_SUBJECT, subject)
+                .putExtra(Intent.EXTRA_TEXT, body)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл письмо для $address с готовыми темой и текстом. Проверь и отправь его в почтовом приложении."
+        } catch (e: Exception) { "Не удалось открыть почтовое приложение." }
     }
 
     private fun addCalendarEvent(command: String): String {
