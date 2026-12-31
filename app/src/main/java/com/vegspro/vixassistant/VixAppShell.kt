@@ -155,6 +155,13 @@ fun AssistantHome(
     }
     var agentMode by remember { mutableStateOf(initialAgentMode) }
     var fileSwipeOffset by remember(agentFilePath) { mutableFloatStateOf(0f) }
+    var fileSwipeDismiss by remember(agentFilePath) { mutableStateOf(false) }
+    val animatedFileSwipeOffset by animateFloatAsState(
+        targetValue = if (fileSwipeDismiss) if (fileSwipeOffset < 0f) -520f else 520f else fileSwipeOffset,
+        animationSpec = tween(if (fileSwipeDismiss) 190 else 110),
+        finishedListener = { if (fileSwipeDismiss) onDismissAgentFile() },
+        label = "agent-file-swipe-dismiss"
+    )
     var draft by remember { mutableStateOf("") }
     var pendingImageDataUrl by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
@@ -575,7 +582,7 @@ fun AssistantHome(
                             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(180))
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().graphicsLayer { translationX = fileSwipeOffset }
+                                Modifier.fillMaxWidth().graphicsLayer { translationX = animatedFileSwipeOffset; alpha = (1f - kotlin.math.abs(animatedFileSwipeOffset) / 650f).coerceIn(0f, 1f) }
                                     .pointerInput(agentFilePath) {
                                         detectHorizontalDragGestures(
                                             onHorizontalDrag = { change, dragAmount ->
@@ -583,7 +590,7 @@ fun AssistantHome(
                                                 fileSwipeOffset = (fileSwipeOffset + dragAmount).coerceIn(-320f, 320f)
                                             },
                                             onDragEnd = {
-                                                if (kotlin.math.abs(fileSwipeOffset) >= 90f) onDismissAgentFile()
+                                                if (kotlin.math.abs(fileSwipeOffset) >= 90f) fileSwipeDismiss = true
                                                 else fileSwipeOffset = 0f
                                             }
                                         )
@@ -605,7 +612,7 @@ fun AssistantHome(
                                     }
                                     Icon(Icons.Default.OpenInNew, null, tint = accentColor, modifier = Modifier.size(16.dp))
                                 }
-                                IconButton(onClick = onDismissAgentFile, modifier = Modifier.size(34.dp)) {
+                                IconButton(onClick = { fileSwipeOffset = if (fileSwipeOffset < 0f) -1f else 1f; fileSwipeDismiss = true }, modifier = Modifier.size(34.dp)) {
                                     Icon(Icons.Default.Close, "Скрыть файл", tint = muted, modifier = Modifier.size(15.dp))
                                 }
                             }
