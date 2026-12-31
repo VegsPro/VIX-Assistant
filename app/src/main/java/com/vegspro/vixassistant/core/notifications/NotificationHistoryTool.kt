@@ -29,12 +29,16 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
             .toList()
         val output = entries.joinToString("\n\n") { entry ->
             val title = entry.title.trim().ifBlank { "Уведомление" }
-            val body = entry.text.trim()
+            val body = entry.text
+                .replace(Regex("[\\r\\n\\t]+"), " ")
+                .replace(Regex(" +"), " ")
+                .trim()
+                .take(360)
             val appName = resolveAppName(entry.packageName)?.takeIf { it.isNotBlank() } ?: "Приложение"
             buildString {
-                append(formatter.format(Date(entry.postedAt))).append(". ")
-                append(appName).append(": ").append(title)
+                append(appName).append(": ").append(title.take(140))
                 if (body.isNotBlank() && !body.equals(title, ignoreCase = true)) append(". ").append(body)
+                if (entry.text.length > 360) append("…")
             }
         }
         ToolResult(true, output.ifBlank { "За последнюю минуту новых уведомлений нет." })
