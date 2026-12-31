@@ -132,7 +132,7 @@ class WorkspaceManager(private val context: Context) {
         while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             when (event) {
                 org.xmlpull.v1.XmlPullParser.START_TAG -> if (parser.name == "p") {
-                    if (result.isNotEmpty()) result.append('\\n')
+                    if (result.isNotEmpty()) result.append('\n')
                 }
                 org.xmlpull.v1.XmlPullParser.TEXT -> result.append(parser.text)
             }
