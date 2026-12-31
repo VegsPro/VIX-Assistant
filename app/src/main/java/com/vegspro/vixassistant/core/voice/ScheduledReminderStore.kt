@@ -64,7 +64,7 @@ class ScheduledReminderStore(private val context: Context) {
             ?: return "Не нашёл такое активное напоминание."
         alarmManager.cancel(pending(match.id))
         save(items.filterNot { it.id == match.id })
-        return "Отменил напоминание: «${match.text}»."
+        return "Отменил ${if (match.kind == "alarm") "будильник" else "напоминание"}: «${match.text}»."
     }
 
     fun handleCommand(raw: String): String? {
@@ -75,7 +75,7 @@ class ScheduledReminderStore(private val context: Context) {
             if (items.isEmpty()) return "Активных напоминаний нет."
             return items.joinToString("\n") { r ->
                 val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.triggerAt))
-                "• $time: ${r.text}" + if (r.repeatDays == 1) " (каждый день)" else if (r.repeatDays == 7) " (каждую неделю)" else ""
+                "• ${if (r.kind == "alarm") "Будильник" else "Напоминание"} $time: ${r.text}" + if (r.repeatDays == 1) " (каждый день)" else if (r.repeatDays == 7) " (каждую неделю)" else ""
             }
         }
         val alarmTomorrow = Regex("""^(?:(?:поставь|поставить|установи|установить|создай|создать)\s+)?будильник(?:\s+на)?\s+завтра\s+в\s+(\d{1,2})(?::(\d{2}))?(?:\s+(.+))?$""", RegexOption.IGNORE_CASE).find(command)
