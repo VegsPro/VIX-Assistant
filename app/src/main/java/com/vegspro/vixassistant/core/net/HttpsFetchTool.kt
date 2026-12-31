@@ -44,6 +44,19 @@ class HttpsFetchTool : AssistantTool {
                 }
                 ToolResult(true, results.joinToString("\n\n").ifBlank { strip(html).take(9000) })
             }
+            "currency" -> {
+                val from = req.optString("from", "EUR").uppercase(java.util.Locale.ROOT)
+                val to = req.getString("to").uppercase(java.util.Locale.ROOT)
+                val amount = req.optDouble("amount", 1.0)
+                require(from.matches(Regex("[A-Z]{3}")) && to.matches(Regex("[A-Z]{3}"))) { "Укажи валюты трёхбуквенными кодами, например EUR и USD." }
+                require(amount.isFinite() && amount > 0.0 && amount <= 1_000_000_000.0) { "Сумма должна быть больше нуля и не превышать миллиард." }
+                val endpoint = URL("https://api.frankfurter.app/latest?from=$from&to=$to")
+                val data = JSONObject(fetch(endpoint))
+                val rate = data.getJSONObject("rates").getDouble(to)
+                val converted = amount * rate
+                val date = data.optString("date", "дата не указана")
+                ToolResult(true, String.format(java.util.Locale.US, "%.2f %s = %.2f %s (курс на %s).", amount, from, converted, to, date))
+            }
             "weather" -> {
                 val location = req.getString("location").trim()
                 require(location.isNotBlank() && location.length <= 120)
@@ -97,7 +110,7 @@ class HttpsFetchTool : AssistantTool {
                 } else body
                 ToolResult(true, "URL: $raw\nТип: $lastContentType\nТекст страницы:\n" + readable.take(22000))
             }
-            else -> ToolResult(false, "Используй operation=search с query или operation=open с url.")
+            else -> ToolResult(false, "Используй operation=search с query, operation=open с url, operation=weather с location или operation=currency с from, to и amount.")
         }
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось открыть веб-страницу.") }
 
