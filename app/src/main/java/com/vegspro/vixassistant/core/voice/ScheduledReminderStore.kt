@@ -17,7 +17,7 @@ import java.util.Locale
 
 /** Persistent, OS-scheduled one-shot reminders. Alarms are restored after device reboot. */
 class ScheduledReminderStore(private val context: Context) {
-    data class Reminder(val id: Long, val text: String, val triggerAt: Long)
+    data class Reminder(val id: Long, val text: String, val triggerAt: Long, val repeatDays: Int = 0)
 
     private val prefs = context.getSharedPreferences("vix_scheduled_reminders", Context.MODE_PRIVATE)
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -29,7 +29,7 @@ class ScheduledReminderStore(private val context: Context) {
             val text = o.optString("text").trim()
             val id = o.optLong("id")
             val at = o.optLong("triggerAt")
-            if (text.isBlank() || id <= 0L || at <= 0L) null else Reminder(id, text, at)
+            if (text.isBlank() || id <= 0L || at <= 0L) null else Reminder(id, text, at, o.optInt("repeatDays", 0).coerceIn(0, 7))
         }
     }.getOrDefault(emptyList())
 
@@ -63,7 +63,7 @@ class ScheduledReminderStore(private val context: Context) {
             if (items.isEmpty()) return "Активных напоминаний нет."
             return items.joinToString("\n") { r ->
                 val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.triggerAt))
-                "• $time: ${r.text}"
+                "• $time: ${r.text}" + if (r.repeatDays == 1) " (каждый день)" else if (r.repeatDays == 7) " (каждую неделю)" else ""
             }
         }
         val cancel = Regex("""^(?:отмени|удали) напоминание(?: на)? (.+)$""", RegexOption.IGNORE_CASE).find(command)
@@ -88,6 +88,23 @@ class ScheduledReminderStore(private val context: Context) {
                 set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }
             return add(tomorrow.groupValues[3], cal.timeInMillis)
+        }
+        val recurring = Regex("""^(?:напоминай|напомни|поставь напоминание)(?: мне)?\s+(?:каждый день|ежедневно|каждую неделю)\s+в\s+(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (recurring != null) {
+            val hour = recurring.groupValues[1].toIntOrNull() ?: return null
+            val minute = recurring.groupValues[2].toIntOrNull() ?: return null
+            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время в формате часы:минуты."
+            val weekly = lower.contains("каждую неделю")
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, if (weekly) 7 else 1)
+            }
+            val reminder = Reminder(System.currentTimeMillis(), recurring.groupValues[3].trim().take(240), cal.timeInMillis, if (weekly) 7 else 1)
+            if (reminder.text.isBlank()) return "Скажи, о чём напоминать."
+            save(all() + reminder)
+            schedule(reminder)
+            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(reminder.triggerAt))
+            return "Поставил повторяющееся напоминание на $time: «${reminder.text}». " + if (weekly) "Буду повторять каждую неделю." else "Буду повторять каждый день."
         }
         val at = Regex("""^(?:напомни|поставь напоминание)(?: мне)?\s+(?:в\s+)?(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (at != null) {
@@ -129,7 +146,18 @@ class ScheduledReminderStore(private val context: Context) {
             .apply { if (launch != null) setContentIntent(PendingIntent.getActivity(context, id.toInt(), launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) }
             .build()
         manager.notify(id.toInt(), notification)
-        save(all().filterNot { it.id == id })
+        if (reminder.repeatDays > 0) {
+            val next = Calendar.getInstance().apply {
+                timeInMillis = reminder.triggerAt
+                add(Calendar.DAY_OF_YEAR, reminder.repeatDays)
+                while (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, reminder.repeatDays)
+            }.timeInMillis
+            val repeated = reminder.copy(triggerAt = next)
+            save(all().map { if (it.id == id) repeated else it })
+            schedule(repeated)
+        } else {
+            save(all().filterNot { it.id == id })
+        }
     }
 
     private fun schedule(reminder: Reminder) {
@@ -142,7 +170,7 @@ class ScheduledReminderStore(private val context: Context) {
 
     private fun save(items: List<Reminder>) {
         val array = JSONArray()
-        items.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("triggerAt", it.triggerAt)) }
+        items.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("triggerAt", it.triggerAt).put("repeatDays", it.repeatDays)) }
         prefs.edit().putString("items", array.toString()).apply()
     }
 
