@@ -103,6 +103,15 @@ class WakeWordService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_RELEASE_MIC) {
+            // Stop every background capture path before acknowledging ownership transfer.
+            handler.removeCallbacksAndMessages(null)
+            stopCurrentListening()
+            listening = false
+            sendBroadcast(Intent(ACTION_MIC_RELEASED).setPackage(packageName))
+            updateNotification("Микрофон передан активному диалогу VIX")
+            return START_STICKY
+        }
         if (intent?.action == ACTION_ACK_WAKE) {
             pendingWakeIntent = null
             updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
@@ -572,6 +581,8 @@ class WakeWordService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
+        const val ACTION_RELEASE_MIC = "com.vegspro.vixassistant.action.RELEASE_WAKE_MIC"
+        const val ACTION_MIC_RELEASED = "com.vegspro.vixassistant.action.WAKE_MIC_RELEASED"
         const val ACTION_ACK_WAKE = "com.vegspro.vixassistant.action.ACK_WAKE"
         const val ACTION_SYNC_MODE = "com.vegspro.vixassistant.action.SYNC_WAKE_MODE"
         private const val CHANNEL_ID = "vix_wake_listener"
