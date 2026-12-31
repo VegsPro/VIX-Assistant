@@ -38,7 +38,7 @@ class AssistantEngine(
     private val observer: (AgentEvent) -> Unit = {}
 ) {
     private val memoryLibrary = MemoryLibraryStore(context)
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary)))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore, context), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
@@ -202,6 +202,34 @@ class AssistantEngine(
                     append(libraryData.take(18000))
                 }
                 val memoryContext = memoryLibrary.contextSnapshot()
+                val summary = runCatching {
+                    modelPlanner.plan(
+                        summaryRequest, configuration, emptyList(), memoryContext,
+                        assistantSettings.assistantName, assistantSettings.profanityEnabled,
+                        onModelReply, assistantSettings.userName, assistantSettings.customContext,
+                        assistantSettings.weatherLocation, agentMode, voiceRequest
+                    ).assistantReply
+                }.getOrNull()
+                if (!summary.isNullOrBlank()) return rememberAnswer(summary)
+            }
+        }
+        val notificationData = executedActions.zip(results)
+            .filter { (action, result) -> action.toolId == "android.notifications" && result.success }
+            .joinToString("\n\n") { (_, result) -> result.message }
+        if (notificationData.isNotBlank()) {
+            val configuration = modelConfig.load()
+            if (configuration != null) {
+                val summaryRequest = buildString {
+                    append("Перескажи пользователю последние уведомления естественным коротким языком. ")
+                    append("Сгруппируй связанные сообщения, выдели главное и важные действия. ")
+                    append("Не читай технические идентификаторы, JSON, имена пакетов или системные поля. ")
+                    append("Не додумывай содержимое, не более трёх уведомлений. ")
+                    append("Запрос пользователя: ").append(request).append("\\n\\n")
+                    append("Данные уведомлений за последнюю минуту:\\n").append(notificationData.take(9000))
+                }
+                val memoryContext = if (assistantSettings.memoryEnabled) memory.read()
+                    .takeLast(assistantSettings.contextMessages)
+                    .joinToString("\\n") { "${it.role}: ${it.text}" } else ""
                 val summary = runCatching {
                     modelPlanner.plan(
                         summaryRequest, configuration, emptyList(), memoryContext,
