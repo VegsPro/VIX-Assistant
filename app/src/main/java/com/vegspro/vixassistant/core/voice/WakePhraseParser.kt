@@ -15,6 +15,16 @@ object WakePhraseParser {
     fun isAddressedToVex(utterance: String, assistantName: String = "Викс"): Boolean =
         addressRegex(assistantName).containsMatchIn(clean(utterance))
 
+    fun isSilenceCommand(value: String): Boolean {
+        val normalized = normalizeForMatch(value)
+        return normalized in setOf(
+            "стоп", "стоп все", "стоп все хватит", "цыц", "тише", "замолчи", "замолкни",
+            "хватит", "все хватит", "достаточно", "остановись", "отключись", "выключись",
+            "не слушай", "прекрати слушать", "перестань слушать", "помолчи", "молчи",
+            "заткнись", "тихо"
+        )
+    }
+
     fun normalizeForMatch(value: String): String = clean(value)
         .lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
@@ -27,9 +37,9 @@ object WakePhraseParser {
 
     private fun addressRegex(name: String): Regex {
         val configured = name.trim().ifBlank { "Викс" }
+        // VIX remains a permanent wake alias even when the user chooses another custom name.
         val vixAliases = listOf("Викс", "Векс", "Фикс", "Фекс", "Vix", "Vex", "Викс ассистент", "Векс ассистент")
-        val useVixAliases = vixAliases.any { normalizeForMatch(it) == normalizeForMatch(configured) }
-        val aliases = ((if (useVixAliases) vixAliases else emptyList()) + configured)
+        val aliases = (vixAliases + configured)
             .map { clean(it) }
             .filter { it.isNotBlank() }
             .distinctBy { it.lowercase(Locale.ROOT) }
