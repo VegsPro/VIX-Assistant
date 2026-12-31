@@ -23,7 +23,7 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
             VixNotificationListenerService.instanceOrNull()?.activeNotificationsSnapshot().orEmpty()
         } else {
             store.read().asSequence()
-                .filter { it.postedAt in (now - 120_000L)..now }
+                .filter { it.postedAt in (now - request.optLong("window_ms", 120_000L).coerceIn(1_000L, 600_000L))..now }
                 .sortedByDescending { it.postedAt }
                 .take(request.optInt("limit", 3).coerceIn(1, 3))
                 .toList()
