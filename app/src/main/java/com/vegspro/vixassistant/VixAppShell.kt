@@ -688,7 +688,7 @@ fun AssistantHome(
                             "Глобальные" -> {
                                 SectionHeader(title = "Общие настройки")
                                 Text("Оформление приложения, системные уведомления и управление сохранёнными данными.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Библиотека памяти", "Приватность", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
+                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { openSettingsPage(label) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)

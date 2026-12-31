@@ -19,8 +19,32 @@ class MemoryLibraryStore(context: Context) {
 
     init {
         seedStarterDocuments()
+        migrateLegacyNumberedDocument()
         seedDefaultRules()
         refreshIndex()
+    }
+
+    /**
+     * Preserve the old opaque 48900.md file while keeping technical UI notes
+     * out of the user's everyday profile. Never delete or overwrite it.
+     */
+    private fun migrateLegacyNumberedDocument() {
+        val candidates = root.walkTopDown().filter { it.isFile && it.name == "48900.md" }.toList()
+        if (candidates.size != 1) return
+        val source = candidates.single()
+        if (source.length() > MAX_FILE_BYTES) return
+        val body = runCatching { source.readText(Charsets.UTF_8) }.getOrNull() ?: return
+        val looksLikeUiGuidance = Regex(
+            "(?i)(jetpack\\s*compose|android\\s*ui|compose\\s*ui|генерац.{0,30}(ui|интерфейс)|интерфейс.{0,30}(код|генерац)|ui.{0,20}(компонент|шаблон|правил)|kotlin.{0,30}ui)"
+        ).containsMatchIn(body)
+        val destination = if (looksLikeUiGuidance) {
+            File(root, "Разработка/dev_ui_rules.md")
+        } else {
+            File(root, "Неразобранное/48900.md")
+        }
+        if (destination.exists()) return
+        destination.parentFile?.mkdirs()
+        source.renameTo(destination)
     }
 
     private fun seedDefaultRules() {
