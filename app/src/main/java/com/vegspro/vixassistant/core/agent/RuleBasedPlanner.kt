@@ -95,6 +95,7 @@ class RuleBasedPlanner {
                 normalized.startsWith("позвони ") || normalized.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("построй маршрут до ") || normalized.startsWith("проложи маршрут до ") || normalized.startsWith("найди адрес ") || normalized.startsWith("навигация до ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("добавь в календарь ") || normalized.startsWith("создай событие ") || normalized.startsWith("запиши в календарь ") -> ActionCategory.CREATE_OR_EDIT_LOCAL
+                normalized.contains("батареи") || normalized == "батарея" -> ActionCategory.READ_LOCAL_DATA
                 openVerb -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 else -> ActionCategory.REVERSIBLE_SETTING
             }
