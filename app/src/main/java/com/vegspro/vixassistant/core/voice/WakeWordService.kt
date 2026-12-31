@@ -25,6 +25,9 @@ import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import org.json.JSONObject
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
+import com.vegspro.vixassistant.core.voice.kws.WakeWordEngine
+import com.vegspro.vixassistant.core.voice.kws.AudioCapture
+import com.vegspro.vixassistant.core.voice.kws.DetectionLogic
 
 /**
  * User-enabled microphone foreground service. It follows the selected local
@@ -43,6 +46,11 @@ class WakeWordService : Service() {
     private var systemRecognizer: SpeechRecognizer? = null
     private var useSystemRussian = false
     private var pendingWakeIntent: PendingIntent? = null
+    private var usingKeywordModel = false
+    private var keywordCapture: AudioCapture? = null
+    private var keywordEngine: WakeWordEngine? = null
+    private var keywordThread: Thread? = null
+    private val keywordDetection = DetectionLogic()
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
 
     override fun onCreate() {
@@ -113,7 +121,69 @@ class WakeWordService : Service() {
     private fun startListening() {
         if (listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         listening = true
+        val settings = WakeListenerSettings(this)
+        if (!awaitingFollowUpCommand && settings.preferKeywordModel) {
+            val store = WakeModelStore(this)
+            val samePhrase = WakePhraseParser.normalizeForMatch(settings.wakePhrase) == WakePhraseParser.normalizeForMatch(store.installedKeyword())
+            if (store.isInstalled() && samePhrase) { startKeywordListening(store); return }
+        }
         if (useSystemRussian) startSystemListening() else localSpeechEngine?.startListening()
+    }
+
+    private fun startKeywordListening(store: WakeModelStore) {
+        try {
+            stopKeywordListening()
+            val engine = WakeWordEngine(this, store.directory)
+            if (!engine.isLoaded) { engine.close(); listening = false; updateNotification("Модель пробуждения не загрузилась: " + (engine.errorMessage ?: "проверь архив")); handler.postDelayed({ startListening() }, 3000); return }
+            keywordEngine = engine
+            keywordDetection.reset()
+            val capture = AudioCapture()
+            capture.setListener { message -> handler.post { updateNotification(message); stopKeywordListening(); listening = false; if (!stopped) handler.postDelayed({ startListening() }, 2500) } }
+            keywordCapture = capture
+            usingKeywordModel = true
+            updateNotification("Ожидаю фразу «" + store.installedKeyword() + "» • локальная модель")
+            capture.start()
+            val worker = Thread({
+                while (!Thread.currentThread().isInterrupted && usingKeywordModel && !stopped) {
+                    try {
+                        val activeCapture = keywordCapture ?: break
+                        val activeEngine = keywordEngine ?: break
+                        val required = activeEngine.audioSamplesNeeded
+                        val pos = activeCapture.getRingPos()
+                        if (pos >= required) {
+                            val result = activeEngine.process(activeCapture.readChunk(pos, required))
+                            if (result != null) {
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                keywordDetection.record(result.probability, result.wakeWord, activeCapture.latestRms, now)
+                                val triggered = keywordDetection.evaluate(result.wakeWord, result.probability, activeCapture.latestRms, 0.55f, result.recommendedConsFrames, 0, now)
+                                if (triggered != null) { handler.post { onKeywordWakeDetected(triggered) }; break }
+                            }
+                        }
+                        Thread.sleep(120)
+                    } catch (_: InterruptedException) { break }
+                    catch (error: Exception) { handler.post { updateNotification("Ошибка модели пробуждения: " + (error.message ?: "ошибка")); stopKeywordListening(); listening = false; if (!stopped) handler.postDelayed({ startListening() }, 3000) }; break }
+                }
+            }, "VIX-KeywordSpotting")
+            keywordThread = worker
+            worker.start()
+        } catch (error: Exception) { listening = false; stopKeywordListening(); updateNotification("Не удалось запустить модель пробуждения: " + (error.message ?: "ошибка")); if (!stopped) handler.postDelayed({ startListening() }, 3000) }
+    }
+
+    private fun onKeywordWakeDetected(word: String) {
+        if (stopped || !usingKeywordModel) return
+        listening = false
+        stopKeywordListening()
+        awaitingFollowUpCommand = true
+        followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+        updateNotification("Услышал фразу «" + word + "». Слушаю команду…")
+        speakAndResume(WakeListenerSettings(this).wakeResponse)
+    }
+
+    private fun stopKeywordListening() {
+        usingKeywordModel = false
+        keywordThread?.interrupt(); keywordThread = null
+        keywordCapture?.stop(); keywordCapture = null
+        keywordEngine?.close(); keywordEngine = null
     }
 
     private fun initializeSystemRecognizer() {
@@ -174,7 +244,8 @@ class WakeWordService : Service() {
     }
 
     private fun stopCurrentListening() {
-        if (useSystemRussian) runCatching { systemRecognizer?.cancel() }
+        if (usingKeywordModel) stopKeywordListening()
+        else if (useSystemRussian) runCatching { systemRecognizer?.cancel() }
         else localSpeechEngine?.stopListening()
     }
 
@@ -203,7 +274,7 @@ class WakeWordService : Service() {
             return true
         }
 
-        val configuredName = AssistantPreferencesStore(this).assistantName
+        val configuredName = WakeListenerSettings(this).wakePhrase
         if (!WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
             awaitingFollowUpCommand = false
             return false
@@ -212,7 +283,7 @@ class WakeWordService : Service() {
         if (command.isNullOrBlank()) {
             awaitingFollowUpCommand = true
             followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-            speakAndResume("Да, слушаю.")
+            speakAndResume(WakeListenerSettings(this).wakeResponse)
             return true
         }
         awaitingFollowUpCommand = false
@@ -356,6 +427,7 @@ class WakeWordService : Service() {
     override fun onDestroy() {
         stopped = true
         handler.removeCallbacksAndMessages(null)
+        stopKeywordListening()
         localSpeechEngine?.close()
         localSpeechEngine = null
         systemRecognizer?.destroy()
