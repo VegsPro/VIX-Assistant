@@ -153,7 +153,12 @@ class AssistantEngine(
                 finalReply = "Шаги выполнены, но модель больше недоступна для продолжения планирования."
                 break
             }
+            val continuationNow = java.time.ZonedDateTime.now()
+            val continuationDateTimeContext = "ТЕКУЩАЯ ДАТА И ВРЕМЯ УСТРОЙСТВА: " +
+                continuationNow.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm:ss z", java.util.Locale("ru"))) +
+                ". Используй это значение для слов «сегодня», «завтра», дней недели и относительных дат. Не подменяй дату временем и не угадывай её."
             val refreshedContext = listOf(
+                continuationDateTimeContext,
                 if (assistantSettings.memoryEnabled) memory.read().takeLast(assistantSettings.contextMessages)
                     .joinToString("\n") { "${it.role}: ${it.text}" } else "",
                 memoryLibrary.contextSnapshot(),
