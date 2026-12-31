@@ -256,6 +256,14 @@ class AssistantEngine(
         val notificationData = executedActions.zip(results)
             .filter { (action, result) -> action.toolId == "android.notifications" && result.success }
             .joinToString("\n\n") { (_, result) -> result.message }
+        val notificationDismissAction = executedActions.indexOfFirst { action ->
+            action.toolId == "android.notifications" &&
+                runCatching { org.json.JSONObject(action.input).optString("operation") == "dismiss_all" }.getOrDefault(false)
+        }
+        if (notificationDismissAction >= 0) {
+            val result = results.getOrNull(notificationDismissAction)
+            return rememberAnswer(result?.message ?: "Не удалось проверить результат очистки шторки уведомлений.")
+        }
         if (notificationData.isNotBlank()) {
             val configuration = modelConfig.load()
             if (configuration != null) {
