@@ -93,6 +93,7 @@ class RuleBasedPlanner {
                 normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") || normalized.startsWith("отправь смс ") || normalized.startsWith("напиши смс ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
                 normalized.startsWith("позвони ") || normalized.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("построй маршрут до ") || normalized.startsWith("проложи маршрут до ") || normalized.startsWith("найди адрес ") || normalized.startsWith("навигация до ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
+                normalized.startsWith("добавь в календарь ") || normalized.startsWith("создай событие ") || normalized.startsWith("запиши в календарь ") -> ActionCategory.CREATE_OR_EDIT_LOCAL
                 openVerb -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 else -> ActionCategory.REVERSIBLE_SETTING
             }
