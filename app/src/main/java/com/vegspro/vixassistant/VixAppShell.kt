@@ -218,10 +218,7 @@ fun AssistantHome(
     }
     LaunchedEffect(Unit) {
         prefs.edit().putString("theme", "dark").apply()
-        if (!wakeModelStore.isInstalled() && !prefs.getBoolean("wake_model_prompt_seen", false)) {
-            showWakeModelPrompt = true
-            prefs.edit().putBoolean("wake_model_prompt_seen", true).apply()
-        }
+        if (!wakeModelStore.isInstalled()) showWakeModelPrompt = true
     }
     LaunchedEffect(page, settingsPage) {
         if (page == "settings" && settingsPage == "Параметры ассистента") {
@@ -1314,8 +1311,8 @@ fun AssistantHome(
                      wakeModelBusy = true
                      wakeModelStatus = "Подготовка загрузки…"
                      wakeModelStore.downloadDefault(
-                         onStatus = { value -> context.mainExecutor.execute { wakeModelStatus = value } },
-                         onDone = { success, message -> context.mainExecutor.execute {
+                         onStatus = { value -> ContextCompat.getMainExecutor(context).execute { wakeModelStatus = value } },
+                         onDone = { success, message -> ContextCompat.getMainExecutor(context).execute {
                              wakeModelBusy = false
                              wakeModelStatus = message
                              wakeModelInstalled = success && wakeModelStore.isInstalled()

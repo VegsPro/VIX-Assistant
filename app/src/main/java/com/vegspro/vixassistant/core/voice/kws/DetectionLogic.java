@@ -15,7 +15,7 @@ import java.util.Locale;
  *       post: minRms[tail 300ms] < preMin * 2.0  → went quiet after
  *       No absolute thresholds. Adapts to any phone/speaker/room.
  */
-class DetectionLogic {
+public class DetectionLogic {
 
     private static final String TAG = "Voicute.Detect";
 
@@ -79,7 +79,7 @@ class DetectionLogic {
 
     // ---------- public ----------
 
-    void record(float prob, String word, float rms, long now) {
+    public void record(float prob, String word, float rms, long now) {
         pHist[hi] = prob;
         tHist[hi] = now;
         hi = (hi + 1) % HIST;
@@ -89,7 +89,7 @@ class DetectionLogic {
         ri = (ri + 1) % RMS_HIST;
     }
 
-    String evaluate(String word, float prob, float rms, float thr, int baseCons, int extra, long now) {
+    public String evaluate(String word, float prob, float rms, float thr, int baseCons, int extra, long now) {
         if (baseCons > 0) modelCons = baseCons;
         baseCons = modelCons;
         int need = Math.max(modelCons, extra);
@@ -228,7 +228,7 @@ class DetectionLogic {
         return null;
     }
 
-    void reset() {
+    public void reset() {
         cons = 0; consWord = ""; consGap = 0; count = 0; lastTrig = 0; blocked = 0; bg = 0.001f;
         pendingWord = null; pendingTime = 0;
         for (int i = 0; i < HIST; i++) { pHist[i] = 0; tHist[i] = 0; }

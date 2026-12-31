@@ -18,12 +18,12 @@ object WakePhraseParser {
     fun normalizeForMatch(value: String): String = clean(value)
         .lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-        .replace(Regex("\\s+"), " ")
+        .replace(Regex("\s+"), " ")
         .trim()
 
     private fun clean(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
         .replace('ё', 'е').replace('Ё', 'Е')
-        .replace(Regex("""\\s+"""), " ").trim()
+        .replace(Regex("""\s+"""), " ").trim()
 
     private fun addressRegex(name: String): Regex {
         val configured = name.trim().ifBlank { "Викс" }
@@ -34,7 +34,7 @@ object WakePhraseParser {
             .sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
         return Regex(
-            pattern = """(?iu)^(?:эй[,!?.]?\\s+|слушай[,!?.]?\\s+)?(?:привет[,!?.]?\\s+)?(?:$aliases)(?:\\s*[,!?.:;]+\\s*|\\s+|$)"""
+            pattern = """(?iu)^(?:эй[,!?.]?\s+|слушай[,!?.]?\s+)?(?:привет[,!?.]?\s+)?(?:$aliases)(?:\s*[,!?.:;]+\s*|\s+|$)"""
         )
     }
 }
