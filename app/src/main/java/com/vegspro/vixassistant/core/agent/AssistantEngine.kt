@@ -21,6 +21,7 @@ import com.vegspro.vixassistant.core.notifications.NotificationHistoryTool
 import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
+import com.vegspro.vixassistant.core.voice.TaskStore
 
 class AssistantEngine(
     private val context: Context,
@@ -41,6 +42,7 @@ class AssistantEngine(
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
+    private val taskStore = TaskStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
@@ -52,6 +54,7 @@ class AssistantEngine(
     }
 
     private fun runInternal(request: String, allowScenarioLaunch: Boolean): String {
+        taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         if (allowScenarioLaunch) {
             scenarioStore.findLaunch(request)?.let { scenario ->
