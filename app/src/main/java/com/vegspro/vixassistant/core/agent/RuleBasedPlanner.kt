@@ -113,7 +113,8 @@ class RuleBasedPlanner {
             if (name.isNotBlank()) return workspaceAction(JSONObject().put("operation", "write").put("name", name).put("content", body), ActionCategory.CREATE_OR_EDIT_LOCAL, "Создать файл $name")
         }
 
-        val openVerb = normalized.startsWith("открой ") || normalized.startsWith("запусти ") ||
+        val openVerb = normalized.startsWith("открой ") ||
+            (normalized.startsWith("запусти ") && !normalized.startsWith("запусти секундомер")) ||
             normalized.startsWith("открывай ") || normalized.startsWith("запусти мне ")
         // Opening is intent resolution, not a string-to-command shortcut. Let the model
         // identify the target (app, system page, chat/contact, file, URL, etc.) and plan
