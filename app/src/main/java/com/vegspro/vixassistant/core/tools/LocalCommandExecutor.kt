@@ -130,17 +130,26 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun setTimer(command: String): String {
-        val minutes = Regex("""(\d+)\s*(?:минут|мин|минута|минуты)""")
-            .find(command)?.groupValues?.get(1)?.toIntOrNull()
-            ?: return "Скажи длительность, например: «Поставь таймер на 10 минут»."
-        if (minutes !in 1..1440) return "Таймер поддерживает от 1 до 1440 минут."
+        val parts = Regex("""(\d+)\s*(час(?:а|ов)?|ч|минут(?:у|ы)?|мин|секунд(?:у|ы)?|сек|с)""").findAll(command).toList()
+        if (parts.isEmpty()) return "Скажи длительность, например: «Поставь таймер на 10 минут»."
+        val seconds = parts.sumOf { match ->
+            val amount = match.groupValues[1].toLongOrNull() ?: 0L
+            val unit = match.groupValues[2]
+            val multiplier = when {
+                unit.startsWith("час") || unit == "ч" -> 3600L
+                unit.startsWith("мин") -> 60L
+                else -> 1L
+            }
+            amount * multiplier
+        }
+        if (seconds !in 1L..86400L) return "Таймер поддерживает длительность от 1 секунды до 24 часов."
         return try {
             context.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
-                .putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, "Таймер от Векс")
+                .putExtra(AlarmClock.EXTRA_LENGTH, seconds.toInt())
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "Таймер от VIX")
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открываю системный таймер на $minutes мин."
+            "Открываю системный таймер на $seconds сек."
         } catch (e: Exception) { "Не удалось открыть системный таймер." }
     }
 
