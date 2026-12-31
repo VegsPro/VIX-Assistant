@@ -18,6 +18,12 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
     override fun execute(input: String): ToolResult = runCatching {
         val request = JSONObject(input)
         val scope = request.optString("scope", "recent")
+        if (request.optString("operation") == "dismiss_all") {
+            val service = VixNotificationListenerService.instanceOrNull()
+                ?: return ToolResult(false, "Нет доступа к шторке уведомлений. Включи доступ VIX к уведомлениям в настройках Android.")
+            val dismissed = service.dismissAllActiveNotifications()
+            return ToolResult(true, if (dismissed == 0) "В шторке уже нет уведомлений." else "Убрал уведомления из шторки. Удалено: $dismissed.")
+        }
         val now = System.currentTimeMillis()
         val entries = if (scope == "active") {
             VixNotificationListenerService.instanceOrNull()?.activeNotificationsSnapshot().orEmpty()
