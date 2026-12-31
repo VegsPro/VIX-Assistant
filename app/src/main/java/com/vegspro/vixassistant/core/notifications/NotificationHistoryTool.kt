@@ -23,7 +23,7 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
             VixNotificationListenerService.instanceOrNull()?.activeNotificationsSnapshot().orEmpty()
         } else {
             store.read().asSequence()
-                .filter { it.postedAt in (now - 60_000L)..now }
+                .filter { it.postedAt in (now - 120_000L)..now }
                 .sortedByDescending { it.postedAt }
                 .take(request.optInt("limit", 3).coerceIn(1, 3))
                 .toList()
@@ -41,7 +41,7 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
                 if (entry.text.length > 360) append("…")
             }
         }
-        val empty = if (scope == "active") "Сейчас в шторке нет доступных уведомлений." else "За последнюю минуту новых уведомлений нет."
+        val empty = if (scope == "active") "Сейчас в шторке нет доступных уведомлений." else "За последние две минуты новых уведомлений нет."
         ToolResult(true, if (output.isBlank()) empty else "Найдено уведомлений: ${entries.size}.\n\n$output")
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось прочитать уведомления.") }
 
