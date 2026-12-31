@@ -169,7 +169,7 @@ class LocalSpeechEngine(
                 useNnapi = false,
                 sttModel = selectedSttModel,
                 sttBackend = selectedBackend,
-                language = if (selectedSttModel == SttModel.NEMOTRON_MULTILINGUAL) "ru" else "auto",
+                language = when (selectedSttModel) {\n                    SttModel.NEMOTRON_MULTILINGUAL -> "ru"\n                    SttModel.CANARY -> "en"\n                    else -> "auto"\n                },
                 ttsModel = TtsModel.POCKET,
                 pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
                 emitPartialTranscriptions = true,
