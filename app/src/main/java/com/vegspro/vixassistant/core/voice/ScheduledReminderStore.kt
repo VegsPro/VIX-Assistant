@@ -68,6 +68,23 @@ class ScheduledReminderStore(private val context: Context) {
         }
         val cancel = Regex("""^(?:отмени|удали) напоминание(?: на)? (.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (cancel != null) return cancel(cancel.groupValues[1])
+        val recurring = Regex("""^(?:напоминай|напомни|поставь напоминание)(?: мне)?\s+(?:каждый день|ежедневно|каждую неделю)\s+в\s+(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (recurring != null) {
+            val hour = recurring.groupValues[1].toIntOrNull() ?: return null
+            val minute = recurring.groupValues[2].toIntOrNull() ?: return null
+            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время в формате часы:минуты."
+            val weekly = lower.contains("каждую неделю")
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, if (weekly) 7 else 1)
+            }
+            val reminder = Reminder(System.currentTimeMillis(), recurring.groupValues[3].trim().take(240), cal.timeInMillis, if (weekly) 7 else 1)
+            if (reminder.text.isBlank()) return "Скажи, о чём напоминать."
+            save(all() + reminder)
+            schedule(reminder)
+            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(reminder.triggerAt))
+            return "Поставил повторяющееся напоминание на $time: «${reminder.text}». " + if (weekly) "Буду повторять каждую неделю." else "Буду повторять каждый день."
+        }
         val prefix = Regex("""^(?:напомни|поставь напоминание|создай напоминание)(?: мне)?(?:\s+через\s+(\d+)\s*(минут(?:у|ы)?|мин|час(?:а|ов)?|ч))?\s*(?:о том, что|что|про)?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (prefix != null) {
             val amount = prefix.groupValues[1].toLongOrNull()
@@ -88,23 +105,6 @@ class ScheduledReminderStore(private val context: Context) {
                 set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }
             return add(tomorrow.groupValues[3], cal.timeInMillis)
-        }
-        val recurring = Regex("""^(?:напоминай|напомни|поставь напоминание)(?: мне)?\s+(?:каждый день|ежедневно|каждую неделю)\s+в\s+(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
-        if (recurring != null) {
-            val hour = recurring.groupValues[1].toIntOrNull() ?: return null
-            val minute = recurring.groupValues[2].toIntOrNull() ?: return null
-            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время в формате часы:минуты."
-            val weekly = lower.contains("каждую неделю")
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, if (weekly) 7 else 1)
-            }
-            val reminder = Reminder(System.currentTimeMillis(), recurring.groupValues[3].trim().take(240), cal.timeInMillis, if (weekly) 7 else 1)
-            if (reminder.text.isBlank()) return "Скажи, о чём напоминать."
-            save(all() + reminder)
-            schedule(reminder)
-            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(reminder.triggerAt))
-            return "Поставил повторяющееся напоминание на $time: «${reminder.text}». " + if (weekly) "Буду повторять каждую неделю." else "Буду повторять каждый день."
         }
         val at = Regex("""^(?:напомни|поставь напоминание)(?: мне)?\s+(?:в\s+)?(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (at != null) {
