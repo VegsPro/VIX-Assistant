@@ -206,7 +206,14 @@ fun AssistantHome(
             wakeModelInstalled = true
             wakePhrase = keyword
             wakeSettings.wakePhrase = keyword
-            wakeModelStatus = "Установлена модель: " + keyword + ". Фраза пробуждения автоматически настроена под неё."
+            wakeMode = WakeListenerSettings.MODE_FAST
+            wakeSettings.wakeMode = wakeMode
+            wakeSettings.preferKeywordModel = true
+            if (wakeSettings.enabled && wakeSettings.backgroundAllowed) runCatching {
+                context.stopService(Intent(context, WakeWordService::class.java))
+                context.startForegroundService(Intent(context, WakeWordService::class.java))
+            }
+            wakeModelStatus = "Установлена модель: " + keyword + ". Включён быстрый KWS и настроена фраза пробуждения."
         }.onFailure { wakeModelStatus = it.message ?: "Не удалось импортировать модель." }
     }
     var selectedSttModelName by remember(initialSttModel) { mutableStateOf(initialSttModel) }
@@ -1578,7 +1585,14 @@ fun AssistantHome(
                                  val keyword = wakeModelStore.installedKeyword()
                                  wakePhrase = keyword
                                  wakeSettings.wakePhrase = keyword
-                                 wakeModelStatus = "Модель установлена. Фраза пробуждения настроена: «$keyword»."
+                                 wakeMode = WakeListenerSettings.MODE_FAST
+                                 wakeSettings.wakeMode = wakeMode
+                                 wakeSettings.preferKeywordModel = true
+                                 if (wakeSettings.enabled && wakeSettings.backgroundAllowed) runCatching {
+                                     context.stopService(Intent(context, WakeWordService::class.java))
+                                     context.startForegroundService(Intent(context, WakeWordService::class.java))
+                                 }
+                                 wakeModelStatus = "Модель установлена. Включён быстрый KWS, фраза пробуждения: «$keyword»."
                              } else {
                                  wakeModelStatus = message
                              }
