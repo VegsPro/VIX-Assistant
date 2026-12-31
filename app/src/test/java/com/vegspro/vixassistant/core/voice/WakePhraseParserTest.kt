@@ -49,7 +49,7 @@ class WakePhraseParserTest {
     }
 
     @Test fun recognizesQuietCommandsAndRejectsOrdinaryCommands() {
-        listOf("Стоп", "Цыц", "Замолчи", "Хватит", "Тише", "Прекрати слушать", "Отключись").forEach {
+        listOf("Стоп", "Цыц", "Замолчи", "Хватит", "Тише", "Прекрати слушать", "Отключись", "Stop", "Quiet").forEach {
             org.junit.Assert.assertTrue("$it should activate quiet mode", WakePhraseParser.isSilenceCommand(it))
         }
         org.junit.Assert.assertFalse(WakePhraseParser.isSilenceCommand("Открой Telegram"))
