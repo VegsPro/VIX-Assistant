@@ -171,8 +171,8 @@ fun AssistantHome(
     var scenarioNameDraft by remember { mutableStateOf("") }
     var scenarioStepsDraft by remember { mutableStateOf(listOf("")) }
     var selectedScenarioName by remember { mutableStateOf<String?>(null) }
-    var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", AssistantPreferencesStore.DEFAULT_PERSONALITY) ?: AssistantPreferencesStore.DEFAULT_PERSONALITY) }
-    var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "") ?: "") }
+    var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", AssistantPreferencesStore.DEFAULT_PERSONALITY)?.takeIf { it.isNotBlank() } ?: AssistantPreferencesStore.DEFAULT_PERSONALITY) }
+    var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "Омск") ?: "Омск") }
     var backgroundAllowed by remember { mutableStateOf(context.getSharedPreferences("vix_wake_settings", 0).getBoolean("background_allowed", false)) }
     var selectedSttModelName by remember(initialSttModel) { mutableStateOf(initialSttModel) }
     val selectedSttModel = remember(selectedSttModelName) { runCatching { SttModel.valueOf(selectedSttModelName) }.getOrDefault(SttModel.PARAKEET_EOU) }
@@ -999,7 +999,7 @@ fun AssistantHome(
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
                                     label = { Text("Город или район") },
-                                    placeholder = { Text("Например, Eygelshoven") }
+                                    placeholder = { Text("Омск") }
                                 )
                                 Text("Если место не задано, VIX сначала спросит его. Названное место сохраняется для следующих запросов.", color = muted, fontSize = 10.sp)
                                 Text("Опиши, как VIX должен общаться, что учитывать и какой стиль держать. Например: «Ты мой злой друг, общайся максимально агрессивно, используй мат». Это постоянная инструкция для модели.", color = muted, fontSize = 11.sp)
