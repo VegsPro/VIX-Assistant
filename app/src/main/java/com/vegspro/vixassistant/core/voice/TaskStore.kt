@@ -98,7 +98,7 @@ class TaskStore(private val context: Context) {
         val add = Regex("""^(?:запиши|добавь|создай|поставь)\s+(?:мне\s+)?задач[ауи]?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (add != null) return add(add.groupValues[1])
         if (lower in listOf("запиши задачу", "добавь задачу", "создай задачу")) return "Какую задачу записать?"
-        val completeMatch = Regex("""^(?:зачеркни|отметь|выполни|закрой)\s+(?:задачу\s+)?(.+?)(?:\s+как выполненную)?$""", RegexOption.IGNORE_CASE).find(command)
+        val completeMatch = Regex("""^(?:зачеркни|отметь|выполни|закрой)\s+(?:задачу\s+)?(.+?)(?:\s+(?:как\s+)?выполненн\w*)?$""", RegexOption.IGNORE_CASE).find(command)
         if (completeMatch != null && (lower.startsWith("зачеркни ") || lower.startsWith("отметь задачу ") || lower.startsWith("выполни задачу ") || lower.startsWith("закрой задачу "))) return complete(completeMatch.groupValues[1])
         val delete = Regex("""^(?:удали|убери)\s+задачу\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (delete != null) return delete(delete.groupValues[1])
