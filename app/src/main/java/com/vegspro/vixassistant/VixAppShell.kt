@@ -1683,16 +1683,25 @@ fun AssistantHome(
                              wakeModelInstalled = success && wakeModelStore.isInstalled()
                              if (wakeModelInstalled) {
                                  val keyword = wakeModelStore.installedKeyword()
-                                 wakePhrase = keyword
-                                 wakeSettings.wakePhrase = keyword
-                                 wakeMode = WakeListenerSettings.MODE_FAST
-                                 wakeSettings.wakeMode = wakeMode
-                                 wakeSettings.preferKeywordModel = true
+                                 val matchesConfiguredPhrase = WakePhraseParser.normalizeForMatch(wakePhrase) ==
+                                     WakePhraseParser.normalizeForMatch(keyword)
+                                 // Keep the user's wake phrase when installing a demo model.
+                                 // Only a custom imported bundle may replace that phrase.
+                                 if (matchesConfiguredPhrase) {
+                                     wakeMode = WakeListenerSettings.MODE_FAST
+                                     wakeSettings.wakeMode = wakeMode
+                                     wakeSettings.preferKeywordModel = true
+                                     wakeModelStatus = "Модель установлена и совпадает с твоей фразой «$wakePhrase». Включён быстрый KWS."
+                                 } else {
+                                     wakeMode = WakeListenerSettings.MODE_PRECISE
+                                     wakeSettings.wakeMode = wakeMode
+                                     wakeSettings.preferKeywordModel = false
+                                     wakeModelStatus = "Демо-модель распознаёт «$keyword», а у тебя выбрано «$wakePhrase». Я сохранил твою фразу и включил STT. Для быстрого KWS нужна модель, обученная именно на «$wakePhrase»."
+                                 }
                                  if (wakeSettings.enabled && wakeSettings.backgroundAllowed) runCatching {
                                      context.stopService(Intent(context, WakeWordService::class.java))
                                      context.startForegroundService(Intent(context, WakeWordService::class.java))
                                  }
-                                 wakeModelStatus = "Модель установлена. Включён быстрый KWS, фраза пробуждения: «$keyword»."
                              } else {
                                  wakeModelStatus = message
                              }
