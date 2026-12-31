@@ -56,6 +56,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -127,7 +129,9 @@ fun AssistantHome(
     onAgentModeChange: (Boolean) -> Unit = {},
     agentFilePath: String? = null,
     onOpenAgentFile: (String) -> Unit = {},
-    onImportAttachment: (Uri, String) -> String? = { _, _ -> null }
+    onImportAttachment: (Uri, String) -> String? = { _, _ -> null },
+    onDismissAgentFile: () -> Unit = {},
+    onInterruptSpeech: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -150,6 +154,7 @@ fun AssistantHome(
         settingsStack = listOf("root")
     }
     var agentMode by remember { mutableStateOf(initialAgentMode) }
+    var fileSwipeOffset by remember(agentFilePath) { mutableFloatStateOf(0f) }
     var draft by remember { mutableStateOf("") }
     var pendingImageDataUrl by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
@@ -500,7 +505,7 @@ fun AssistantHome(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(
-                            Modifier.widthIn(max = 278.dp).fillMaxWidth().height(30.dp)
+                            Modifier.widthIn(max = 220.dp).fillMaxWidth().height(30.dp)
                                 .clip(RoundedCornerShape(11.dp)).background(cardSurface)
                                 .border(1.dp, accentSoftBorder, RoundedCornerShape(11.dp)).padding(2.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -570,18 +575,39 @@ fun AssistantHome(
                             exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(180))
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(15.dp))
-                                    .background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp))
-                                    .clickable { agentFilePath?.let(onOpenAgentFile) }.padding(horizontal = 12.dp, vertical = 9.dp),
+                                Modifier.fillMaxWidth().graphicsLayer { translationX = fileSwipeOffset }
+                                    .pointerInput(agentFilePath) {
+                                        detectHorizontalDragGestures(
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                fileSwipeOffset = (fileSwipeOffset + dragAmount).coerceIn(-320f, 320f)
+                                            },
+                                            onDragEnd = {
+                                                if (kotlin.math.abs(fileSwipeOffset) >= 90f) onDismissAgentFile()
+                                                else fileSwipeOffset = 0f
+                                            }
+                                        )
+                                    }
+                                    .padding(top = 8.dp).clip(RoundedCornerShape(15.dp))
+                                    .background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp)),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Icon(Icons.Default.InsertDriveFile, null, tint = accentColor, modifier = Modifier.size(19.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("Файл готов", color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(agentFilePath.orEmpty(), color = muted, fontSize = 9.sp, maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Row(
+                                    Modifier.weight(1f).clickable { agentFilePath?.let(onOpenAgentFile) }
+                                        .padding(start = 12.dp, top = 9.dp, bottom = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Icon(Icons.Default.InsertDriveFile, null, tint = accentColor, modifier = Modifier.size(19.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text("Файл готов", color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(agentFilePath.orEmpty(), color = muted, fontSize = 9.sp, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
+                                    Icon(Icons.Default.OpenInNew, null, tint = accentColor, modifier = Modifier.size(16.dp))
                                 }
-                                Icon(Icons.Default.OpenInNew, null, tint = accentColor, modifier = Modifier.size(16.dp))
+                                IconButton(onClick = onDismissAgentFile, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.Close, "Скрыть файл", tint = muted, modifier = Modifier.size(15.dp))
+                                }
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -653,6 +679,22 @@ fun AssistantHome(
                                         scaleY = orbScale + if (orbState == SiriAnimationState.SPEAKING) pulse * 0.62f else pulse
                                     }
                                 )
+                            }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = status.startsWith("Говорю") || status.contains("ElevenLabs"),
+                            enter = fadeIn(tween(130)) + androidx.compose.animation.expandVertically(tween(170)),
+                            exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(140))
+                        ) {
+                            FilledTonalButton(
+                                onClick = onInterruptSpeech,
+                                modifier = Modifier.padding(top = 4.dp).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = accentColor.copy(alpha = 0.18f), contentColor = fg)
+                            ) {
+                                Icon(Icons.Default.StopCircle, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Прервать и слушать", fontSize = 11.sp)
                             }
                         }
                         Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 420f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
