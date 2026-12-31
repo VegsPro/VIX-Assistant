@@ -163,13 +163,12 @@ class WakeWordService : Service() {
         if (settings.silenced) awaitingFollowUpCommand = false
         if (!awaitingFollowUpCommand && settings.wakeMode == WakeListenerSettings.MODE_FAST && settings.preferKeywordModel) {
             val store = WakeModelStore(this)
-            val configuredIsVix = WakePhraseParser.normalizeForMatch(settings.wakePhrase) in
-                listOf("викс", "векс", "фикс", "фекс", "vix", "vex", "викс ассистент", "векс ассистент")
             val installedMatchesConfigured = WakePhraseParser.normalizeForMatch(settings.wakePhrase) ==
                 WakePhraseParser.normalizeForMatch(store.installedKeyword())
-            // One KWS model detects one trained phrase. For custom names use STT,
-            // so both the custom name and permanent VIX alias remain available.
-            if (store.isInstalled() && configuredIsVix && installedMatchesConfigured) {
+            // Voicute bundles are trained for one exact keyword (or a declared multi-keyword pack).
+            // Use the installed model for any configured phrase that matches its metadata,
+            // not only the built-in VIX aliases. A mismatch falls back to Russian STT.
+            if (store.isInstalled() && installedMatchesConfigured) {
                 startKeywordListening(store)
                 return
             }
