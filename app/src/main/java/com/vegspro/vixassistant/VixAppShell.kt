@@ -299,13 +299,13 @@ fun AssistantHome(
                     pendingImageDataUrl = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
                     draft = "Посмотри изображение: $label"
                 } else if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml") ||
-                    label.substringAfterLast('.', "").lowercase() in setOf("py", "kt", "java", "js", "ts", "md", "txt", "csv", "sh", "yaml", "yml", "toml", "gradle", "html", "css")) {
+                    label.substringAfterLast('.', "").lowercase() in setOf("py", "kt", "java", "js", "ts", "md", "txt", "csv", "sh", "yaml", "yml", "toml", "gradle", "html", "css", "pdf", "docx")) {
                     val importedPath = onImportAttachment(uri, label)
                         ?: error("Не удалось импортировать файл в рабочую папку VIX. Проверь доступ к VIX-Worker.")
                     pendingImageDataUrl = null
                     draft = "Проанализируй прикреплённый файл $importedPath. Сначала прочитай его через android.workspace read, затем объясни содержимое и будь готов продолжить работу с этим файлом."
                 } else {
-                    error("Пока поддерживаются изображения и текстовые файлы с исходным кодом. PDF и офисные документы требуют отдельного просмотрщика.")
+                    error("Поддерживаются изображения, текст, исходный код, PDF и DOCX. Для сканированных PDF без текстового слоя пока требуется OCR.")
                 }
             }.onFailure { draft = it.message ?: "Не удалось прикрепить файл." }
         }
