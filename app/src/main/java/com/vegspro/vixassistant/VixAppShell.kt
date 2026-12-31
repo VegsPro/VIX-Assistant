@@ -545,13 +545,13 @@ fun AssistantHome(
                                     state = orbState,
                                     modifier = Modifier.size(300.dp).graphicsLayer {
                                         val pulse = when (orbState) {
-                                            SiriAnimationState.LISTENING -> 0.045f
-                                            SiriAnimationState.SPEAKING -> 0.025f
-                                            SiriAnimationState.THINKING -> 0.018f
-                                            else -> 0.008f
-                                        } * orbPulse
+                                            SiriAnimationState.LISTENING -> (0.045f * orbPulse)
+                                            SiriAnimationState.SPEAKING -> ((orbPulse - 0.5f) * 0.075f)
+                                            SiriAnimationState.THINKING -> (0.018f * orbPulse)
+                                            else -> (0.008f * orbPulse)
+                                        }
                                         scaleX = orbScale + pulse
-                                        scaleY = orbScale + pulse
+                                        scaleY = orbScale + if (orbState == SiriAnimationState.SPEAKING) pulse * 0.62f else pulse
                                     }
                                 )
                             }
