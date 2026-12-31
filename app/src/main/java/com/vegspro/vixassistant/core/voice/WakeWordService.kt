@@ -122,7 +122,7 @@ class WakeWordService : Service() {
         if (listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         listening = true
         val settings = WakeListenerSettings(this)
-        if (!awaitingFollowUpCommand && settings.preferKeywordModel) {
+        if (!awaitingFollowUpCommand && settings.wakeMode == WakeListenerSettings.MODE_FAST && settings.preferKeywordModel) {
             val store = WakeModelStore(this)
             val samePhrase = WakePhraseParser.normalizeForMatch(settings.wakePhrase) == WakePhraseParser.normalizeForMatch(store.installedKeyword())
             if (store.isInstalled() && samePhrase) { startKeywordListening(store); return }
@@ -270,7 +270,11 @@ class WakeWordService : Service() {
             if (directResult != null) {
                 showWakeNotification(phrase, directResult, true)
                 speakAndResume(directResult)
-            } else showWakeNotification(phrase)
+            } else {
+                // A follow-up utterance belongs to VIX even when it is not a direct OS command.
+                // Bring the assistant UI forward and pass the exact command to its planner.
+                openVixForFollowUp(phrase)
+            }
             return true
         }
 
@@ -340,6 +344,11 @@ class WakeWordService : Service() {
             return result.message
         }
 
+        if (lower in listOf("открой приложение", "открой себя", "открой vix", "запусти vix", "открой викс", "запусти викс")) {
+            openVixForFollowUp("Открой VIX")
+            return "Открываю VIX."
+        }
+
         val startMusic = lower in listOf("включи музыку", "запусти музыку", "начни музыку", "включи воспроизведение")
         if (startMusic) {
             val preferred = PreferredMediaAppStore(this).get()
@@ -381,6 +390,22 @@ class WakeWordService : Service() {
             return result.message + " Запомнил это приложение для музыки. Чтобы начать воспроизведение, выбери трек в самом приложении один раз."
         }
         return result.message
+    }
+
+    private fun openVixForFollowUp(command: String) {
+        awaitingFollowUpCommand = false
+        val open = Intent(this, MainActivity::class.java).apply {
+            putExtra(MainActivity.EXTRA_WAKE_UTTERANCE, command)
+            putExtra(MainActivity.EXTRA_WAKE_ALREADY_EXECUTED, false)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            startActivity(open)
+            updateNotification("Передал команду VIX: «" + command.take(90) + "»")
+        } catch (_: Exception) {
+            // Android may block background activity launches. The notification remains a user-approved fallback.
+            showWakeNotification(command)
+        }
     }
 
     private fun showWakeNotification(utterance: String, result: String? = null, alreadyExecuted: Boolean = false) {
