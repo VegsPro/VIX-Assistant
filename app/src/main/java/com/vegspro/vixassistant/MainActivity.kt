@@ -2,6 +2,9 @@ package com.vegspro.vixassistant
 
 import android.Manifest
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.net.Uri
 import android.provider.Settings
 import android.content.pm.PackageManager
@@ -92,6 +95,7 @@ class MainActivity : ComponentActivity() {
     private var ttsSpeaking = false
     private var recognitionRequested = false
     private var microphonePermissionPending = false
+    @Volatile private var waitingForWakeMicRelease = false
     @Volatile private var textInteractionActive = false
     private var recognitionAttemptId = 0
     private var partialFallbackRunnable: Runnable? = null
@@ -101,6 +105,20 @@ class MainActivity : ComponentActivity() {
     private var voiceCuePlayer: MediaPlayer? = null
     private var continuousConversation by mutableStateOf(false)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val wakeMicReleasedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != WakeWordService.ACTION_MIC_RELEASED || !waitingForWakeMicRelease) return
+            waitingForWakeMicRelease = false
+            mainHandler.removeCallbacks(wakeMicReleaseTimeout)
+            mainHandler.post { startOfflineListening(retry = true) }
+        }
+    }
+    private val wakeMicReleaseTimeout = Runnable {
+        if (waitingForWakeMicRelease) {
+            waitingForWakeMicRelease = false
+            statusText = "Фоновый микрофон не подтвердил освобождение. Повтори активацию."
+        }
+    }
     private lateinit var executor: LocalCommandExecutor
     private lateinit var engine: AssistantEngine
     private lateinit var modelConfigStore: ModelConfigStore
@@ -132,6 +150,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ContextCompat.registerReceiver(this, wakeMicReleasedReceiver, IntentFilter(WakeWordService.ACTION_MIC_RELEASED), ContextCompat.RECEIVER_NOT_EXPORTED)
         window.statusBarColor = android.graphics.Color.rgb(11, 23, 48)
         window.navigationBarColor = android.graphics.Color.rgb(5, 8, 15)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) window.decorView.systemUiVisibility = 0
@@ -346,8 +365,20 @@ class MainActivity : ComponentActivity() {
     private fun handleWakeIntent(source: Intent?) {
         val utterance = source?.getStringExtra(EXTRA_WAKE_UTTERANCE) ?: return
         // Release the microphone before the foreground assistant handles this request.
-        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
-            stopService(Intent(this, WakeWordService::class.java))
+        if (wakeSettings.enabled && wakeSettings.backgroundAllowed && !retry) {
+            if (!waitingForWakeMicRelease) {
+                waitingForWakeMicRelease = true
+                statusText = "Освобождаю фоновый микрофон…"
+                runCatching {
+                    startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_RELEASE_MIC))
+                    mainHandler.removeCallbacks(wakeMicReleaseTimeout)
+                    mainHandler.postDelayed(wakeMicReleaseTimeout, 2500L)
+                }.onFailure {
+                    waitingForWakeMicRelease = false
+                    statusText = "Не удалось передать управление микрофоном: " + (it.message ?: "ошибка Android")
+                }
+            }
+            return
         }
         if (source.getBooleanExtra(EXTRA_WAKE_ALREADY_EXECUTED, false)) {
             responseText = source.getStringExtra(EXTRA_WAKE_RESULT).orEmpty().ifBlank { "Команда выполнена в фоне." }
@@ -929,6 +960,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        waitingForWakeMicRelease = false
+        mainHandler.removeCallbacks(wakeMicReleaseTimeout)
+        runCatching { unregisterReceiver(wakeMicReleasedReceiver) }
         VixIslandOverlay.hide(this)
         continuousConversation = false
         mainHandler.removeCallbacksAndMessages(null)
