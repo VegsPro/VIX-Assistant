@@ -12,15 +12,29 @@ class ScenarioStore(context: Context) {
     private val prefs = context.getSharedPreferences("vix_scenarios", Context.MODE_PRIVATE)
 
     init {
-        val existing = all().map { it.name.lowercase(java.util.Locale.ROOT) }.toMutableSet()
+        val current = all().toMutableList()
+        val renames = mapOf(
+            "тг" to "Открыть Telegram",
+            "погода" to "Погода Омск",
+            "музыка" to "Включить музыку"
+        )
+        renames.forEach { (oldName, newName) ->
+            val oldScenario = current.firstOrNull { it.name.equals(oldName, true) }
+            if (oldScenario != null && current.none { it.name.equals(newName, true) }) {
+                val index = current.indexOf(oldScenario)
+                current[index] = oldScenario.copy(name = newName)
+            }
+        }
+        val existing = current.map { it.name.lowercase(java.util.Locale.ROOT) }.toMutableSet()
         val starter = listOf(
             Scenario("Открыть Telegram", listOf("Открой Telegram")),
             Scenario("Погода Омск", listOf("Какая погода в Омске?")),
-            Scenario("Включить музыку", listOf("Открой сохранённое музыкальное приложение", "Включи воспроизведение")),
-            Scenario("Запуск", listOf("Открой VIX"))
+            Scenario("Включить музыку", listOf("Открой [название музыкального приложения]", "Включи воспроизведение")),
+            Scenario("Запуск", listOf("Открой VIX")),
+            Scenario("Заметка", listOf("Сохрани следующую диктовку как заметку в библиотеку памяти"))
         )
         val missing = starter.filter { existing.add(it.name.lowercase(java.util.Locale.ROOT)) }
-        if (missing.isNotEmpty()) save(all() + missing)
+        if (current != all() || missing.isNotEmpty()) save(current + missing)
     }
 
     @Synchronized
