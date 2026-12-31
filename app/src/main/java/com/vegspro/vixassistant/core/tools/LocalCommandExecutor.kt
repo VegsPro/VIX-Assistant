@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import android.content.Intent
+import android.net.Uri
 import android.media.AudioManager
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
@@ -46,6 +47,8 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
             command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
+            command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(command)
+            command.startsWith("отправь sms ") || command.startsWith("напиши sms ") -> composeSms(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
@@ -151,6 +154,30 @@ class LocalCommandExecutor(private val context: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открываю системный таймер на $seconds сек."
         } catch (e: Exception) { "Не удалось открыть системный таймер." }
+    }
+
+    private fun dialNumber(command: String): String {
+        val number = command.removePrefix("позвони по номеру ").removePrefix("набери номер ").removePrefix("позвони ").trim()
+            .replace(Regex("""[^+0-9*#]"""), "")
+        if (number.count { it.isDigit() } < 3) return "Для звонка по номеру скажи, например: «Позвони по номеру плюс четыре три…»."
+        return try {
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл номер $number в звонилке. Проверь номер и нажми кнопку вызова."
+        } catch (e: Exception) { "Не удалось открыть приложение телефона." }
+    }
+
+    private fun composeSms(command: String): String {
+        val match = Regex("""^(?:отправь|напиши) sms на номер ([+0-9() -]+) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
+            ?: return "Скажи: «Напиши SMS на номер [номер], текст [сообщение]»."
+        val number = match.groupValues[1].replace(Regex("""[^+0-9]"""), "")
+        val body = match.groupValues[2].trim()
+        if (number.count { it.isDigit() } < 3 || body.isBlank()) return "Не получилось распознать номер или текст сообщения."
+        return try {
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
+                .putExtra("sms_body", body)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл SMS с готовым текстом для $number. Проверь сообщение и нажми «Отправить»."
+        } catch (e: Exception) { "Не удалось открыть приложение сообщений." }
     }
 
     private fun addCalendarEvent(command: String): String {
