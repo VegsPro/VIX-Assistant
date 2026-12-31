@@ -61,6 +61,27 @@ class AssistantEngine(
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
         if (assistantSettings.memoryEnabled) memory.append("user", originalRequest.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
+        // Chat attachments are copied into VIX-Worker by the document picker.
+        // Read the actual imported file before asking the model to analyse it.
+        val attachedFilePath = Regex(
+            "(?i)проанализируй прикреплённый файл\\s+(.+?)\\.\\s+сначала прочитай его через"
+        ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\\'')
+        val attachedFileContext = attachedFilePath?.let { path ->
+            val read = WorkspaceTool(workspaceManager).execute(
+                org.json.JSONObject().put("operation", "read").put("name", path).toString()
+            )
+            if (read.success) {
+                val fullText = read.message
+                val limited = fullText.take(30_000)
+                buildString {
+                    appendLine("СОДЕРЖИМОЕ ФАКТИЧЕСКИ ПРОЧИТАННОГО ПРИКРЕПЛЁННОГО ФАЙЛА: $path")
+                    appendLine(limited)
+                    if (fullText.length > limited.length) appendLine("[Содержимое сокращено до 30000 символов; при необходимости прочитай файл частями через android.workspace.]")
+                }
+            } else {
+                "НЕ УДАЛОСЬ ПРОЧИТАТЬ ПРИКРЕПЛЁННЫЙ ФАЙЛ $path: ${read.message}. Не выдумывай его содержимое и сообщи о проблеме."
+            }
+        }.orEmpty()
         if (allowScenarioLaunch) {
             scenarioStore.findLaunch(request)?.let { scenario ->
                 return executeScenario(scenario, agentMode, voiceRequest)
@@ -80,7 +101,7 @@ class AssistantEngine(
             val currentDateTimeContext = "ТЕКУЩАЯ ДАТА И ВРЕМЯ УСТРОЙСТВА: " +
                 now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm:ss z", java.util.Locale("ru"))) +
                 ". Используй это значение для слов «сегодня», «завтра», дней недели и относительных дат. Не подменяй дату временем и не угадывай её."
-            val context = listOf(currentDateTimeContext, conversationContext, libraryContext, taskContext, workspaceContext).filter { it.isNotBlank() }.joinToString("\n\n")
+            val context = listOf(currentDateTimeContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext).filter { it.isNotBlank() }.joinToString("\n\n")
             val availableTools = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }
             runCatching { modelPlanner.plan(request, configuration, availableTools, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
@@ -163,7 +184,8 @@ class AssistantEngine(
                     .joinToString("\n") { "${it.role}: ${it.text}" } else "",
                 memoryLibrary.contextSnapshot(),
                 taskStore.contextSnapshot(),
-                workspaceManager.contextSnapshot()
+                workspaceManager.contextSnapshot(),
+                attachedFileContext
             ).filter { it.isNotBlank() }.joinToString("\n\n")
             val nextPlan = try {
                 modelPlanner.plan(
