@@ -52,7 +52,7 @@ object JarvisAppMatcher {
                         target == word -> 100
                         target.startsWith(word) || word.startsWith(target) -> 88
                         word.length >= 3 && distance(target, word) <= if (word.length >= 8) 2 else 1 ->
-                            82 - distance(target, word) * 8
+                            88 - distance(target, word) * 6
                         else -> 0
                     }
                 } ?: 0
