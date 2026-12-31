@@ -108,8 +108,7 @@ class WakeWordService : Service() {
             handler.removeCallbacksAndMessages(null)
             stopCurrentListening()
             listening = false
-            sendBroadcast(Intent(ACTION_MIC_RELEASED).setPackage(packageName))
-            updateNotification("Микрофон передан активному диалогу VIX")
+            acknowledgeMicRelease()
             return START_STICKY
         }
         if (intent?.action == ACTION_ACK_WAKE) {
@@ -297,6 +296,21 @@ class WakeWordService : Service() {
             listening = false
             updateNotification("Не удалось начать русское распознавание: " + (error.message ?: "ошибка"))
             if (!stopped) handler.postDelayed({ startListening() }, 1800)
+        }
+    }
+
+    private fun acknowledgeMicRelease(attempt: Int = 0) {
+        val released = if (useSystemRussian) {
+            // SpeechRecognizer releases its AudioRecord asynchronously after cancel().
+            attempt >= 6
+        } else {
+            localSpeechEngine?.isMicrophoneReleased() != false
+        }
+        if (released || attempt >= 40) {
+            sendBroadcast(Intent(ACTION_MIC_RELEASED).setPackage(packageName))
+            updateNotification(if (released) "Микрофон передан активному диалогу VIX" else "Запрос освобождения микрофона отправлен")
+        } else {
+            handler.postDelayed({ acknowledgeMicRelease(attempt + 1) }, 50L)
         }
     }
 
