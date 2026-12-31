@@ -306,9 +306,11 @@ class WakeWordService : Service() {
         } else {
             localSpeechEngine?.isMicrophoneReleased() != false
         }
-        if (released || attempt >= 40) {
+        if (released) {
             sendBroadcast(Intent(ACTION_MIC_RELEASED).setPackage(packageName))
-            updateNotification(if (released) "Микрофон передан активному диалогу VIX" else "Запрос освобождения микрофона отправлен")
+            updateNotification("Микрофон передан активному диалогу VIX")
+        } else if (attempt >= 40) {
+            updateNotification("Не удалось подтвердить освобождение микрофона. Повтори активацию.")
         } else {
             handler.postDelayed({ acknowledgeMicRelease(attempt + 1) }, 50L)
         }
