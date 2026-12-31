@@ -17,33 +17,34 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
 
     override fun execute(input: String): ToolResult = runCatching {
         val request = JSONObject(input)
-        val limit = request.optInt("limit", 3).coerceIn(1, 3)
+        val scope = request.optString("scope", "recent")
         val now = System.currentTimeMillis()
-        val sinceMs = now - 60_000L
+        val entries = if (scope == "active") {
+            VixNotificationListenerService.instanceOrNull()?.activeNotificationsSnapshot().orEmpty()
+        } else {
+            store.read().asSequence()
+                .filter { it.postedAt in (now - 60_000L)..now }
+                .sortedByDescending { it.postedAt }
+                .take(request.optInt("limit", 3).coerceIn(1, 3))
+                .toList()
+        }
         val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
-        val entries = store.read()
-            .asSequence()
-            .filter { it.postedAt in sinceMs..now }
-            .sortedByDescending { it.postedAt }
-            .take(limit)
-            .toList()
         val output = entries.joinToString("\n\n") { entry ->
             val title = entry.title.trim().ifBlank { "Уведомление" }
-            val body = entry.text
-                .replace(Regex("[\\r\\n\\t]+"), " ")
-                .replace(Regex(" +"), " ")
-                .trim()
-                .take(360)
+            val body = entry.text.replace(Regex("[\\r\\n\\t]+"), " ")
+                .replace(Regex(" +"), " ").trim().take(360)
             val appName = resolveAppName(entry.packageName)?.takeIf { it.isNotBlank() } ?: "Приложение"
             buildString {
                 append(appName).append(": ").append(title.take(140))
                 if (body.isNotBlank() && !body.equals(title, ignoreCase = true)) append(". ").append(body)
+                append(". ").append(formatter.format(Date(entry.postedAt)))
                 if (entry.text.length > 360) append("…")
             }
         }
-        ToolResult(true, output.ifBlank { "За последнюю минуту новых уведомлений нет." })
+        val empty = if (scope == "active") "Сейчас в шторке нет доступных уведомлений." else "За последнюю минуту новых уведомлений нет."
+        ToolResult(true, if (output.isBlank()) empty else "Найдено уведомлений: ${entries.size}.\n\n$output")
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось прочитать уведомления.") }
-    
+
     @Suppress("DEPRECATION")
     private fun resolveAppName(packageName: String): String? = runCatching {
         val info = context.packageManager.getApplicationInfo(packageName, 0)
