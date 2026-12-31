@@ -49,7 +49,14 @@ class RuleBasedPlannerTest {
     }
 
     @Test fun naturalNewNotificationPhrasesUseThreeItemBrief() {
-        listOf("что мне пришло", "что пришло", "что нового", "какие уведомления").forEach { command ->
+        listOf(
+            "что мне пришло",
+            "что мне пришло за последнюю минуту",
+            "что пришло",
+            "что нового",
+            "какие уведомления",
+            "прочитай последние уведомления"
+        ).forEach { command ->
             val plan = planner.plan(command)
             assertEquals(command, "android.notifications", plan.actions.single().toolId)
             assertEquals(command, 3, org.json.JSONObject(plan.actions.single().input).getInt("limit"))
