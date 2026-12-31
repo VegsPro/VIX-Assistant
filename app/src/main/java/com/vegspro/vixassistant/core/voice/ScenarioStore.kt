@@ -16,7 +16,7 @@ class ScenarioStore(context: Context) {
         val starter = listOf(
             Scenario("Открыть Telegram", listOf("Открой Telegram")),
             Scenario("Погода Омск", listOf("Какая погода в Омске?")),
-            Scenario("Включить музыку", listOf("Открой выбранное музыкальное приложение", "Включи воспроизведение")),
+            Scenario("Включить музыку", listOf("Открой сохранённое музыкальное приложение", "Включи воспроизведение")),
             Scenario("Запуск", listOf("Открой VIX"))
         )
         val missing = starter.filter { existing.add(it.name.lowercase(java.util.Locale.ROOT)) }

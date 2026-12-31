@@ -15,6 +15,7 @@ import com.vegspro.vixassistant.core.policy.ActionPolicy
 import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
+import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
 import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
 import audio.soniqo.speech.SttModel
@@ -170,7 +171,7 @@ fun AssistantHome(
     var scenarioNameDraft by remember { mutableStateOf("") }
     var scenarioStepsDraft by remember { mutableStateOf(listOf("")) }
     var selectedScenarioName by remember { mutableStateOf<String?>(null) }
-    var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", "") ?: "") }
+    var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", AssistantPreferencesStore.DEFAULT_PERSONALITY) ?: AssistantPreferencesStore.DEFAULT_PERSONALITY) }
     var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "") ?: "") }
     var backgroundAllowed by remember { mutableStateOf(context.getSharedPreferences("vix_wake_settings", 0).getBoolean("background_allowed", false)) }
     var selectedSttModelName by remember(initialSttModel) { mutableStateOf(initialSttModel) }
@@ -761,7 +762,7 @@ fun AssistantHome(
                                 Text("Плавные анимации включены", color = muted, fontSize = 12.sp)
                             }
                             "Уведомления" -> {
-                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
+                                Text("Системные звуки уведомлений настраиваются отдельно в Android. Звуки записи и пробуждения настраиваются в разделе «Голос».", color = muted, fontSize = 11.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Системные уведомления Android") }
                             }
                             "Приватность" -> {

@@ -4,6 +4,8 @@ import android.content.Context
 
 /** User-controlled assistant personality and memory scope. */
 class AssistantPreferencesStore(context: Context) {
+    companion object { const val DEFAULT_PERSONALITY = "Ты — Викс, живой неформальный собеседник. Общайся по-русски, коротко и по делу, без канцелярита. В голосовых ответах не используй Markdown-разметку. Используй известные факты и контекст из памяти, но не выдумывай себе пол, возраст, профессию или биографию и не называй себя мужчиной или женщиной. Не говори, что ты ИИ или модель, если не спрашивают напрямую. Если данных не хватает, задай один короткий уточняющий вопрос. Учитывай библиотеку памяти и сохранённые сценарии. Не выдумывай факты и результаты действий." }
+    init { if (!prefs.contains("custom_context")) prefs.edit().putString("custom_context", DEFAULT_PERSONALITY).apply() }
     private val prefs = context.getSharedPreferences("vix_assistant_preferences", Context.MODE_PRIVATE)
     private val userPrefs = context.getSharedPreferences("vix_assistant_ui", Context.MODE_PRIVATE)
 
@@ -12,8 +14,8 @@ class AssistantPreferencesStore(context: Context) {
         set(value) { userPrefs.edit().putString("profile_name", value.trim().take(40)).apply() }
 
     var assistantName: String
-        get() = prefs.getString("assistant_name", "Викс")?.trim().orEmpty().ifBlank { "VIX" }
-        set(value) { prefs.edit().putString("assistant_name", value.trim().take(32).ifBlank { "VIX" }).apply() }
+        get() = prefs.getString("assistant_name", "Викс")?.trim().orEmpty().ifBlank { "Викс" }
+        set(value) { prefs.edit().putString("assistant_name", value.trim().take(32).ifBlank { "Викс" }).apply() }
 
     var profanityEnabled: Boolean
         get() = prefs.getBoolean("profanity_enabled", false)
@@ -24,7 +26,7 @@ class AssistantPreferencesStore(context: Context) {
         set(value) { prefs.edit().putInt("context_messages", value.coerceIn(2, 40)).apply() }
 
     var customContext: String
-        get() = prefs.getString("custom_context", "")?.take(6000).orEmpty()
+        get() = prefs.getString("custom_context", DEFAULT_PERSONALITY)?.take(6000).orEmpty().ifBlank { DEFAULT_PERSONALITY }
         set(value) { prefs.edit().putString("custom_context", value.take(6000)).apply() }
 
     var memoryEnabled: Boolean
