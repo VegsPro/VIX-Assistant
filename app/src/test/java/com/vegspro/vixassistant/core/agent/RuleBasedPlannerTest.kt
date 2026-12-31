@@ -49,6 +49,12 @@ class RuleBasedPlannerTest {
         }
     }
 
+    @Test fun appLaunchWithPlayRequestUsesMultiStepPlanner() {
+        val plan = planner.plan("Открой KION и нажми плей")
+        assertTrue(plan.requiresModelReasoning)
+        assertTrue(plan.actions.isEmpty())
+    }
+
     @Test fun greetingReturnsDirectReplyWithoutDeviceAction() {
         val plan = planner.plan("Привет!")
         assertTrue(plan.actions.isEmpty())
