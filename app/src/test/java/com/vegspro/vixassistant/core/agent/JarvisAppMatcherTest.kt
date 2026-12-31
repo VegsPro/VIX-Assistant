@@ -22,6 +22,15 @@ class JarvisAppMatcherTest {
         assertEquals("Pinterest", (result as JarvisAppMatcher.Result.Found).candidate.label)
     }
 
+    @Test fun matchesKionAfterOneCharacterSpeechRecognitionError() {
+        val result = JarvisAppMatcher.match(
+            "kiom",
+            listOf(JarvisAppMatcher.Candidate("KION Музыка", "com.kion.music"))
+        )
+        assertTrue(result is JarvisAppMatcher.Result.Found)
+        assertEquals("KION Музыка", (result as JarvisAppMatcher.Result.Found).candidate.label)
+    }
+
     @Test fun refusesToGuessBetweenSimilarApps() {
         val result = JarvisAppMatcher.match("telegram", apps + JarvisAppMatcher.Candidate("Telegram", "org.telegram.plus"))
         assertTrue(result is JarvisAppMatcher.Result.Ambiguous)
