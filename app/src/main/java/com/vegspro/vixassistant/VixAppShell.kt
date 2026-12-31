@@ -36,6 +36,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
@@ -119,7 +120,9 @@ fun AssistantHome(
     initialCloudEnabled: Boolean, initialCloudEndpoint: String, initialCloudModel: String, initialCloudApiKey: String,
     onCloudSettingsChange: (Boolean, String, String, String) -> Unit,
     permissionPrompt: String,
-    onPermissionPromptAction: (String) -> Unit
+    onPermissionPromptAction: (String) -> Unit,
+    initialAgentMode: Boolean = false,
+    onAgentModeChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -141,6 +144,7 @@ fun AssistantHome(
         settingsDirection = 1
         settingsStack = listOf("root")
     }
+    var agentMode by remember { mutableStateOf(initialAgentMode) }
     var draft by remember { mutableStateOf("") }
     var pendingImageDataUrl by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
@@ -488,6 +492,72 @@ fun AssistantHome(
                             IconButton(onClick = { page = "settings"; resetSettingsNavigation() }) {
                                 Icon(Icons.Default.Settings, "Настройки", tint = muted)
                             }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Row(
+                            Modifier.widthIn(max = 340.dp).fillMaxWidth().height(54.dp)
+                                .clip(RoundedCornerShape(19.dp)).background(cardSurface)
+                                .border(1.dp, accentSoftBorder, RoundedCornerShape(19.dp)).padding(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(false, true).forEach { isAgent ->
+                                val selected = agentMode == isAgent
+                                val selectedBg by animateColorAsState(
+                                    targetValue = if (selected) accentColor.copy(alpha = 0.22f) else Color.Transparent,
+                                    animationSpec = tween(260), label = "mode-segment-color"
+                                )
+                                val segmentScale by animateFloatAsState(
+                                    targetValue = if (selected) 1f else 0.97f,
+                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                                    label = "mode-segment-scale"
+                                )
+                                Row(
+                                    Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = segmentScale; scaleY = segmentScale }
+                                        .clip(RoundedCornerShape(15.dp)).background(selectedBg)
+                                        .clickable {
+                                            if (agentMode != isAgent) {
+                                                agentMode = isAgent
+                                                onAgentModeChange(isAgent)
+                                                showAgentThoughts = isAgent
+                                            }
+                                        }.padding(horizontal = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(if (isAgent) Icons.Default.AutoAwesome else Icons.Default.Forum, null,
+                                        tint = if (selected) accentColor else muted, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(if (isAgent) "Агент" else "Диалог", color = if (selected) fg else muted,
+                                        fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                                    if (selected) {
+                                        Spacer(Modifier.width(5.dp))
+                                        Box(Modifier.size(5.dp).clip(CircleShape).background(accentColor))
+                                    }
+                                }
+                            }
+                        }
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = agentMode,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                            label = "agent-mode-status"
+                        ) { isAgent ->
+                            if (isAgent) {
+                                Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 20.dp),
+                                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    if (taskRunning) {
+                                        androidx.compose.material3.CircularProgressIndicator(
+                                            modifier = Modifier.size(11.dp), strokeWidth = 1.5.dp, color = accentColor
+                                        )
+                                        Spacer(Modifier.width(7.dp))
+                                    }
+                                    Text(
+                                        if (taskRunning) agentLog.lastOrNull()?.substringAfter(": ")?.take(64) ?: status
+                                        else "Агент готов к сложным задачам",
+                                        color = muted.copy(alpha = 0.88f), fontSize = 10.sp, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else Spacer(Modifier.height(0.dp))
                         }
                         Spacer(Modifier.weight(1f))
                         Box(
