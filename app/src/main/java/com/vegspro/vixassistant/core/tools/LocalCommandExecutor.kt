@@ -134,7 +134,7 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun setTimer(command: String): String {
-        val parts = Regex("""(\d+)\s*(час(?:а|ов)?|ч|минут(?:у|ы)?|мин|секунд(?:у|ы)?|сек|с)""").findAll(command).toList()
+        val parts = Regex("""(\d+)\s*(час(?:а|ов)?|ч|минут(?:а|у|ы)?|мин|секунд(?:а|у|ы)?|сек|с)""").findAll(command).toList()
         if (parts.isEmpty()) return "Скажи длительность, например: «Поставь таймер на 10 минут»."
         val seconds = parts.sumOf { match ->
             val amount = match.groupValues[1].toLongOrNull() ?: 0L
