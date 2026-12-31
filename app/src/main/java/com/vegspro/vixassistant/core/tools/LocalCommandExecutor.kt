@@ -421,7 +421,28 @@ class LocalCommandExecutor(private val context: Context) {
                         "Открыл выбранное приложение «$label» и отправил Play, но оно не подтвердило начало воспроизведения. Возможно, сначала нужно выбрать трек."
                     }
                 } else {
-                    "Открыл выбранное приложение «$label». Оно не предоставило Android медиасессию, поэтому нажать Play программно пока нельзя."
+                    // Some music apps expose no MediaSession until the user presses
+                    // their visible Play control. Use accessibility only when the
+                    // screen exposes an unambiguous Play label.
+                    val accessibility = com.vegspro.vixassistant.core.accessibility.VixAccessibilityService.instance()
+                    val visibleLines = runCatching { accessibility?.readVisibleText().orEmpty().lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList() }.getOrDefault(emptyList())
+                    val playLabel = visibleLines.firstOrNull {
+                        it.equals("play", true) || it.equals("плей", true) ||
+                            it.equals("воспроизвести", true) || it.equals("начать воспроизведение", true)
+                    }
+                    val tapped = playLabel != null && runCatching { accessibility?.clickText(playLabel) == true }.getOrDefault(false)
+                    if (tapped) {
+                        var started = false
+                        repeat(12) {
+                            val refreshed = service.activeMediaControllers().firstOrNull { it.packageName == target }
+                            if (refreshed?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) started = true
+                            if (!started) Thread.sleep(250)
+                        }
+                        if (started) "Открыл «$label», нажал «$playLabel». Android подтвердил начало воспроизведения."
+                        else "Открыл «$label» и нажал «$playLabel», но приложение не подтвердило воспроизведение."
+                    } else {
+                        "Открыл выбранное приложение «$label», но не нашёл доступную медиасессию или однозначную кнопку Play. Проверь, выбран ли трек и включён ли специальный доступ VIX."
+                    }
                 }
             } else {
                 "Открыл выбранное приложение «$label». Для команды Play включи доступ VIX к уведомлениям Android."
