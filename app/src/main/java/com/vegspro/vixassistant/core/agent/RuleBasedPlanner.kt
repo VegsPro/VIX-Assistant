@@ -42,8 +42,8 @@ class RuleBasedPlanner {
         if (mediaOperation != null) {
             return TaskPlan(listOf(PlannedAction("android.media_controls", JSONObject().put("operation", mediaOperation).toString(), ActionCategory.REVERSIBLE_SETTING, "Управление воспроизведением: $mediaOperation")))
         }
-        if (normalized in listOf("покажи уведомления", "прочитай уведомления", "последние уведомления")) {
-            return TaskPlan(listOf(PlannedAction("android.notifications", JSONObject().put("limit", 20).toString(), ActionCategory.READ_LOCAL_DATA, "Прочитать недавние уведомления")))
+        if (normalized in listOf("покажи уведомления", "прочитай уведомления", "последние уведомления", "что мне пришло", "что пришло", "что нового", "какие уведомления", "прочитай последние уведомления") || normalized.startsWith("что мне пришло ")) {
+            return TaskPlan(listOf(PlannedAction("android.notifications", JSONObject().put("limit", 3).toString(), ActionCategory.READ_LOCAL_DATA, "Кратко прочитать до трёх новых уведомлений за последнюю минуту")))
         }
         if (normalized.startsWith("загрузи страницу ") || normalized.startsWith("прочитай страницу ")) {
             val url = text.substringAfter("страницу ").trim()
