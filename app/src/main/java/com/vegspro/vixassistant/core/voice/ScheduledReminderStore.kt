@@ -1,0 +1,150 @@
+package com.vegspro.vixassistant.core.voice
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+import java.util.Locale
+
+/** Persistent, OS-scheduled one-shot reminders. Alarms are restored after device reboot. */
+class ScheduledReminderStore(private val context: Context) {
+    data class Reminder(val id: Long, val text: String, val triggerAt: Long)
+
+    private val prefs = context.getSharedPreferences("vix_scheduled_reminders", Context.MODE_PRIVATE)
+    private val alarmManager = context.getSystemService(AlarmManager::class.java)
+
+    @Synchronized fun all(): List<Reminder> = runCatching {
+        val array = JSONArray(prefs.getString("items", "[]"))
+        (0 until array.length()).mapNotNull { i ->
+            val o = array.optJSONObject(i) ?: return@mapNotNull null
+            val text = o.optString("text").trim()
+            val id = o.optLong("id")
+            val at = o.optLong("triggerAt")
+            if (text.isBlank() || id <= 0L || at <= 0L) null else Reminder(id, text, at)
+        }
+    }.getOrDefault(emptyList())
+
+    @Synchronized fun add(text: String, triggerAt: Long): String {
+        val clean = text.trim().trimEnd('.', '!', '?').take(240)
+        require(clean.isNotBlank()) { "Скажи, о чём напомнить." }
+        require(triggerAt > System.currentTimeMillis()) { "Время напоминания уже прошло." }
+        val reminder = Reminder(System.currentTimeMillis(), clean, triggerAt)
+        val items = all() + reminder
+        save(items)
+        schedule(reminder)
+        val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(triggerAt))
+        return "Поставил напоминание на $time: «$clean». Уведомление придёт от Android, даже если VIX закрыт."
+    }
+
+    @Synchronized fun cancel(query: String): String {
+        val items = all()
+        val q = query.trim().lowercase(Locale.ROOT)
+        val match = items.firstOrNull { it.text.lowercase(Locale.ROOT).contains(q) || it.id.toString() == q }
+            ?: return "Не нашёл такое активное напоминание."
+        alarmManager.cancel(pending(match.id))
+        save(items.filterNot { it.id == match.id })
+        return "Отменил напоминание: «${match.text}»."
+    }
+
+    fun handleCommand(raw: String): String? {
+        val command = raw.trim()
+        val lower = command.lowercase(Locale("ru"))
+        if (lower in listOf("покажи напоминания", "список напоминаний", "мои напоминания")) {
+            val items = all().sortedBy { it.triggerAt }
+            if (items.isEmpty()) return "Активных напоминаний нет."
+            return items.joinToString("\n") { r ->
+                val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.triggerAt))
+                "• $time: ${r.text}"
+            }
+        }
+        val cancel = Regex("""^(?:отмени|удали) напоминание(?: на)? (.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (cancel != null) return cancel(cancel.groupValues[1])
+        val prefix = Regex("""^(?:напомни|поставь напоминание|создай напоминание)(?: мне)?(?:\s+через\s+(\d+)\s*(минут(?:у|ы)?|мин|час(?:а|ов)?|ч))?\s*(?:о том, что|что|про)?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (prefix != null) {
+            val amount = prefix.groupValues[1].toLongOrNull()
+            val unit = prefix.groupValues[2].lowercase(Locale.ROOT)
+            val text = prefix.groupValues[3].trim().trimStart(':', ',', ' ')
+            if (amount != null && text.isNotBlank()) {
+                val multiplier = if (unit.startsWith("час") || unit == "ч") 60L * 60_000L else 60_000L
+                return add(text, System.currentTimeMillis() + amount.coerceIn(1, 525600) * multiplier)
+            }
+        }
+        val at = Regex("""^(?:напомни|поставь напоминание)(?: мне)?\s+(?:в\s+)?(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (at != null) {
+            val hour = at.groupValues[1].toIntOrNull() ?: return null
+            val minute = at.groupValues[2].toIntOrNull() ?: return null
+            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время в формате часы:минуты."
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            return add(at.groupValues[3], cal.timeInMillis)
+        }
+        return null
+    }
+
+    @Synchronized fun rescheduleAll() {
+        val now = System.currentTimeMillis()
+        all().forEach { if (it.triggerAt > now) schedule(it) else deliver(it.id) }
+    }
+
+    @Synchronized fun deliver(id: Long) {
+        val reminder = all().firstOrNull { it.id == id } ?: return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Напоминания VIX", NotificationManager.IMPORTANCE_HIGH))
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(context.applicationInfo.icon)
+            .setContentTitle("Напоминание от VIX")
+            .setContentText(reminder.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .apply { if (launch != null) setContentIntent(PendingIntent.getActivity(context, id.toInt(), launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) }
+            .build()
+        manager.notify(id.toInt(), notification)
+        save(all().filterNot { it.id == id })
+    }
+
+    private fun schedule(reminder: Reminder) {
+        val intent = Intent(context, ReminderAlarmReceiver::class.java).putExtra(EXTRA_ID, reminder.id)
+        val pi = PendingIntent.getBroadcast(context, reminder.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.triggerAt, pi)
+    }
+
+    private fun pending(id: Long) = PendingIntent.getBroadcast(context, id.toInt(), Intent(context, ReminderAlarmReceiver::class.java).putExtra(EXTRA_ID, id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun save(items: List<Reminder>) {
+        val array = JSONArray()
+        items.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("triggerAt", it.triggerAt)) }
+        prefs.edit().putString("items", array.toString()).apply()
+    }
+
+    companion object {
+        const val EXTRA_ID = "vix.reminder.id"
+        const val CHANNEL = "vix_reminders"
+    }
+}
+
+class ReminderAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getLongExtra(ScheduledReminderStore.EXTRA_ID, -1L)
+        if (id > 0L) ScheduledReminderStore(context).deliver(id)
+    }
+}
+
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            ScheduledReminderStore(context).rescheduleAll()
+        }
+    }
+}
