@@ -1299,6 +1299,38 @@ fun AssistantHome(
         if (showModel) ModelSettingsDialog(initial = modelConfiguration, onDismiss = { showModel = false }, onSave = { onSaveModel(it); showModel = false })
         if (showAutonomy) AutonomySettingsDialog(initial = autonomyMode, initialTools = initialToolSettings, initialOverrides = initialCategoryOverrides, initialMaxRetries = initialMaxRetries, onDismiss = { showAutonomy = false }, onSave = { mode, tools, overrides, retries -> autonomyMode = mode; onSaveAutonomy(mode, tools, overrides, retries); showAutonomy = false })
         if (showClear) AlertDialog(onDismissRequest = { showClear = false }, title = { Text("Очистить данные?") }, text = { Text("Удалится локальная память и сохранённая история диалогов.") }, confirmButton = { TextButton(onClick = { onClearMemory(); history = emptyList(); messages = emptyList(); prefs.edit().remove("history_json").apply(); showClear = false }) { Text("Очистить") } }, dismissButton = { TextButton(onClick = { showClear = false }) { Text("Отмена") } })
+         if (showWakeModelPrompt) AlertDialog(
+             onDismissRequest = { if (!wakeModelBusy) showWakeModelPrompt = false },
+             title = { Text("Модель фонового пробуждения") },
+             text = {
+                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                     Text("Загрузи небольшую русскоязычную ONNX-модель. После загрузки ключевое слово будет распознаваться локально на телефоне, без отправки фонового аудио в облако.")
+                     Text("Бесплатная демонстрационная модель реагирует на фразу «Привет Луна». Чтобы пробуждаться по «Викс», «Vex» или своей фразе через KWS, нужна модель, обученная именно на ней, которую можно импортировать ниже.")
+                     if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 11.sp)
+                 }
+             },
+             confirmButton = {
+                 TextButton(enabled = !wakeModelBusy, onClick = {
+                     wakeModelBusy = true
+                     wakeModelStatus = "Подготовка загрузки…"
+                     wakeModelStore.downloadDefault(
+                         onStatus = { value -> context.mainExecutor.execute { wakeModelStatus = value } },
+                         onDone = { success, message -> context.mainExecutor.execute {
+                             wakeModelBusy = false
+                             wakeModelStatus = message
+                             wakeModelInstalled = success && wakeModelStore.isInstalled()
+                             if (success) showWakeModelPrompt = false
+                         } }
+                     )
+                 }) { Text(if (wakeModelBusy) "Загружаю…" else "Загрузить модель") }
+             },
+             dismissButton = {
+                 Row {
+                     TextButton(enabled = !wakeModelBusy, onClick = { showWakeModelPrompt = false }) { Text("Позже") }
+                     TextButton(enabled = !wakeModelBusy, onClick = { showWakeModelPrompt = false; wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать свою") }
+                 }
+             }
+         )
         if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
         if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { OutlinedButton(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { OutlinedButton(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
     }
