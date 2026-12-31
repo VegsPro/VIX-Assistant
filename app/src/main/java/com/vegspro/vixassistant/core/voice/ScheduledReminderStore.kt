@@ -89,6 +89,12 @@ class ScheduledReminderStore(private val context: Context) {
             }
             return addAlarm(alarmTomorrow.groupValues[3], cal.timeInMillis)
         }
+        if (lower in setOf("отмени будильник", "удали будильник", "отмени будильник на завтра")) {
+            val alarm = all().firstOrNull { it.kind == "alarm" } ?: return "Активного будильника VIX нет."
+            alarmManager.cancel(pending(alarm.id))
+            save(all().filterNot { it.id == alarm.id })
+            return "Отменил будильник VIX: «${alarm.text}»."
+        }
         val cancel = Regex("""^(?:отмени|удали) напоминание(?: на)? (.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (cancel != null) return cancel(cancel.groupValues[1])
         val recurring = Regex("""^(?:напоминай|напомни|поставь напоминание)(?: мне)?\s+(?:каждый день|ежедневно|каждую неделю)\s+в\s+(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
