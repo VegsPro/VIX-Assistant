@@ -42,6 +42,19 @@ class RuleBasedPlannerTest {
         assertEquals(ActionCategory.SEND_OR_PUBLISH_EXTERNALLY, plan.actions.single().category)
     }
 
+    @Test fun screenshotUsesAccessibilityTool() {
+        val plan = planner.plan("Сделай скриншот")
+        assertEquals("android.screen_accessibility", plan.actions.single().toolId)
+        assertFalse(plan.requiresModelReasoning)
+    }
+
+    @Test fun volumeCommandsUseLocalExecutor() {
+        listOf("громкость на 40%", "включи звук").forEach { command ->
+            val plan = planner.plan(command)
+            assertEquals("android.local_command", plan.actions.single().toolId)
+        }
+    }
+
     @Test fun emailCompositionRequiresExternalSendApproval() {
         val plan = planner.plan("Напиши письмо на test@example.com тема Встреча текст Давай встретимся завтра")
         assertEquals(ActionCategory.SEND_OR_PUBLISH_EXTERNALLY, plan.actions.single().category)
