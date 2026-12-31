@@ -8,7 +8,7 @@ import org.json.JSONObject
 class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
     fun cancel() = client.cancelCurrentRequest()
 
-    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = "", assistantName: String = "VIX", profanityEnabled: Boolean = false, onReplyUpdate: (String) -> Unit = {}, userName: String = "", customContext: String = "", weatherLocation: String = ""): TaskPlan {
+    fun plan(request: String, configuration: ModelConfiguration, availableToolIds: List<String>, memoryContext: String = "", assistantName: String = "VIX", profanityEnabled: Boolean = false, onReplyUpdate: (String) -> Unit = {}, userName: String = "", customContext: String = "", weatherLocation: String = "", agentMode: Boolean = false, voiceRequest: Boolean = false): TaskPlan {
         val system = """
             Ты — Викс, живой неформальный собеседник. Общайся по-русски, коротко и по делу, без канцелярита и без Markdown-разметки в голосовых ответах. Используй известные факты и контекст из памяти, но не выдумывай себе пол, возраст, профессию или биографию и не называй себя мужчиной/женщиной. Не говори, что ты ИИ или модель, если не спрашивают напрямую. Если данных не хватает — уточни одним вопросом. Учитывай файлы из библиотеки памяти и сохранённые сценарии.
 
@@ -29,11 +29,20 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             Внешняя отправка, удаление, покупки, изменение разрешений и разрушительные действия
             всегда должны получить соответствующую категорию, не маскируй их под безопасные.
         """.trimIndent()
+        val modeInstructions = if (agentMode) """
+            РЕЖИМ АГЕНТА. Пользователь поручил выполнить работу, а не просто обсудить её. Сначала составь конкретный план из небольших проверяемых шагов, затем выполняй их доступными инструментами. Для работы с кодом и файлами сначала осмотри рабочую папку и прочитай относящиеся к задаче файлы. Не перезаписывай неизвестный проект вслепую. Затем внеси изменения через android.workspace. После записи перечитай изменённые файлы и проверь целостность и согласованность. При необходимости запусти доступные безопасные проверки через Termux, учитывая подтверждение пользователя. Не объявляй задачу завершённой, пока не проверил результат. Если инструмента, рабочей папки или разрешения нет, назови конкретный блокер. Не выдумывай результаты проверок. Используй последовательные вызовы инструментов, если задача требует нескольких этапов. Для сложной задачи планируй до 12 осмысленных шагов; после каждого действия оцени результат и скорректируй следующий шаг. Не раскрывай внутренние цепочки рассуждений, показывай только краткий план и текущий статус.
+        """.trimIndent() else """
+            РЕЖИМ ДИАЛОГА. В первую очередь естественно общайся и помогай здесь и сейчас. Не превращай каждый вопрос в многошаговый проект или длинный план. Выполняй обычные команды и действия, которые пользователь просит. Если задача действительно сложная, можешь предложить переключиться в режим агента.
+        """.trimIndent()
+        val voiceInstructions = if (voiceRequest) """
+            ГОЛОСОВОЙ РАЗГОВОР: ты разговариваешь с человеком вслух, а не пишешь статью в чат. Отвечай естественными короткими фразами, которые легко воспринимать на слух. Не используй Markdown, таблицы, длинные списки, заголовки, кодовые блоки и визуальное форматирование. Сначала произнеси суть, затем максимум одно-два важных уточнения. Не читай вслух JSON, пути и большие фрагменты кода. Во время длительной работы кратко сообщай человеческим языком, что сейчас происходит. Если результат большой, кратко озвучь итог и скажи, где посмотреть подробности.
+        """.trimIndent() else ""
+        val systemPrompt = system + "\n\n" + modeInstructions + if (voiceInstructions.isBlank()) "" else "\n\n" + voiceInstructions
         val imageMatch = Regex("\\[VIX_IMAGE_DATA:(data:image/[^;]+;base64,[A-Za-z0-9+/=]+)\\]").find(request)
         val imageDataUrl = imageMatch?.groupValues?.getOrNull(1)
         val cleanRequest = request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "").trim()
         val prompt = "Недавний контекст диалога:\\n" + memoryContext + "\\n\\nТекущий запрос:\\n" + cleanRequest
-        val raw = client.completeStreaming(configuration, system, prompt, onReplyUpdate, imageDataUrl)
+        val raw = client.completeStreaming(configuration, systemPrompt, prompt, onReplyUpdate, imageDataUrl)
         val jsonText = raw.substringAfter("```" + "json", raw).substringBefore("```").trim()
         val json = runCatching { JSONObject(jsonText) }.getOrNull()
             ?: return TaskPlan(emptyList(), assistantReply = raw.trim().takeIf { it.isNotBlank() } ?: "Я получил ответ, но не смог его разобрать. Повтори запрос.")
