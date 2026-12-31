@@ -1,6 +1,8 @@
 package com.vegspro.vixassistant.core.voice
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.audiofx.AcousticEchoCanceler
@@ -80,6 +82,9 @@ class LocalSpeechEngine(
                 ensurePipeline()
                 if (!startRequested) return@launch
                 val activePipeline = pipeline ?: error("Локальный речевой движок не инициализирован")
+                check(appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    "Нет разрешения на использование микрофона"
+                }
                 val minBytes = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT
                 )
