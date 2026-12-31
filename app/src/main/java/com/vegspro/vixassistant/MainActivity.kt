@@ -396,10 +396,15 @@ class MainActivity : ComponentActivity() {
     private fun interruptSpeechAndListen() {
         speechInterrupted = true
         pendingSpeech = null
+        recognitionRequested = false
         textToSpeech?.stop()
         ttsSpeaking = false
         interruptRecognizerActive = false
         interruptMonitorRetries = 0
+        recognizer?.let { active -> runCatching { active.cancel() }; runCatching { active.destroy() } }
+        recognizer = null
+        localSpeechEngine.stopListening()
+        cloudSpeechEngine.stopListening()
         elevenPlayer?.let { player ->
             runCatching { player.setOnCompletionListener(null); player.setOnErrorListener(null); player.stop(); player.release() }
         }
