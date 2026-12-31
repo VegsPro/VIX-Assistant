@@ -126,7 +126,8 @@ fun AssistantHome(
     initialAgentMode: Boolean = false,
     onAgentModeChange: (Boolean) -> Unit = {},
     agentFilePath: String? = null,
-    onOpenAgentFile: (String) -> Unit = {}
+    onOpenAgentFile: (String) -> Unit = {},
+    onImportAttachment: (Uri, String) -> String? = { _, _ -> null }
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -297,21 +298,14 @@ fun AssistantHome(
                     require(bytes.size <= 3500000) { "Изображение слишком большое для отправки модели." }
                     pendingImageDataUrl = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
                     draft = "Посмотри изображение: $label"
-                } else if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml")) {
-                    val output = java.io.ByteArrayOutputStream()
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            require(output.size() <= 262144) { "Текстовый файл больше 256 КБ." }
-                        }
-                    } ?: error("Не удалось прочитать файл.")
+                } else if (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml") ||
+                    label.substringAfterLast('.', "").lowercase() in setOf("py", "kt", "java", "js", "ts", "md", "txt", "csv", "sh", "yaml", "yml", "toml", "gradle", "html", "css")) {
+                    val importedPath = onImportAttachment(uri, label)
+                        ?: error("Не удалось импортировать файл в рабочую папку VIX. Проверь доступ к VIX-Worker.")
                     pendingImageDataUrl = null
-                    draft = "Прочитай и проанализируй файл $label:\n\n" + output.toString(Charsets.UTF_8.name())
+                    draft = "Проанализируй прикреплённый файл $importedPath. Сначала прочитай его через android.workspace read, затем объясни содержимое и будь готов продолжить работу с этим файлом."
                 } else {
-                    error("Пока поддерживаются изображения и текстовые файлы. PDF и офисные документы требуют отдельного просмотрщика.")
+                    error("Пока поддерживаются изображения и текстовые файлы с исходным кодом. PDF и офисные документы требуют отдельного просмотрщика.")
                 }
             }.onFailure { draft = it.message ?: "Не удалось прикрепить файл." }
         }
