@@ -109,8 +109,7 @@ class CloudSpeechEngine(
         val pcm = ByteArrayOutputStream()
         val frame = ShortArray(FRAME_SAMPLES)
         val startedAt = System.currentTimeMillis()
-        var lastVoiceAt = startedAt
-        var voiceFrames = 0
+        val voiceGate = AdaptiveVoiceActivityDetector(endSilenceMs = END_SILENCE_MS)
         var speechStarted = false
         while (active && System.currentTimeMillis() - startedAt < MAX_RECORDING_MS) {
             val count = record.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
@@ -125,14 +124,11 @@ class CloudSpeechEngine(
                 energy += sample.toDouble() * sample.toDouble()
             }
             val rms = sqrt(energy / count) / 32768.0
-            val now = System.currentTimeMillis()
-            if (rms > 0.012) {
-                voiceFrames++
-                lastVoiceAt = now
-                if (voiceFrames >= 2) speechStarted = true
-            } else if (speechStarted && now - lastVoiceAt >= END_SILENCE_MS) {
-                break
-            }
+            val gate = voiceGate.observe(rms, System.currentTimeMillis())
+            if (gate.speechStarted) speechStarted = true
+            if (gate.speechEnded && speechStarted) break
+            // Keep the full audio including the quiet lead-in and trailing pause:
+            // the recognizer benefits from context and the VAD only controls endpointing.
             val bytes = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
             for (i in 0 until count) bytes.putShort(frame[i])
             pcm.write(bytes.array())
