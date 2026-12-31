@@ -450,13 +450,15 @@ class MainActivity : ComponentActivity() {
     private fun startOfflineListening() = startOfflineListening(retry = false)
 
     private fun startOfflineListening(retry: Boolean) {
+        // Idempotent start: rapid taps, recompositions and delayed callbacks must
+        // never create parallel recognizers or show a false "listening" state.
+        if (recognitionRequested || ttsSpeaking || taskRunning) return
         // The foreground recognizer owns the microphone during an active conversation.
         if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
             stopService(Intent(this, WakeWordService::class.java))
         }
         // Explicit microphone activation always exits quiet mode.
         wakeSettings.silenced = false
-        VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Ожидаю твою команду")
         textInteractionActive = false
         recognitionRequested = true
         ttsSpeaking = false
@@ -499,8 +501,8 @@ class MainActivity : ComponentActivity() {
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             val active = recognizer ?: error("Не удалось создать системный распознаватель")
             active.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { statusText = "Слушаю по-русски…" }
-                override fun onBeginningOfSpeech() { statusText = "Распознаю русскую речь…" }
+                override fun onReadyForSpeech(params: Bundle?) { if (recognitionRequested) statusText = "Микрофон активен • слушаю" }
+                override fun onBeginningOfSpeech() { if (recognitionRequested) statusText = "Распознаю русскую речь…" }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() { statusText = "Обрабатываю фразу…" }
