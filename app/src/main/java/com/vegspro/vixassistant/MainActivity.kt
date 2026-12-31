@@ -823,10 +823,13 @@ class MainActivity : ComponentActivity() {
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; VixIslandOverlay.update(this@MainActivity, "SPEAKING", "Говорю", responseText); startInterruptionMonitor() } }
-                override fun onDone(utteranceId: String?) { runOnUiThread { finishSpeech() } }
+                override fun onStart(utteranceId: String?) { runOnUiThread { VixAudioVisualState.reset(); statusText = "Говорю..."; VixIslandOverlay.update(this@MainActivity, "SPEAKING", "Говорю", responseText); startInterruptionMonitor() } }
+                override fun onAudioAvailable(utteranceId: String?, audio: ByteArray?) {
+                    if (audio != null) runOnUiThread { VixAudioVisualState.updatePcm16(audio) }
+                }
+                override fun onDone(utteranceId: String?) { runOnUiThread { VixAudioVisualState.reset(); finishSpeech() } }
                 @Deprecated("Deprecated in Android")
-                override fun onError(utteranceId: String?) { runOnUiThread { finishSpeech() } }
+                override fun onError(utteranceId: String?) { runOnUiThread { VixAudioVisualState.reset(); finishSpeech() } }
             })
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
         } else {
