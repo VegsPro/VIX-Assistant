@@ -49,8 +49,7 @@ object ListeningSuppression {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
         return runCatching {
             audio.activePlaybackConfigurations.any { playback ->
-                playback.clientUid != android.os.Process.myUid() &&
-                    playback.playerState == android.media.AudioPlaybackConfiguration.PLAYER_STATE_STARTED &&
+                playback.isActive &&
                     playback.audioAttributes.usage in setOf(
                         android.media.AudioAttributes.USAGE_MEDIA,
                         android.media.AudioAttributes.USAGE_GAME
