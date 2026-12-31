@@ -48,6 +48,8 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("громче") || command.contains("увеличь громкость") -> changeVolume(AudioManager.ADJUST_RAISE)
             command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
             command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
+            command.contains("включи звук") || command.contains("восстанови звук") -> changeVolume(AudioManager.ADJUST_UNMUTE)
+            command.matches(Regex("""громкость(?: на)?\s*\d{1,3}%?""")) -> setVolume(command)
             command.contains("будильник") || command.startsWith("разбуди меня в ") -> setAlarm(originalCommand)
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
             command.contains("секундомер") -> stopwatch(command)
@@ -90,13 +92,28 @@ class LocalCommandExecutor(private val context: Context) {
         }
     }
 
+    private fun setVolume(command: String): String {
+        val percent = Regex("""\d{1,3}""").find(command)?.value?.toIntOrNull()
+            ?: return "Скажи уровень громкости от 0 до 100 процентов."
+        if (percent !in 0..100) return "Громкость должна быть от 0 до 100 процентов."
+        return try {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val level = (maximum * percent / 100.0).toInt().coerceIn(0, maximum)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, AudioManager.FLAG_SHOW_UI)
+            "Установил громкость мультимедиа на $percent%."
+        } catch (e: Exception) { "Не удалось установить громкость." }
+    }
+
     private fun changeVolume(direction: Int): String = try {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
         when (direction) {
             AudioManager.ADJUST_RAISE -> "Делаю громче."
             AudioManager.ADJUST_LOWER -> "Делаю тише."
-            else -> "Выключаю звук мультимедиа."
+            AudioManager.ADJUST_MUTE -> "Выключаю звук мультимедиа."
+            AudioManager.ADJUST_UNMUTE -> "Включаю звук мультимедиа."
+            else -> "Изменяю громкость мультимедиа."
         }
     } catch (e: Exception) { "Не удалось изменить громкость." }
 
