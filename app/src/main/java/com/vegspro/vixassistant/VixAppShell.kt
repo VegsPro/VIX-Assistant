@@ -68,6 +68,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -790,9 +791,22 @@ fun AssistantHome(
                                             if (m.text.isBlank() && taskRunning && m.role == "assistant") {
                                                 Text("${assistantName} формирует ответ…", color = muted, fontSize = 13.sp)
                                             } else {
-                                                Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 21.sp)
+                                                SelectionContainer {
+                                                    MarkdownMessageText(m.text, fg, accentColor)
+                                                }
+                                                if (m.role == "assistant" && m.text.isNotBlank()) {
+                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                                        IconButton(
+                                                            onClick = {
+                                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Сообщение VIX", m.text))
+                                                            },
+                                                            modifier = Modifier.size(30.dp)
+                                                        ) { Icon(Icons.Default.ContentCopy, "Копировать сообщение", tint = muted, modifier = Modifier.size(15.dp)) }
+                                                    }
+                                                }
                                             }
-                                            Text(SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(m.time)), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 6.dp))
+                                            Text(SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(m.time)), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 2.dp))
                                         }
                                     }
                                 }
@@ -1742,6 +1756,36 @@ fun AssistantHome(
         if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { OutlinedButton(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { OutlinedButton(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
     }
     }
+}
+
+@Composable
+private fun MarkdownMessageText(value: String, color: Color, accent: Color) {
+    val annotated = remember(value, color, accent) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            var index = 0
+            val pattern = Regex("(\\*\\*.+?\\*\\*)|(`.+?`)")
+            pattern.findAll(value).forEach { match ->
+                append(value.substring(index, match.range.first))
+                val token = match.value
+                if (token.startsWith("**")) {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = color))
+                    append(token.removePrefix("**").removeSuffix("**"))
+                    pop()
+                } else {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        color = accent,
+                        background = accent.copy(alpha = 0.10f)
+                    ))
+                    append(token.removeSurrounding("`"))
+                    pop()
+                }
+                index = match.range.last + 1
+            }
+            append(value.substring(index))
+        }
+    }
+    Text(annotated, color = color, fontSize = 14.sp, lineHeight = 21.sp)
 }
 
 @Composable
