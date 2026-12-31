@@ -245,7 +245,7 @@ fun SpeechRecognitionSettingsDialog(
                     Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF55D6A0), modifier = Modifier.size(20.dp))
                 }
 
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("ЛОКАЛЬНЫЕ МОДЕЛИ", color = CatalogMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                         Spacer(Modifier.weight(1f))
