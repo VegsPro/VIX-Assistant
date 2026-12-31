@@ -21,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
@@ -115,6 +116,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var conversationMemory: ConversationMemory
     private lateinit var notificationHistoryStore: NotificationHistoryStore
     private val taskExecutor = Executors.newSingleThreadExecutor()
+    private var islandPermissionGranted by mutableStateOf(false)
     private var statusText by mutableStateOf("Готов")
     private var partialTranscript by mutableStateOf("")
     private var responseText by mutableStateOf("Нажми микрофон и скажи, что нужно сделать.")
@@ -263,9 +265,24 @@ class MainActivity : ComponentActivity() {
             }
         }
         statusText = "Готов к голосовой команде"
+        islandPermissionGranted = Settings.canDrawOverlays(this)
         setContent {
             VixTheme {
+                Box(Modifier.fillMaxSize()) {
                 AssistantHome(statusText, responseText, partialTranscript, agentLog, ::startOfflineListening, ::stopOfflineListening, ::processTypedCommand, ::setBackgroundWake, ::toggleContinuousConversation, wakeSettings.enabled, voiceSettings.continuousConversation, voiceSettings.interruptVix, voiceSettings.soundCues, voiceSettings.spokenResponses, { key, enabled -> voiceSettings.set(key, enabled) }, modelConfigStore.load(), { modelConfigStore.save(it); statusText = "Модель сохранена" }, autonomySettingsStore.mode, mapOf("android.local_command" to autonomySettingsStore.isToolEnabled("android.local_command"), "android.workspace" to autonomySettingsStore.isToolEnabled("android.workspace"), "android.termux" to autonomySettingsStore.isToolEnabled("android.termux"), "android.screen_accessibility" to autonomySettingsStore.isToolEnabled("android.screen_accessibility"), "internet.https_get" to autonomySettingsStore.isToolEnabled("internet.https_get"), "android.notifications" to autonomySettingsStore.isToolEnabled("android.notifications"), "android.media_controls" to autonomySettingsStore.isToolEnabled("android.media_controls"), "android.assistant_settings" to autonomySettingsStore.isToolEnabled("android.assistant_settings"), "memory.library" to autonomySettingsStore.isToolEnabled("memory.library"), "android.apps" to autonomySettingsStore.isToolEnabled("android.apps")), autonomySettingsStore.categoryOverrides(), autonomySettingsStore.maxRetriesPerStep, { mode, tools, overrides, retries -> autonomySettingsStore.mode = mode; tools.forEach { (id, enabled) -> autonomySettingsStore.setToolEnabled(id, enabled) }; autonomySettingsStore.setCategoryOverrides(overrides); autonomySettingsStore.maxRetriesPerStep = retries; statusText = "Автономность сохранена" }, workspaceManager.isConfigured(), { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); workspaceManager.setTree(uri); statusText = "Рабочая папка подключена" }.onFailure { statusText = "Не удалось подключить папку" } }, { conversationMemory.clear(); agentLog = emptyList(); responseText = "Локальная память очищена."; statusText = "Память очищена" }, { notificationHistoryStore.clear(); statusText = "История уведомлений очищена" }, pendingApproval, ::resolveActionApproval, taskRunning, ::cancelCurrentTask, assistantPreferencesStore.assistantName, assistantPreferencesStore.profanityEnabled, assistantPreferencesStore.contextMessages, assistantPreferencesStore.memoryEnabled, { name, profanity, context, memory -> assistantPreferencesStore.assistantName = name; assistantPreferencesStore.profanityEnabled = profanity; assistantPreferencesStore.contextMessages = context; assistantPreferencesStore.memoryEnabled = memory; statusText = "Настройки ассистента сохранены" }, elevenLabsSettingsStore.load(), { value -> elevenLabsSettingsStore.save(value); statusText = "Настройки ElevenLabs сохранены" }, initialSttModel = speechRecognitionSettingsStore.sttModelId, onSpeechModelChange = { modelName -> if (modelName == SpeechRecognitionSettingsStore.ANDROID_RUSSIAN) { speechRecognitionSettingsStore.sttModelId = modelName; localSpeechEngine.setSttModel(SttModel.PARAKEET_EOU); refreshBackgroundWakeRecognizer(); statusText = "Выбран системный русский распознаватель Android" } else { val selected = runCatching { SttModel.valueOf(modelName) }.getOrDefault(SttModel.PARAKEET_EOU); speechRecognitionSettingsStore.sttModel = selected; localSpeechEngine.setSttModel(selected); refreshBackgroundWakeRecognizer(); statusText = "Модель распознавания сохранена: " + selected.name } }, initialCloudEnabled = speechRecognitionSettingsStore.cloudEnabled, initialCloudEndpoint = speechRecognitionSettingsStore.cloudEndpoint, initialCloudModel = speechRecognitionSettingsStore.cloudModel, initialCloudApiKey = speechRecognitionSettingsStore.cloudApiKey, onCloudSettingsChange = { enabled, endpoint, model, key -> speechRecognitionSettingsStore.cloudEnabled = enabled; speechRecognitionSettingsStore.cloudEndpoint = endpoint; speechRecognitionSettingsStore.cloudModel = model; speechRecognitionSettingsStore.cloudApiKey = key; cloudSpeechEngine.configure(endpoint, model, key); statusText = if (enabled) "Облачное распознавание включено" else "Локальное распознавание включено" }, permissionPrompt = permissionPrompt, onPermissionPromptAction = ::handlePermissionPromptAction)
+                if (!islandPermissionGranted) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).clickable {
+                            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+                        },
+                        color = Panel,
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Blue)
+                    ) {
+                        Text("Включить Dynamic Island", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                }
             }
         }
         ensureBackgroundWakeRunning()
@@ -791,6 +808,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        islandPermissionGranted = Settings.canDrawOverlays(this)
         if (Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) {
             statusText = "Доступ к общим файлам устройства включён."
         }
