@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -41,7 +42,7 @@ class ScheduledReminderStore(private val context: Context) {
         save(items)
         schedule(reminder)
         val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(triggerAt))
-        return "Поставил напоминание на $time: «$clean». Уведомление придёт от Android, даже если VIX закрыт."
+        return "Поставил напоминание на $time: «$clean». VIX запланировал системное уведомление, даже если приложение закрыто."
     }
 
     @Synchronized fun cancel(query: String): String {
@@ -98,6 +99,12 @@ class ScheduledReminderStore(private val context: Context) {
 
     @Synchronized fun deliver(id: Long) {
         val reminder = all().firstOrNull { it.id == id } ?: return
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            val retry = reminder.copy(triggerAt = System.currentTimeMillis() + 10L * 60_000L)
+            save(all().map { if (it.id == id) retry else it })
+            schedule(retry)
+            return
+        }
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Напоминания VIX", NotificationManager.IMPORTANCE_HIGH))
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
