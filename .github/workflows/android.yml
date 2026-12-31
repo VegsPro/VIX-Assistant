@@ -1,4 +1,4 @@
-name: Android validation and APK build (VIX Assistant 0.27.0)
+name: Android validation and signed APK build (VIX Assistant 0.27.0)
 
 on:
   push:
@@ -36,9 +36,15 @@ jobs:
       - name: Run unit tests and Android lint
         run: gradle testDebugUnitTest lintDebug
 
-  build-debug-apk:
+  build-signed-release-apk:
+    if: github.event_name != 'pull_request'
     needs: validate
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,12 +61,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build installable debug APK
-        run: gradle assembleDebug
-      - name: Upload APK artifact
+      - name: Restore release signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_KEYSTORE_BASE64}" || { echo "Missing Actions secret: ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "${ANDROID_KEYSTORE_PASSWORD}" || { echo "Missing Actions secret: ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "${ANDROID_KEY_ALIAS}" || { echo "Missing Actions secret: ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "${ANDROID_KEY_PASSWORD}" || { echo "Missing Actions secret: ANDROID_KEY_PASSWORD"; exit 1; }
+          KEYSTORE_PATH="${RUNNER_TEMP}/vix-assistant-release.jks"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          chmod 600 "${KEYSTORE_PATH}"
+          echo "ANDROID_KEYSTORE_PATH=${KEYSTORE_PATH}" >> "${GITHUB_ENV}"
+      - name: Build signed release APK
+        run: gradle assembleRelease
+      - name: Verify APK signature
+        run: |
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          apksigner verify --verbose "$APK"
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: vix-assistant-0.27.0-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: vix-assistant-0.27.0-release-signed
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
