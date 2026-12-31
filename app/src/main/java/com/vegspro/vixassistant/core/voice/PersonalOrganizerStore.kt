@@ -52,7 +52,7 @@ class PersonalOrganizerStore(context: Context) {
         }
         val readNote = Regex("""^(?:прочитай|открой|покажи) заметку\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (readNote != null) {
-            val query = readNote.groupValues[1].trim().trim('"', '\\'')
+            val query = readNote.groupValues[1].trim().trim('"')
             val items = notes().sortedByDescending { it.createdAt }
             val index = query.removePrefix("номер ").toIntOrNull()
             val note = if (index != null) items.getOrNull(index - 1) else items.firstOrNull {
@@ -63,7 +63,7 @@ class PersonalOrganizerStore(context: Context) {
         }
         val deleteNote = Regex("""^(?:удали|убери) заметку\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (deleteNote != null) {
-            val query = deleteNote.groupValues[1].trim().trim('"', '\\'')
+            val query = deleteNote.groupValues[1].trim().trim('"')
             val items = notes()
             val index = query.removePrefix("номер ").toIntOrNull()
             val note = if (index != null) items.sortedByDescending { it.createdAt }.getOrNull(index - 1)
