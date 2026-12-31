@@ -228,11 +228,11 @@ class WakeWordService : Service() {
         runCatching {
             systemRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             systemRecognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
-                override fun onBeginningOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Слушаю русскую речь…"); if (!WakeListenerSettings(this@WakeWordService).silenced) VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Фоновое пробуждение") }
+                override fun onReadyForSpeech(params: Bundle?) { updateNotification("Микрофон активен • ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
+                override fun onBeginningOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Микрофон активен • распознаю речь") }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю фразу…"); if (!WakeListenerSettings(this@WakeWordService).silenced) VixIslandOverlay.update(this@WakeWordService, "THINKING", "Распознаю", "Проверяю услышанную фразу") }
+                override fun onEndOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…") }
                 override fun onError(error: Int) {
                     val message = when (error) {
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Русский офлайн-пакет не установлен. Скачай его в Speech Services."
@@ -392,16 +392,16 @@ class WakeWordService : Service() {
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { VixIslandOverlay.update(this@WakeWordService, "SPEAKING", "Говорю", message) }
+            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)) }
             override fun onDone(utteranceId: String?) {
-                VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Жду твою команду")
+                updateNotification("Ответил. Снова слушаю команду…")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 450)
             }
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
-                VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Жду твою команду")
+                updateNotification("Ответил. Снова слушаю команду…")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 700)
@@ -513,11 +513,16 @@ class WakeWordService : Service() {
         val stopIntent = Intent(this, WakeWordService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(this, 21, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .setSmallIcon(com.vegspro.vixassistant.R.drawable.ic_vix_notification)
             .setContentTitle("VIX Assistant • " + AssistantPreferencesStore(this).assistantName)
             .setContentText(message)
             .setContentIntent(contentIntent)
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(android.R.drawable.ic_media_pause, "Выключить", stopPending)
             .build()
     }
