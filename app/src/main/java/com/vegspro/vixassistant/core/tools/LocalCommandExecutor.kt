@@ -239,7 +239,8 @@ class LocalCommandExecutor(private val context: Context) {
         val body = match.groupValues[3].trim().take(12000)
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) return "Проверь адрес электронной почты."
         return try {
-            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(address)))
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                .putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
                 .putExtra(Intent.EXTRA_SUBJECT, subject)
                 .putExtra(Intent.EXTRA_TEXT, body)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
