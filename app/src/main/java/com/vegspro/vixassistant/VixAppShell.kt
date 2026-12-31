@@ -181,6 +181,7 @@ fun AssistantHome(
     val wakeModelStore = remember { WakeModelStore(context) }
     var wakePhrase by remember { mutableStateOf(wakeSettings.wakePhrase) }
     var wakeResponse by remember { mutableStateOf(wakeSettings.wakeResponse) }
+    var wakeMode by remember { mutableStateOf(wakeSettings.wakeMode) }
     var wakeModelInstalled by remember { mutableStateOf(wakeModelStore.isInstalled()) }
     var showWakeModelPrompt by remember { mutableStateOf(false) }
     var wakeModelStatus by remember { mutableStateOf("") }
@@ -738,6 +739,22 @@ fun AssistantHome(
                                 OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
                                 OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialCloudEnabled) "Облачное STT • " + initialCloudModel else "Локальное STT • " + if (selectedSttModelName == "ANDROID_RUSSIAN") "Android • Русский" else when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
+                                Text("Режим фонового распознавания", color = fg, fontWeight = FontWeight.SemiBold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = wakeMode == WakeListenerSettings.MODE_FAST,
+                                        onClick = { wakeMode = WakeListenerSettings.MODE_FAST; wakeSettings.wakeMode = wakeMode },
+                                        label = { Text("Быстрый KWS") },
+                                        leadingIcon = { Icon(Icons.Default.Bolt, null) }
+                                    )
+                                    FilterChip(
+                                        selected = wakeMode == WakeListenerSettings.MODE_PRECISE,
+                                        onClick = { wakeMode = WakeListenerSettings.MODE_PRECISE; wakeSettings.wakeMode = wakeMode },
+                                        label = { Text("Точнее через STT") },
+                                        leadingIcon = { Icon(Icons.Default.Tune, null) }
+                                    )
+                                }
+                                Text(if (wakeMode == WakeListenerSettings.MODE_FAST) "Низкая задержка и меньшая нагрузка. Требуется KWS-модель именно под выбранную фразу." else "Полное локальное распознавание речи для поиска фразы. Обычно медленнее и расходует больше ресурсов.", color = muted, fontSize = 10.sp)
                                 Text("Фраза пробуждения", color = fg, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(
                                     value = wakePhrase,
