@@ -725,22 +725,41 @@ fun AssistantHome(
                             }
                         } else when(activeSettingsPage) {
                             "Глобальные" -> {
-                                SectionHeader(title = "Общие настройки")
-                                Text("Оформление приложения, системные уведомления и управление сохранёнными данными.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Задачи", "Островок", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { openSettingsPage(label) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                                        Icon(Icons.Default.ChevronRight, null, tint = muted)
-                                    }
+                                SectionHeader(title = "Глобальные настройки")
+                                Text("Настройки самого приложения и его взаимодействия с Android.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                listOf("Внешний вид", "Уведомления", "Приватность").forEach { label ->
+                                    SettingsNavigationCard(label = label, description = when (label) {
+                                        "Внешний вид" -> "Тема, цвета и оформление интерфейса"
+                                        "Уведомления" -> "Системные уведомления и их очистка"
+                                        else -> "Разрешения и управление данными приложения"
+                                    }, icon = when (label) {
+                                        "Внешний вид" -> Icons.Default.Palette
+                                        "Уведомления" -> Icons.Default.Notifications
+                                        else -> Icons.Default.Security
+                                    }, onClick = { openSettingsPage(label) })
                                 }
                             }
                             "Настройки ассистента" -> {
-                                SectionHeader(title = "Настройки ассистента")
-                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Задачи", "Островок", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(label) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                                        Icon(Icons.Default.ChevronRight, null, tint = muted)
-                                    }
+                                SectionHeader(title = "Ассистент")
+                                Text("Поведение VIX, память, голосовые функции и инструменты.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Островок", "ИИ и автономность", "Сценарии").forEach { label ->
+                                    SettingsNavigationCard(label = label, description = when (label) {
+                                        "Параметры ассистента" -> "Имя, характер, контекст и память диалогов"
+                                        "Библиотека памяти" -> "Факты и заметки, доступные VIX"
+                                        "Задачи" -> "Список дел, статусы и напоминания"
+                                        "Голос" -> "Распознавание, пробуждение и озвучивание"
+                                        "Островок" -> "Плавающий индикатор активности"
+                                        "ИИ и автономность" -> "Модели, инструменты и рабочая область"
+                                        else -> "Автоматизация и голосовые сценарии"
+                                    }, icon = when (label) {
+                                        "Параметры ассистента" -> Icons.Default.Tune
+                                        "Библиотека памяти" -> Icons.Default.Memory
+                                        "Задачи" -> Icons.Default.TaskAlt
+                                        "Голос" -> Icons.Default.GraphicEq
+                                        "Островок" -> Icons.Default.BubbleChart
+                                        "ИИ и автономность" -> Icons.Default.SmartToy
+                                        else -> Icons.Default.AccountTree
+                                    }, onClick = { openSettingsPage(label) })
                                 }
                             }
                             "Островок" -> {
@@ -1214,7 +1233,15 @@ fun AssistantHome(
                                 Text("VIX может читать видимый текст и элементы интерфейса через службу специальных возможностей. Полноценное распознавание изображения экрана пока не подключено.", color = muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Настроить доступ к экрану Android") }
                             }
-                            "О приложении" -> { Text("VIX Assistant", color = fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("Версия 0.19.2 • " + context.packageName, color = muted); Text("Открытый исходный код и лицензии компонентов доступны в GitHub-репозитории.", color = muted, fontSize = 12.sp) }
+                            "О приложении" -> {
+                                SectionHeader(title = "VIX Assistant")
+                                Text("Версия " + (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "неизвестна"), color = muted, fontSize = 12.sp)
+                                Text("Проект, новости и видео о разработке VIX.", color = muted, fontSize = 12.sp)
+                                Spacer(Modifier.height(8.dp))
+                                AboutLinkCard("GitHub", "Исходный код и развитие проекта", R.drawable.ic_brand_github, Color(0xFFE6EDF3), "https://github.com/VegsPro/VIX-Assistant") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                AboutLinkCard("Telegram", "Канал MSTRBLOCK", R.drawable.ic_brand_telegram, Color(0xFF2AABEE), "https://t.me/mstrblock") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                AboutLinkCard("YouTube", "Видео и обновления MSTRBLOCK", R.drawable.ic_brand_youtube, Color(0xFFFF4545), "https://youtube.com/@mstrblock?si=dqMZs2GA0CvYuC8G") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientOutlinedButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -1572,4 +1599,52 @@ private fun addUiMessage(prefs: android.content.SharedPreferences, old: List<UiC
     val updated = (old.filterNot { it.id == id } + UiConversation(id, title, System.currentTimeMillis(), msgs)).sortedByDescending { it.updated }.take(100)
     writeUiHistory(prefs, updated)
     done(updated to msgs)
+}
+
+
+@Composable
+private fun SettingsNavigationCard(label: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.13f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 14.sp)
+        }
+        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AboutLinkCard(title: String, subtitle: String, iconRes: Int, tint: Color, url: String, onOpen: (String) -> Unit) {
+    val transition = rememberInfiniteTransition(label = "about-link-$title")
+    val iconScale by transition.animateFloat(
+        initialValue = 0.96f, targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(1450), RepeatMode.Reverse),
+        label = "about-link-icon-$title"
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f))
+            .border(1.dp, tint.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+            .clickable { onOpen(url) }.animateContentSize()
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Image(painterResource(iconRes), contentDescription = title, modifier = Modifier.size(25.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
+        }
+        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+        }
+        Icon(Icons.Default.OpenInNew, null, tint = tint, modifier = Modifier.size(19.dp))
+    }
 }
