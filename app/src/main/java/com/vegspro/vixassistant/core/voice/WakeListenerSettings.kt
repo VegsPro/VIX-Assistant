@@ -12,6 +12,11 @@ class WakeListenerSettings(context: Context) {
         get() = preferences.getBoolean("enabled", false)
         set(value) { preferences.edit().putBoolean("enabled", value).apply() }
 
+    /** User-requested quiet mode: only a wake phrase may reactivate the assistant. */
+    var silenced: Boolean
+        get() = preferences.getBoolean("silenced", false)
+        set(value) { preferences.edit().putBoolean("silenced", value).apply() }
+
     /** Explicit opt-in gate shown before the always-on microphone listener can be enabled. */
     var backgroundAllowed: Boolean
         get() = preferences.getBoolean("background_allowed", false)
