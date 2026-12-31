@@ -10,7 +10,18 @@ class VixAccessibilityService : AccessibilityService() {
         current = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) {
+            val packageName = event.packageName?.toString()
+            if (!packageName.isNullOrBlank()) {
+                com.vegspro.vixassistant.core.voice.ListeningSuppression
+                    .updateForegroundPackage(this, packageName)
+            }
+        }
+    }
     override fun onInterrupt() {}
 
     fun launchPackage(packageName: String): Boolean {
