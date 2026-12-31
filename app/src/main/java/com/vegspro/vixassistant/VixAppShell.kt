@@ -720,7 +720,7 @@ fun AssistantHome(
                             "Глобальные" -> {
                                 SectionHeader(title = "Общие настройки")
                                 Text("Оформление приложения, системные уведомления и управление сохранёнными данными.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Задачи", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
+                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Задачи", "Островок", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { openSettingsPage(label) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
@@ -729,7 +729,7 @@ fun AssistantHome(
                             }
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
-                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
+                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Задачи", "Островок", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(label) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
@@ -1289,7 +1289,7 @@ fun AssistantHome(
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = latestError != null && latestError != dismissedError,
-            modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp).padding(top = 8.dp),
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 14.dp).padding(top = 10.dp),
             enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(180)) { -it },
             exit = androidx.compose.animation.fadeOut(tween(140)) + androidx.compose.animation.slideOutVertically(tween(140)) { -it }
         ) {
