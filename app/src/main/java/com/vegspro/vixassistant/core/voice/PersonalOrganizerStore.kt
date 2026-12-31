@@ -50,6 +50,28 @@ class PersonalOrganizerStore(context: Context) {
             if (items.isEmpty()) return "Заметок пока нет."
             return items.mapIndexed { i, n -> "${i + 1}. ${n.title}" + if (n.body.isNotBlank() && n.body != n.title) ": ${n.body.take(180)}" else "" }.joinToString("\n")
         }
+        val readNote = Regex("""^(?:прочитай|открой|покажи) заметку\\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (readNote != null) {
+            val query = readNote.groupValues[1].trim().trim('"', '\\'')
+            val items = notes().sortedByDescending { it.createdAt }
+            val index = query.removePrefix("номер ").toIntOrNull()
+            val note = if (index != null) items.getOrNull(index - 1) else items.firstOrNull {
+                it.title.contains(query, true) || it.body.contains(query, true)
+            }
+            return note?.let { "Заметка «${it.title}»:\n${it.body.ifBlank { it.title }}" }
+                ?: "Не нашёл заметку «$query»."
+        }
+        val deleteNote = Regex("""^(?:удали|убери) заметку\\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (deleteNote != null) {
+            val query = deleteNote.groupValues[1].trim().trim('"', '\\'')
+            val items = notes()
+            val index = query.removePrefix("номер ").toIntOrNull()
+            val note = if (index != null) items.sortedByDescending { it.createdAt }.getOrNull(index - 1)
+                else items.firstOrNull { it.title.contains(query, true) }
+            if (note == null) return "Не нашёл заметку «$query»."
+            saveNotes(items.filterNot { it.id == note.id })
+            return "Удалил заметку «${note.title}»."
+        }
         val shoppingAdd = Regex("""^(?:добавь|запиши) (?:в список покупок|в покупки)\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (shoppingAdd != null) {
             val values = shoppingAdd.groupValues[1].split(Regex("""\s*,\s*|\s+и\s+""")).map { it.trim().trimEnd('.') }.filter { it.isNotBlank() }
