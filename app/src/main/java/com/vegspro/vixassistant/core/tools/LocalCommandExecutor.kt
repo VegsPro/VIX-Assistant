@@ -47,7 +47,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
             command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
-            command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(command)
+            command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(originalCommand)
             command.startsWith("отправь sms ") || command.startsWith("напиши sms ") || command.startsWith("отправь смс ") || command.startsWith("напиши смс ") -> composeSms(originalCommand)
             command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
@@ -159,12 +159,13 @@ class LocalCommandExecutor(private val context: Context) {
 
     private fun openNavigation(command: String): String {
         val normalized = command.lowercase(Locale("ru"))
-        val destination = when {
-            normalized.startsWith("построй маршрут до ") -> command.substringAfter("построй маршрут до ", ignoreCase = true)
-            normalized.startsWith("проложи маршрут до ") -> command.substringAfter("проложи маршрут до ", ignoreCase = true)
-            normalized.startsWith("найди адрес ") -> command.substringAfter("найди адрес ", ignoreCase = true)
-            else -> command.substringAfter("навигация до ", ignoreCase = true)
-        }.trim()
+        val prefix = when {
+            normalized.startsWith("построй маршрут до ") -> "построй маршрут до "
+            normalized.startsWith("проложи маршрут до ") -> "проложи маршрут до "
+            normalized.startsWith("найди адрес ") -> "найди адрес "
+            else -> "навигация до "
+        }
+        val destination = command.drop(prefix.length).trim()
         if (destination.isBlank()) return "Назови адрес или место назначения."
         return try {
             val uri = Uri.parse("geo:0,0?q=" + Uri.encode(destination))
@@ -174,8 +175,13 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun dialNumber(command: String): String {
-        val number = command.removePrefix("позвони по номеру ").removePrefix("набери номер ").removePrefix("позвони ").trim()
-            .replace(Regex("""[^+0-9*#]"""), "")
+        val normalized = command.lowercase(Locale("ru"))
+        val prefix = when {
+            normalized.startsWith("позвони по номеру ") -> "позвони по номеру "
+            normalized.startsWith("набери номер ") -> "набери номер "
+            else -> "позвони "
+        }
+        val number = command.drop(prefix.length).trim().replace(Regex("""[^+0-9*#]"""), "")
         if (number.count { it.isDigit() } < 3) return "Для звонка по номеру скажи, например: «Позвони по номеру плюс четыре три…»."
         return try {
             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
