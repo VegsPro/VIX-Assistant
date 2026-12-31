@@ -49,6 +49,9 @@ class RuleBasedPlanner {
         if (normalized in listOf("прочитай экран", "что на экране", "посмотри на экран")) {
             return screenAction(JSONObject().put("operation", "inspect"), ActionCategory.READ_LOCAL_DATA, "Прочитать видимый текст экрана")
         }
+        if (normalized in listOf("сделай скриншот", "сделай снимок экрана", "скриншот", "сними экран")) {
+            return screenAction(JSONObject().put("operation", "screenshot"), ActionCategory.CREATE_OR_EDIT_LOCAL, "Сделать системный снимок экрана")
+        }
         if (normalized.startsWith("нажми на ")) {
             val target = text.substringAfter("нажми на ").trim()
             if (target.isNotBlank()) return screenAction(JSONObject().put("operation", "tap_text").put("text", target), ActionCategory.UNKNOWN, "Нажать элемент интерфейса: $target")
