@@ -543,6 +543,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processTypedCommand(command: String) {
+        VixIslandOverlay.update(this, "THINKING", "Думаю", command)
         // Text requests must not inherit the voice-chat auto-listen loop.
         textInteractionActive = true
         recognitionRequested = false
