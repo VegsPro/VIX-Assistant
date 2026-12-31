@@ -57,6 +57,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -87,6 +88,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -133,7 +136,8 @@ fun AssistantHome(
     onOpenAgentFile: (String) -> Unit = {},
     onImportAttachment: (Uri, String) -> String? = { _, _ -> null },
     onDismissAgentFile: () -> Unit = {},
-    onInterruptSpeech: () -> Unit = {}
+    onInterruptSpeech: () -> Unit = {},
+    onSpeakMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -181,6 +185,8 @@ fun AssistantHome(
     var activeId by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var messages by remember { mutableStateOf(emptyList<UiMessage>()) }
     val chatListState = rememberLazyListState()
+    var messageMenuId by remember { mutableStateOf<Long?>(null) }
+    val haptic = LocalHapticFeedback.current
     var history by remember { mutableStateOf(readUiHistory(prefs)) }
     var showMore by remember { mutableStateOf(false) }
     var showModel by remember { mutableStateOf(false) }
@@ -411,6 +417,12 @@ fun AssistantHome(
     LaunchedEffect(page, messages.size) {
         if (page == "chat" && messages.isNotEmpty()) {
             chatListState.animateScrollToItem(messages.lastIndex)
+        }
+    }
+    // Keep the newest streaming text in view even when the list size does not change.
+    LaunchedEffect(page, messages.lastOrNull()?.text) {
+        if (page == "chat" && messages.isNotEmpty()) {
+            chatListState.scrollToItem(messages.lastIndex)
         }
     }
     val useDarkTheme = true
@@ -780,33 +792,89 @@ fun AssistantHome(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 items(messages, key = { it.time }) { m ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start) {
+                                    val bubbleShape = RoundedCornerShape(
+                                        17.dp, 17.dp,
+                                        if (m.role == "user") 5.dp else 17.dp,
+                                        if (m.role == "assistant") 5.dp else 17.dp
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = if (m.role == "user") Arrangement.End else Arrangement.Start
+                                    ) {
                                         Column(
-                                            Modifier.fillMaxWidth(0.88f).animateContentSize(spring(stiffness = 420f))
-                                                .clip(RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
-                                                .background(if (m.role == "user") accentPanelStrong else cardSurface)
-                                                .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, RoundedCornerShape(20.dp, 20.dp, if (m.role == "user") 7.dp else 20.dp, if (m.role == "assistant") 7.dp else 20.dp))
-                                                .padding(horizontal = 14.dp, vertical = 11.dp)
+                                            Modifier.fillMaxWidth(0.91f)
+                                                .animateContentSize(spring(stiffness = 520f, dampingRatio = 0.88f))
+                                                .clip(bubbleShape)
+                                                .background(if (m.role == "user") accentPanelStrong.copy(alpha = .92f) else cardSurface.copy(alpha = .94f))
+                                                .border(1.dp, if (m.role == "user") accentBorder else accentSoftBorder, bubbleShape)
+                                                .combinedClickable(
+                                                    onClick = {},
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        messageMenuId = m.time
+                                                    }
+                                                )
+                                                .padding(horizontal = 11.dp, vertical = 8.dp)
                                         ) {
                                             if (m.text.isBlank() && taskRunning && m.role == "assistant") {
-                                                Text("${assistantName} формирует ответ…", color = muted, fontSize = 13.sp)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("${assistantName} формирует ответ…", color = muted, fontSize = 12.sp)
+                                                    Spacer(Modifier.width(7.dp))
+                                                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = accentColor)
+                                                }
                                             } else {
-                                                SelectionContainer {
-                                                    MarkdownMessageText(m.text, fg, accentColor)
-                                                }
-                                                if (m.role == "assistant" && m.text.isNotBlank()) {
-                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                                        IconButton(
-                                                            onClick = {
-                                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Сообщение VIX", m.text))
-                                                            },
-                                                            modifier = Modifier.size(30.dp)
-                                                        ) { Icon(Icons.Default.ContentCopy, "Копировать сообщение", tint = muted, modifier = Modifier.size(15.dp)) }
-                                                    }
-                                                }
+                                                SelectionContainer { MarkdownMessageText(m.text, fg, accentColor) }
                                             }
-                                            Text(SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(m.time)), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 2.dp))
+                                            Text(
+                                                SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(m.time)),
+                                                color = muted.copy(alpha = .72f), fontSize = 9.sp,
+                                                modifier = Modifier.align(Alignment.End).padding(top = 3.dp)
+                                            )
+                                            DropdownMenu(
+                                                expanded = messageMenuId == m.time,
+                                                onDismissRequest = { messageMenuId = null },
+                                                modifier = Modifier.background(Color(0xFF172334), RoundedCornerShape(17.dp))
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Скопировать", fontSize = 13.sp) },
+                                                    leadingIcon = { Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp), tint = accentColor) },
+                                                    onClick = {
+                                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Сообщение VIX", m.text))
+                                                        messageMenuId = null
+                                                    },
+                                                    enabled = m.text.isNotBlank()
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Цитировать", fontSize = 13.sp) },
+                                                    leadingIcon = { Icon(Icons.Default.FormatQuote, null, modifier = Modifier.size(18.dp), tint = accentColor) },
+                                                    onClick = {
+                                                        val quote = m.text.lines().joinToString("\n") { "> $it" }
+                                                        draft = if (draft.isBlank()) "$quote\n\n" else "$draft\n\n$quote\n\n"
+                                                        messageMenuId = null
+                                                    },
+                                                    enabled = m.text.isNotBlank()
+                                                )
+                                                if (m.role == "assistant" && m.text.isNotBlank()) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Озвучить", fontSize = 13.sp) },
+                                                        leadingIcon = { Icon(Icons.Default.VolumeUp, null, modifier = Modifier.size(18.dp), tint = accentColor) },
+                                                        onClick = { messageMenuId = null; onSpeakMessage(m.text) }
+                                                    )
+                                                }
+                                                DropdownMenuItem(
+                                                    text = { Text("Удалить", fontSize = 13.sp, color = Color(0xFFFF7B86)) },
+                                                    leadingIcon = { Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(18.dp), tint = Color(0xFFFF7B86)) },
+                                                    onClick = {
+                                                        val updated = messages.filterNot { it.time == m.time }
+                                                        messageMenuId = null
+                                                        addUiMessage(prefs, history, activeId, updated, saveHistory) { result ->
+                                                            history = result.first
+                                                            messages = result.second
+                                                        }
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
