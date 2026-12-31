@@ -15,12 +15,25 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore) : Ass
     override fun canRetry(input: String): Boolean = isAvailable()
 
     override fun execute(input: String): ToolResult = runCatching {
-        val limit = JSONObject(input).optInt("limit", 20).coerceIn(1, 40)
-        val formatter = SimpleDateFormat("HH:mm dd.MM", Locale.getDefault())
-        val entries = store.read().takeLast(limit).asReversed()
-        val output = entries.joinToString("\n\n") {
-            "[${formatter.format(Date(it.postedAt))}] ${it.packageName}\n${it.title}\n${it.text}"
+        val request = JSONObject(input)
+        val limit = request.optInt("limit", 3).coerceIn(1, 3)
+        val now = System.currentTimeMillis()
+        val sinceMs = now - 60_000L
+        val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val entries = store.read()
+            .asSequence()
+            .filter { it.postedAt in sinceMs..now }
+            .sortedByDescending { it.postedAt }
+            .take(limit)
+            .toList()
+        val output = entries.joinToString("\n\n") { entry ->
+            val title = entry.title.trim().ifBlank { "Уведомление" }
+            val body = entry.text.trim()
+            buildString {
+                append(formatter.format(Date(entry.postedAt))).append(". ").append(title)
+                if (body.isNotBlank() && !body.equals(title, ignoreCase = true)) append(". ").append(body)
+            }
         }
-        ToolResult(true, output.ifBlank { "Сохранённых уведомлений нет." })
+        ToolResult(true, output.ifBlank { "За последнюю минуту новых уведомлений нет." })
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось прочитать уведомления.") }
 }
