@@ -78,6 +78,17 @@ class ScheduledReminderStore(private val context: Context) {
                 return add(text, System.currentTimeMillis() + amount.coerceIn(1, 525600) * multiplier)
             }
         }
+        val tomorrow = Regex("""^(?:напомни|поставь напоминание)(?: мне)?\s+завтра\s+в\s+(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (tomorrow != null) {
+            val hour = tomorrow.groupValues[1].toIntOrNull() ?: return null
+            val minute = tomorrow.groupValues[2].toIntOrNull() ?: return null
+            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время в формате часы:минуты."
+            val cal = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            return add(tomorrow.groupValues[3], cal.timeInMillis)
+        }
         val at = Regex("""^(?:напомни|поставь напоминание)(?: мне)?\s+(?:в\s+)?(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (at != null) {
             val hour = at.groupValues[1].toIntOrNull() ?: return null
