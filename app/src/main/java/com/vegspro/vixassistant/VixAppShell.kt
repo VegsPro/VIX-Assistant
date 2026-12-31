@@ -546,7 +546,11 @@ fun AssistantHome(
                                     modifier = Modifier.size(300.dp).graphicsLayer {
                                         val pulse = when (orbState) {
                                             SiriAnimationState.LISTENING -> (0.045f * orbPulse)
-                                            SiriAnimationState.SPEAKING -> ((orbPulse - 0.5f) * 0.075f)
+                                            SiriAnimationState.SPEAKING -> {
+                                                val measured = VixAudioVisualState.level
+                                                val fallback = if (measured > 0.015f) 0f else (orbPulse - 0.5f) * 0.018f
+                                                measured * 0.075f + fallback
+                                            }
                                             SiriAnimationState.THINKING -> (0.018f * orbPulse)
                                             else -> (0.008f * orbPulse)
                                         }
