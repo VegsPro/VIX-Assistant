@@ -48,12 +48,12 @@ class AssistantEngine(
 
     fun cancelCurrentTask() { cancelRequested = true; modelPlanner.cancel(); activeCoordinator?.cancel() }
 
-    fun run(request: String): String {
+    fun run(request: String, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
         cancelRequested = false
-        return runInternal(request, allowScenarioLaunch = true)
+        return runInternal(request, allowScenarioLaunch = true, agentMode = agentMode, voiceRequest = voiceRequest)
     }
 
-    private fun runInternal(request: String, allowScenarioLaunch: Boolean): String {
+    private fun runInternal(request: String, allowScenarioLaunch: Boolean, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         if (allowScenarioLaunch) {
@@ -63,7 +63,7 @@ class AssistantEngine(
         }
         scenarioStore.handleCommand(request)?.let { return rememberAnswer(it) }
         val localPlan = offlinePlanner.plan(request)
-        val plan = if (localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
+        val plan = if (agentMode || localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
             val configuration = modelConfig.load()
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
@@ -71,7 +71,7 @@ class AssistantEngine(
             val libraryContext = memoryLibrary.contextSnapshot()
             val taskContext = taskStore.contextSnapshot()
             val context = listOf(conversationContext, libraryContext, taskContext).filter { it.isNotBlank() }.joinToString("\n\n")
-            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation) }
+            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
@@ -120,7 +120,7 @@ class AssistantEngine(
                         summaryRequest, configuration, emptyList(), memoryContext,
                         assistantSettings.assistantName, assistantSettings.profanityEnabled,
                         onModelReply, assistantSettings.userName, assistantSettings.customContext,
-                        assistantSettings.weatherLocation
+                        assistantSettings.weatherLocation, agentMode, voiceRequest
                     ).assistantReply
                 }.getOrNull()
                 if (!summary.isNullOrBlank()) return rememberAnswer(summary)
@@ -147,7 +147,7 @@ class AssistantEngine(
                         summaryRequest, configuration, emptyList(), memoryContext,
                         assistantSettings.assistantName, assistantSettings.profanityEnabled,
                         onModelReply, assistantSettings.userName, assistantSettings.customContext,
-                        assistantSettings.weatherLocation
+                        assistantSettings.weatherLocation, agentMode, voiceRequest
                     ).assistantReply
                 }.getOrNull()
                 if (!summary.isNullOrBlank()) return rememberAnswer(summary)
@@ -197,13 +197,13 @@ class AssistantEngine(
                     "Пауза ${seconds} сек."
                 }
                 lowerStep.startsWith(".say ") -> step.substringAfter(" ").trim().takeIf { it.isNotBlank() }?.let { "Произнесено: $it" } ?: "Команда .say требует текст."
-                lowerStep.startsWith(".open ") -> runInternal("Открой " + step.substringAfter(" ").trim(), allowScenarioLaunch = false)
-                lowerStep.startsWith(".tap ") -> runInternal("Нажми " + step.substringAfter(" ").trim(), allowScenarioLaunch = false)
-                lowerStep.startsWith(".type ") -> runInternal("Введи текст " + step.substringAfter(" ").trim(), allowScenarioLaunch = false)
-                lowerStep == ".back" -> runInternal("Нажми кнопку назад", allowScenarioLaunch = false)
-                lowerStep == ".home" -> runInternal("Перейди на главный экран", allowScenarioLaunch = false)
+                lowerStep.startsWith(".open ") -> runInternal("Открой " + step.substringAfter(" ").trim(), allowScenarioLaunch = false, agentMode = true, voiceRequest = voiceRequest)
+                lowerStep.startsWith(".tap ") -> runInternal("Нажми " + step.substringAfter(" ").trim(), allowScenarioLaunch = false, agentMode = true, voiceRequest = voiceRequest)
+                lowerStep.startsWith(".type ") -> runInternal("Введи текст " + step.substringAfter(" ").trim(), allowScenarioLaunch = false, agentMode = true, voiceRequest = voiceRequest)
+                lowerStep == ".back" -> runInternal("Нажми кнопку назад", allowScenarioLaunch = false, agentMode = true, voiceRequest = voiceRequest)
+                lowerStep == ".home" -> runInternal("Перейди на главный экран", allowScenarioLaunch = false, agentMode = true, voiceRequest = voiceRequest)
                 step.startsWith(".") -> "Неизвестная команда конструктора: $step"
-                else -> runInternal(step, allowScenarioLaunch = false)
+                else -> runInternal(step, allowScenarioLaunch = false, agentMode = true, voiceRequest = voiceRequest)
             }
 
             if (result.contains("Требуется разрешение:", ignoreCase = true)) {
