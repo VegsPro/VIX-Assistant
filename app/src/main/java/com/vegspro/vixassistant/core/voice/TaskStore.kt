@@ -57,6 +57,21 @@ class TaskStore(private val context: Context) {
         return "Удалил задачу: «${removed.text}»."
     }
 
+    /** Compact live snapshot injected into the model context on every request. */
+    fun contextSnapshot(): String {
+        val items = all()
+        val pending = items.filterNot { it.done }
+        val done = items.filter { it.done }
+        return buildString {
+            appendLine("СПИСОК ЗАДАЧ VIX (актуальные данные из локального хранилища):")
+            appendLine("Невыполнено: ${pending.size}")
+            pending.forEachIndexed { i, task -> appendLine("PENDING ${i + 1}. ${task.text} [id=${task.id}]") }
+            appendLine("Выполнено: ${done.size}")
+            done.takeLast(30).forEach { appendLine("DONE: ${it.text} [id=${it.id}]") }
+            append("Правило: отвечай о задачах только по этому списку. Не утверждай, что добавил/завершил задачу, пока TaskStore не подтвердил операцию.")
+        }
+    }
+
     fun list(): String {
         val items = all()
         if (items.isEmpty()) return "Список задач пока пуст."
@@ -94,8 +109,10 @@ class TaskStore(private val context: Context) {
     fun handleCommand(raw: String): String? {
         val command = raw.trim()
         val lower = command.lowercase(Locale("ru"))
-        if (lower in listOf("покажи задачи", "список задач", "какие у меня задачи", "мои задачи", "что у меня по задачам")) return list()
+        if (lower in listOf("покажи задачи", "список задач", "какие у меня задачи", "мои задачи", "что у меня по задачам", "посмотри задачи", "посмотри мои задачи", "какие задачи остались", "что осталось сделать", "что мне надо сделать", "что нужно выполнить", "какие дела", "список дел")) return list()
+        if (Regex("""^(?:покажи|посмотри|перечисли|прочитай|напомни|проверь).{0,50}(?:задач|дел)""", RegexOption.IGNORE_CASE).containsMatchIn(command)) return list()
         val add = Regex("""^(?:запиши|добавь|создай|поставь)\s+(?:мне\s+)?задач[ауи]?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
+            ?: Regex("""^(?:запомни|не забудь|мне нужно не забыть|мне надо не забыть)\s*(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (add != null) return add(add.groupValues[1])
         if (lower in listOf("запиши задачу", "добавь задачу", "создай задачу")) return "Какую задачу записать?"
         val completeMatch = Regex("""^(?:зачеркни|отметь|выполни|закрой)\s+(?:задачу\s+)?(.+?)(?:\s+(?:как\s+)?выполненн(?:ой|ым|ая|ено|ена)?)?$""", RegexOption.IGNORE_CASE).find(command)
