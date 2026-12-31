@@ -889,12 +889,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (!recognitionRequested && !ttsSpeaking && !taskRunning) VixIslandOverlay.hide(this)
+        // Do not hide the island on focus changes. TYPE_APPLICATION_OVERLAY can
+        // briefly trigger activity pause/resume callbacks on some OEM builds.
+        // Explicit idle/quiet transitions own the hide lifecycle instead.
     }
 
     override fun onResume() {
         super.onResume()
-        VixIslandOverlay.hide(this)
         if (Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) {
             statusText = "Доступ к общим файлам устройства включён."
         }
