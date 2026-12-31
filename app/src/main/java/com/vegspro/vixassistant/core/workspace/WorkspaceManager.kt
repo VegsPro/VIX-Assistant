@@ -142,6 +142,45 @@ class WorkspaceManager(private val context: Context) {
         return found.joinToString("\n").ifBlank { "Совпадений не найдено." }
     }
 
+    /** Copies a user-picked document into the active workspace so the agent can read it with android.workspace. */
+    fun importUri(uri: Uri, displayName: String): String {
+        val folder = root() ?: error("Рабочая папка не подключена.")
+        val rawName = displayName.substringAfterLast('/').substringAfterLast(':')
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+        require(rawName.isNotBlank() && rawName.length <= 160) { "Недопустимое имя файла." }
+        val dot = rawName.lastIndexOf('.')
+        val stem = if (dot > 0) rawName.substring(0, dot) else rawName
+        val extension = if (dot > 0) rawName.substring(dot) else ""
+        var name = rawName
+        var suffix = 2
+        while (folder.findFile(name) != null) {
+            name = "$stem ($suffix)$extension"
+            suffix++
+            require(suffix < 1000) { "Слишком много файлов с одинаковым именем." }
+        }
+        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        val target = folder.createFile(mime, name) ?: error("Не удалось создать файл в рабочей папке.")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 8_388_608L) { "Файл больше 8 МБ, импорт отменён." }
+                        output.write(buffer, 0, count)
+                    }
+                } ?: error("Не удалось записать файл в рабочую папку.")
+            } ?: error("Не удалось прочитать выбранный файл.")
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+        return name
+    }
+
     fun verifyText(name: String, expected: String): Boolean = runCatching { readText(name) == expected }.getOrDefault(false)
 
     fun uriForFile(name: String): Uri? = resolve(name)?.takeIf { it.isFile && it.canRead() }?.uri
