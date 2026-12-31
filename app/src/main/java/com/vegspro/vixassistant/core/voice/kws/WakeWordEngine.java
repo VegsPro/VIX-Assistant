@@ -412,7 +412,7 @@ public class WakeWordEngine {
             for (ModelSlot m : models) {
                 if (m.session != null) m.session.close();
             }
-            if (env != null) env.close();
+            // OrtEnvironment is process-wide; keep it alive across listener restarts.
         } catch (OrtException e) {
             Log.e(TAG, "Error closing sessions", e);
         }
