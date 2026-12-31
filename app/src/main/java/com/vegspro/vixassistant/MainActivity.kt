@@ -729,7 +729,7 @@ class MainActivity : ComponentActivity() {
 
     private fun isExplicitInterruption(value: String): Boolean {
         val normalized = normalizeSpeech(value)
-        return normalized.matches(Regex("^(стой|стоп|подожди|погоди|замолчи|хватит|остановись|цыц|тише|достаточно|отключись|выключись|молчи|помолчи)( пожалуйста)?$")) ||
+        return normalized.matches(Regex("^(стой|стоп|подожди|погоди|замолчи|хватит|остановись|цыц|тише|достаточно|отключись|выключись|молчи|помолчи|stop|quiet)( пожалуйста)?$")) ||
             normalized.startsWith("подожди ") || normalized.startsWith("погоди ") ||
             normalized.startsWith("стой ") || normalized.startsWith("слушай ") ||
             normalized.startsWith("прекрати слушать") || normalized.startsWith("перестань слушать")
