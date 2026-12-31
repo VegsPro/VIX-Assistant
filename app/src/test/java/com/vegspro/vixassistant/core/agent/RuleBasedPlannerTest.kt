@@ -22,6 +22,24 @@ class RuleBasedPlannerTest {
         assertFalse(plan.requiresModelReasoning)
     }
 
+    @Test fun mediaTransportCommandsAreRoutedLocally() {
+        val expected = mapOf(
+            "поставь музыку на паузу" to "pause",
+            "останови музыку" to "stop",
+            "выключи музыку" to "stop",
+            "прекрати воспроизведение" to "stop",
+            "следующий трек" to "next",
+            "предыдущую песню" to "previous",
+            "продолжи музыку" to "play"
+        )
+        expected.forEach { (command, operation) ->
+            val plan = planner.plan(command)
+            assertEquals(command, "android.media_controls", plan.actions.single().toolId)
+            assertEquals(command, operation, org.json.JSONObject(plan.actions.single().input).getString("operation"))
+            assertFalse(command, plan.requiresModelReasoning)
+        }
+    }
+
     @Test fun greetingReturnsDirectReplyWithoutDeviceAction() {
         val plan = planner.plan("Привет!")
         assertTrue(plan.actions.isEmpty())

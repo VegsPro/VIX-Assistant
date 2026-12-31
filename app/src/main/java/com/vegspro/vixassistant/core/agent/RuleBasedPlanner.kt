@@ -30,7 +30,10 @@ class RuleBasedPlanner {
             return TaskPlan(listOf(PlannedAction("android.assistant_settings", JSONObject().put("operation", "set_profanity").put("enabled", false).toString(), ActionCategory.REVERSIBLE_SETTING, "Отключить мат в речи ассистента")))
         }
         val mediaOperation = when {
-            normalized.contains("на паузу") || normalized == "пауза" -> "pause"
+            normalized == "пауза" || normalized.contains("на паузу") || normalized.contains("поставь музыку на паузу") -> "pause"
+            normalized.contains("останови музыку") || normalized.contains("останови воспроизведение") ||
+                normalized.contains("выключи музыку") || normalized.contains("прекрати воспроизведение") ||
+                normalized == "стоп музыка" || normalized == "стоп" -> "stop"
             normalized.contains("следующий трек") || normalized.contains("следующую песню") -> "next"
             normalized.contains("предыдущий трек") || normalized.contains("предыдущую песню") -> "previous"
             normalized.contains("продолжи музыку") || normalized.contains("продолжи воспроизведение") || normalized == "воспроизведение" -> "play"
