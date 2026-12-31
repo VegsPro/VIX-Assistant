@@ -83,6 +83,10 @@ class RuleBasedPlanner {
         }
 
         val openVerb = normalized.startsWith("открой ") || normalized.startsWith("запусти ")
+        val asksToInteractInsideApp = listOf("нажми плей", "нажми play", "нажми воспроизвести", "нажми кнопку", "нажми на", "и нажми").any(normalized::contains)
+        if (openVerb && asksToInteractInsideApp) {
+            return TaskPlan(emptyList(), requiresModelReasoning = true)
+        }
         val supportedLocal = listOf(
             "фонар", "вспышк", "громче", "тише", "громкость", "включи звук", "восстанови звук", "таймер", "будильник", "разбуди меня в", "секундомер", "который час",
             "сколько времени", "сегодняшн", "какое сегодня", "какая сегодня",
