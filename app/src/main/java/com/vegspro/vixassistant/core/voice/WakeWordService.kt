@@ -76,7 +76,7 @@ class WakeWordService : Service() {
                 context = this,
                 initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
                 onStatus = { value ->
-                    if (value.contains("Слушаю", true)) updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
+                    if (value.contains("Слушаю", true)) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»"); VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Фоновое ожидание фразы") }
                     if (value.contains("Загружаю", true)) updateNotification(value)
                 },
                 onPartial = { },
@@ -84,7 +84,10 @@ class WakeWordService : Service() {
                     handler.post {
                         listening = false
                         localSpeechEngine?.stopListening()
-                        if (phrase.isNotBlank()) handleWakePhrase(phrase)
+                        if (phrase.isNotBlank()) {
+                            val handled = handleWakePhrase(phrase)
+                            if (!handled) VixIslandOverlay.hide(this@WakeWordService)
+                        }
                         if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
                     }
                 },
@@ -465,6 +468,7 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        VixIslandOverlay.hide(this)
         stopped = true
         handler.removeCallbacksAndMessages(null)
         stopKeywordListening()
