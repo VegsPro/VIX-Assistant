@@ -85,12 +85,12 @@ class RuleBasedPlanner {
             "запусти музыку", "открой музыку", "открой wi-fi", "открой вайфай",
             "открой bluetooth", "открой блютуз", "открой камеру",
             "добавь в календарь", "создай событие", "запиши в календарь",
-            "позвони", "набери номер", "отправь sms", "напиши sms",
+            "позвони", "набери номер", "отправь sms", "напиши sms", "отправь смс", "напиши смс",
             "построй маршрут до", "проложи маршрут до", "найди адрес", "навигация до"
         ).any(normalized::contains)
         if (openVerb || supportedLocal) {
             val category = when {
-                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
+                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") || normalized.startsWith("отправь смс ") || normalized.startsWith("напиши смс ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
                 normalized.startsWith("позвони ") || normalized.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("построй маршрут до ") || normalized.startsWith("проложи маршрут до ") || normalized.startsWith("найди адрес ") || normalized.startsWith("навигация до ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 openVerb -> ActionCategory.NAVIGATE_OR_OPEN_APP
