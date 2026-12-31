@@ -50,6 +50,7 @@ class WakeWordService : Service() {
     private var useSystemRussian = false
     private var pendingWakeIntent: PendingIntent? = null
     private var usingKeywordModel = false
+    @Volatile private var partialWakeHandled = false
     private var keywordCapture: AudioCapture? = null
     private var keywordEngine: WakeWordEngine? = null
     private var keywordThread: Thread? = null
@@ -158,6 +159,7 @@ class WakeWordService : Service() {
 
     private fun startListening() {
         if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
+        partialWakeHandled = false
         listening = true
         val settings = WakeListenerSettings(this)
         if (settings.silenced) awaitingFollowUpCommand = false
@@ -288,7 +290,10 @@ class WakeWordService : Service() {
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     handler.post { handleFinalPhrase(phrase) }
                 }
-                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    handlePartialWakePhrase(phrase)
+                }
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
         }.onFailure { error ->
@@ -344,6 +349,29 @@ class WakeWordService : Service() {
         if (usingKeywordModel) stopKeywordListening()
         else if (useSystemRussian) runCatching { systemRecognizer?.cancel() }
         else localSpeechEngine?.stopListening()
+    }
+
+    /**
+     * Wake as soon as a partial transcript contains the configured name.
+     * Waiting for the STT end-of-utterance timeout made short wake phrases feel ignored.
+     */
+    private fun handlePartialWakePhrase(phrase: String) {
+        if (phrase.isBlank() || partialWakeHandled || micReleaseInProgress || awaitingFollowUpCommand) return
+        val configuredName = WakeListenerSettings(this).wakePhrase
+        if (!WakePhraseParser.isAddressedToVex(phrase, configuredName)) return
+        partialWakeHandled = true
+        handler.post {
+            if (stopped || micReleaseInProgress) return@post
+            listening = false
+            if (usingKeywordModel) stopKeywordListening()
+            else if (useSystemRussian) runCatching { systemRecognizer?.cancel() }
+            else localSpeechEngine?.stopListening()
+            val handled = handleWakePhrase(phrase)
+            if (!handled) {
+                partialWakeHandled = false
+                if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 350)
+            }
+        }
     }
 
     private fun handleFinalPhrase(phrase: String) {
