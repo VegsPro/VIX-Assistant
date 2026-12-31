@@ -254,6 +254,9 @@ fun AssistantHome(
     var saveVoiceHistory by remember { mutableStateOf(prefs.getBoolean("voice_history", true)) }
     var lastSavedVoiceTranscript by remember { mutableStateOf("") }
     var wake by remember { mutableStateOf(initialWakeEnabled) }
+    val islandPrefs = remember { context.getSharedPreferences("vix_island_settings", 0) }
+    var islandEnabled by remember { mutableStateOf(islandPrefs.getBoolean("enabled", true)) }
+    var islandTopOffset by remember { mutableIntStateOf(islandPrefs.getInt("top_offset_dp", 0).coerceIn(-24, 80)) }
     var continuous by remember { mutableStateOf(initialConversationEnabled) }
     var interrupt by remember { mutableStateOf(initialInterruptEnabled) }
     var autonomyMode by remember { mutableStateOf(initialAutonomyMode) }
@@ -735,6 +738,35 @@ fun AssistantHome(
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
                                     }
                                 }
+                            }
+                            "Островок" -> {
+                                SectionHeader(title = "Островок VIX")
+                                Text("Управление плавающим индикатором во время работы ассистента. В обычном состоянии он не должен перекрывать экран.", color = muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Показывать островок", color = fg, fontWeight = FontWeight.Medium)
+                                        Text("Отображать статус VIX поверх других приложений", color = muted, fontSize = 10.sp)
+                                    }
+                                    Switch(checked = islandEnabled, onCheckedChange = { enabled ->
+                                        islandEnabled = enabled
+                                        islandPrefs.edit().putBoolean("enabled", enabled).apply()
+                                        if (!enabled) VixIslandOverlay.hide(context)
+                                    })
+                                }
+                                Text("Вертикальное положение: ${islandTopOffset} dp", color = fg, fontWeight = FontWeight.Medium)
+                                Slider(value = islandTopOffset.toFloat(), onValueChange = { value ->
+                                    islandTopOffset = value.toInt()
+                                    islandPrefs.edit().putInt("top_offset_dp", islandTopOffset).apply()
+                                }, valueRange = -24f..80f, steps = 25)
+                                Text("Сдвиг нужен для точного совмещения с вырезом камеры. Применяется при следующем показе островка.", color = muted, fontSize = 10.sp)
+                                OutlinedButton(onClick = {
+                                    if (android.provider.Settings.canDrawOverlays(context)) {
+                                        VixIslandOverlay.update(context, "LISTENING", "Островок включён", "Проверка отображения")
+                                    } else {
+                                        context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (android.provider.Settings.canDrawOverlays(context)) "Проверить островок" else "Выдать разрешение Android") }
+                                Text("Разрешение «Поверх других приложений» нужно только для отображения островка поверх других программ. Его можно отключить в любой момент.", color = muted, fontSize = 10.sp)
                             }
                             "Голос" -> {
                                 Text("Голос ассистента", color = fg, fontWeight = FontWeight.SemiBold)
