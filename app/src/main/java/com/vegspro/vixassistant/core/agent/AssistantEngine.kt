@@ -56,7 +56,13 @@ class AssistantEngine(
     }
 
     private fun runInternal(originalRequest: String, allowScenarioLaunch: Boolean, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
-        val request = ContextualCommandResolver.resolve(originalRequest, memory.read(), preferredMediaAppLabel = com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore(context).get()?.label)
+        val preferredMusicApp = com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore(context).get()
+        val request = ContextualCommandResolver.resolve(originalRequest, memory.read(), preferredMediaAppLabel = preferredMusicApp?.label)
+        val normalizedRequest = request.lowercase(java.util.Locale.ROOT).replace(Regex("[!?.,]+$"), "").trim()
+        if (normalizedRequest in setOf("какое у меня музыкальное приложение", "какое приложение сохранено как музыкальное", "какое приложение у меня выбрано для музыки", "что у меня выбрано для музыки")) {
+            return rememberAnswer(preferredMusicApp?.let { "Твоё музыкальное приложение: ${it.label}." }
+                ?: "Музыкальное приложение пока не выбрано в настройках VIX.")
+        }
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
