@@ -53,6 +53,8 @@ class VixIslandOverlayService : Service() {
     private var detail: TextView? = null
     private var expanded = false
     private var currentState = "LISTENING"
+    private var pulseX: ObjectAnimator? = null
+    private var pulseY: ObjectAnimator? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -173,13 +175,13 @@ class VixIslandOverlayService : Service() {
 
     private fun startPulse() {
         val indicator = dot ?: return
-        ObjectAnimator.ofFloat(indicator, View.SCALE_X, 0.86f, 1.16f).apply {
+        pulseX = ObjectAnimator.ofFloat(indicator, View.SCALE_X, 0.86f, 1.16f).apply {
             duration = 760
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
             start()
         }
-        ObjectAnimator.ofFloat(indicator, View.SCALE_Y, 0.86f, 1.16f).apply {
+        pulseY = ObjectAnimator.ofFloat(indicator, View.SCALE_Y, 0.86f, 1.16f).apply {
             duration = 760
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
@@ -220,6 +222,8 @@ class VixIslandOverlayService : Service() {
     }
 
     private fun removeIsland() {
+        pulseX?.cancel(); pulseX = null
+        pulseY?.cancel(); pulseY = null
         root?.let { view -> runCatching { windowManager?.removeView(view) } }
         root = null
         capsule = null
