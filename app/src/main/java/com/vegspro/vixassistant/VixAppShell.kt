@@ -186,7 +186,7 @@ fun AssistantHome(
     var wakeModelStatus by remember { mutableStateOf("") }
     var wakeModelBusy by remember { mutableStateOf(false) }
     val wakeModelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && wakeModelInstalled) runCatching {
+        if (uri != null) runCatching {
             val keyword = wakeModelStore.importBundle(uri)
             wakeModelInstalled = true
             wakePhrase = keyword
@@ -763,10 +763,22 @@ fun AssistantHome(
                                     IconButton(onClick = { showWakeModelPrompt = true }) { Icon(Icons.Default.Download, contentDescription = "Загрузить модель", tint = accentColor) }
                                 }
                                 OutlinedButton(onClick = {
-                                    if (wakeModelInstalled) wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream"))
-                                    else { wakeModelStatus = "Сначала загрузи базовый аудиофильтр вместе с демо-моделью."; showWakeModelPrompt = true }
+                                    val phrase = wakePhrase.trim()
+                                    if (phrase.isBlank()) wakeModelStatus = "Сначала укажи фразу пробуждения."
+                                    else {
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Фраза пробуждения VIX", phrase))
+                                        wakeModelStatus = "Фраза «$phrase» скопирована. Создай модель на сайте, скачай ZIP и импортируй его сюда."
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.voicute.com/"))) }
+                                            .onFailure { wakeModelStatus = "Не удалось открыть сайт обучения: " + (it.message ?: "ошибка") }
+                                    }
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("Импортировать свою KWS-модель (.zip)")
+                                    Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Создать модель для моей фразы")
+                                }
+                                OutlinedButton(onClick = {
+                                    wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream"))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("Загрузить ZIP обученной модели")
                                 }
                                 if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 10.sp)
                                 if (wakeModelInstalled && WakePhraseParser.normalizeForMatch(wakePhrase) != WakePhraseParser.normalizeForMatch(wakeModelStore.installedKeyword())) {
@@ -1308,9 +1320,14 @@ fun AssistantHome(
              text = {
                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                      Text("Загрузи небольшую русскоязычную ONNX-модель. После загрузки ключевое слово будет распознаваться локально на телефоне, без отправки фонового аудио в облако.")
-                     Text("Бесплатная демонстрационная модель реагирует на фразу «Привет Луна». Чтобы пробуждаться по «Викс», «Vex» или своей фразе через KWS, нужна модель, обученная именно на ней, которую можно импортировать ниже.")
-                     Text("Демо-модель предназначена для проверки. Перед постоянным использованием проверь ложные срабатывания в обычной обстановке. Обучение собственной фразы на Voicute может быть платным.", color = muted, fontSize = 11.sp)
-                     TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.voicute.com/"))) }) { Text("Создать модель со своей фразой") }
+                     Text("Для выбранной фразы «$wakePhrase» нужна отдельная KWS-модель. VIX скопирует фразу и откроет сервис обучения. Вставь её в поле Wake Word, выбери русский язык, запусти обучение и скачай model.zip.")
+                     Text("После скачивания вернись в VIX и нажми «Импортировать ZIP». Приложение само установит модель и привяжет её к введённой фразе. Обучение/скачивание собственной модели на Voicute может быть платным.", color = muted, fontSize = 11.sp)
+                     TextButton(onClick = {
+                         val phrase = wakePhrase.trim()
+                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Фраза пробуждения VIX", phrase))
+                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.voicute.com/")))
+                     }) { Text("Скопировать фразу и открыть обучение") }
                      if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 11.sp)
                  }
              },
@@ -1333,9 +1350,9 @@ fun AssistantHome(
                  Row {
                      TextButton(enabled = !wakeModelBusy, onClick = { showWakeModelPrompt = false }) { Text("Позже") }
                      TextButton(enabled = !wakeModelBusy, onClick = {
-                         if (wakeModelInstalled) { showWakeModelPrompt = false; wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream")) }
-                         else wakeModelStatus = "Сначала загрузи базовую модель и общий аудиофильтр."
-                     }) { Text("Импортировать свою") }
+                         showWakeModelPrompt = false
+                         wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream"))
+                     }) { Text("Импортировать ZIP") }
                  }
              }
          )
