@@ -2,27 +2,44 @@ package com.vegspro.vixassistant.core.workspace
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import androidx.documentfile.provider.DocumentFile
 import java.io.ByteArrayOutputStream
 
+/** User-authorized workspace backed by SAF or Android's all-files-access grant. */
 class WorkspaceManager(private val context: Context) {
     private val preferences = context.getSharedPreferences("vix_workspace", Context.MODE_PRIVATE)
 
     fun setTree(uri: Uri) { preferences.edit().putString("tree_uri", uri.toString()).apply() }
     fun treeUri(): Uri? = preferences.getString("tree_uri", null)?.let(Uri::parse)
-    fun isConfigured(): Boolean = treeUri() != null
+    fun isConfigured(): Boolean = root() != null
 
     fun listFiles(): String {
-        val tree = root() ?: error("Рабочая папка не подключена или разрешение доступа потеряно.")
-        return tree.listFiles().sortedBy { it.name?.lowercase().orEmpty() }.joinToString("\n") { file ->
-            (if (file.isDirectory) "[ПАПКА] " else "[ФАЙЛ] ") + (file.name ?: "(без имени)")
-        }.ifBlank { "Папка пуста." }
+        val root = root() ?: error("Рабочая папка не подключена. Выбери папку или разреши доступ ко всем файлам.")
+        val result = mutableListOf<String>()
+        val queue = ArrayDeque<Pair<DocumentFile, String>>()
+        queue.add(root to "")
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 500 && result.size < 300) {
+            val (dir, prefix) = queue.removeFirst()
+            val children = runCatching { dir.listFiles().toList() }.getOrDefault(emptyList()).sortedBy { it.name?.lowercase().orEmpty() }
+            for (child in children) {
+                visited++
+                val name = child.name ?: continue
+                val relative = if (prefix.isBlank()) name else "$prefix/$name"
+                result += (if (child.isDirectory) "[ПАПКА] " else "[ФАЙЛ] ") + relative
+                if (child.isDirectory && visited < 500) queue.add(child to relative)
+                if (result.size >= 300) break
+            }
+        }
+        return result.joinToString("\n").ifBlank { "Папка пуста." } +
+            if (visited >= 500 || result.size >= 300) "\n… список ограничен первыми 300 объектами." else ""
     }
 
     fun readText(name: String): String {
-        val file = findFile(name) ?: return "Файл не найден: $name"
+        val file = resolve(name) ?: return "Файл не найден: $name"
         require(file.isFile) { "Указанный объект не является файлом." }
-        require(file.length() in 0..1_048_576) { "Файл больше 1 МБ. Чтение такого файла пока отключено." }
+        require(file.length() in 0..4_194_304) { "Файл больше 4 МБ. Чтение такого файла пока отключено." }
         val output = ByteArrayOutputStream()
         context.contentResolver.openInputStream(file.uri)?.use { input ->
             val buffer = ByteArray(8192)
@@ -30,48 +47,48 @@ class WorkspaceManager(private val context: Context) {
                 val count = input.read(buffer)
                 if (count < 0) break
                 output.write(buffer, 0, count)
-                require(output.size() <= 1_048_576) { "Файл больше 1 МБ." }
+                require(output.size() <= 4_194_304) { "Файл больше 4 МБ." }
             }
         } ?: error("Не удалось открыть файл.")
         return output.toString(Charsets.UTF_8.name())
     }
 
     fun writeText(name: String, content: String): String {
-        val safeName = name.trim()
-        require(safeName.isNotBlank() && safeName.length <= 120 && !safeName.contains("/") && !safeName.contains("\\") && safeName != "." && safeName != "..") {
-            "Недопустимое имя файла."
-        }
-        require(content.toByteArray(Charsets.UTF_8).size <= 1_048_576) { "Размер текста превышает 1 МБ." }
-        val tree = root() ?: error("Рабочая папка не подключена или разрешение доступа потеряно.")
-        val existing = tree.findFile(safeName)
-        val target = existing ?: tree.createFile("text/plain", safeName) ?: error("Не удалось создать файл.")
+        val parts = safePath(name)
+        val leaf = parts.last()
+        val parent = resolveDirectory(parts.dropLast(1)) ?: error("Папка не найдена: ${parts.dropLast(1).joinToString("/")}")
+        require(content.toByteArray(Charsets.UTF_8).size <= 4_194_304) { "Размер текста превышает 4 МБ." }
+        val existing = parent.findFile(leaf)
+        val target = existing ?: parent.createFile("text/plain", leaf) ?: error("Не удалось создать файл.")
         require(target.isFile) { "Имя занято папкой." }
         context.contentResolver.openOutputStream(target.uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) }
             ?: error("Не удалось записать файл.")
-        return "Сохранено: $safeName"
+        return "Сохранено: $name"
     }
 
     fun createFolder(name: String): String {
-        val safe = safeName(name)
-        val root = root() ?: error("Рабочая папка не подключена.")
-        if (root.findFile(safe) != null) error("Объект с таким именем уже существует.")
-        val folder = root.createDirectory(safe) ?: error("Не удалось создать папку.")
+        val parts = safePath(name)
+        val parent = resolveDirectory(parts.dropLast(1)) ?: error("Родительская папка не найдена.")
+        if (parent.findFile(parts.last()) != null) error("Объект с таким именем уже существует.")
+        val folder = parent.createDirectory(parts.last()) ?: error("Не удалось создать папку.")
         return "Папка создана: ${folder.name}"
     }
 
     fun delete(name: String): String {
-        val file = findFile(name) ?: error("Объект не найден: $name")
+        val file = resolve(name) ?: error("Объект не найден: $name")
         require(file.uri != treeUri()) { "Нельзя удалить корневую рабочую папку." }
         require(file.delete()) { "Android не разрешил удалить объект." }
         return "Удалено: $name"
     }
 
     fun rename(oldName: String, newName: String): String {
-        val file = findFile(oldName) ?: error("Объект не найден: $oldName")
-        val safe = safeName(newName)
-        require(root()?.findFile(safe) == null) { "Новое имя уже занято." }
-        require(file.renameTo(safe)) { "Android не разрешил переименовать объект." }
-        return "Переименовано: $oldName → $safe"
+        val file = resolve(oldName) ?: error("Объект не найден: $oldName")
+        val newParts = safePath(newName)
+        require(newParts.dropLast(1) == safePath(oldName).dropLast(1)) { "Переименование в другую папку пока не поддерживается." }
+        val parent = resolveDirectory(newParts.dropLast(1)) ?: error("Папка не найдена.")
+        require(parent.findFile(newParts.last()) == null) { "Новое имя уже занято." }
+        require(file.renameTo(newParts.last())) { "Android не разрешил переименовать объект." }
+        return "Переименовано: $oldName → $newName"
     }
 
     fun search(query: String): String {
@@ -79,35 +96,52 @@ class WorkspaceManager(private val context: Context) {
         require(q.isNotBlank())
         val root = root() ?: error("Рабочая папка не подключена.")
         val found = mutableListOf<String>()
-        val queue = ArrayDeque<Pair<DocumentFile,String>>()
+        val queue = ArrayDeque<Pair<DocumentFile, String>>()
         queue.add(root to "")
         var visited = 0
-        while (queue.isNotEmpty() && visited < 500 && found.size < 60) {
-            val (dir,prefix) = queue.removeFirst()
-            for (child in dir.listFiles()) {
+        while (queue.isNotEmpty() && visited < 2000 && found.size < 100) {
+            val (dir, prefix) = queue.removeFirst()
+            for (child in runCatching { dir.listFiles().toList() }.getOrDefault(emptyList())) {
                 visited++
                 val name = child.name ?: continue
                 val relative = if (prefix.isBlank()) name else "$prefix/$name"
-                if (name.contains(q,true)) found += (if (child.isDirectory) "[ПАПКА] " else "[ФАЙЛ] ") + relative
-                if (child.isDirectory && visited < 500) queue.add(child to relative)
+                if (name.contains(q, true)) found += (if (child.isDirectory) "[ПАПКА] " else "[ФАЙЛ] ") + relative
+                if (child.isDirectory && visited < 2000) queue.add(child to relative)
             }
         }
         return found.joinToString("\n").ifBlank { "Совпадений не найдено." }
     }
 
-    private fun safeName(value: String): String {
-        val name = value.trim()
-        require(name.isNotBlank() && name.length <= 120 && !name.contains("/") && !name.contains("\\\\") && name != "." && name != "..") { "Недопустимое имя." }
-        return name
-    }
-
     fun verifyText(name: String, expected: String): Boolean = runCatching { readText(name) == expected }.getOrDefault(false)
 
-    private fun findFile(name: String): DocumentFile? {
-        val safeName = name.trim()
-        require(safeName.isNotBlank() && !safeName.contains("/") && !safeName.contains("\\")) { "Недопустимое имя файла." }
-        return root()?.findFile(safeName)
+    private fun safePath(value: String): List<String> {
+        val path = value.trim().replace('\\', '/').trim('/')
+        val parts = path.split('/').filter { it.isNotBlank() }
+        require(parts.isNotEmpty() && parts.size <= 20 && parts.all { it != "." && it != ".." && it.length <= 120 }) { "Недопустимый путь." }
+        return parts
     }
 
-    private fun root(): DocumentFile? = treeUri()?.let { DocumentFile.fromTreeUri(context, it) }
+    private fun resolveDirectory(parts: List<String>): DocumentFile? {
+        var current = root() ?: return null
+        for (part in parts) current = current.findFile(part)?.takeIf { it.isDirectory } ?: return null
+        return current
+    }
+
+    private fun resolve(name: String): DocumentFile? {
+        val parts = runCatching { safePath(name) }.getOrNull() ?: return null
+        val parent = resolveDirectory(parts.dropLast(1)) ?: return null
+        return parent.findFile(parts.last())
+    }
+
+    private fun root(): DocumentFile? {
+        val uri = treeUri()
+        if (uri != null) {
+            val tree = DocumentFile.fromTreeUri(context, uri)
+            if (tree != null && tree.canRead()) return tree
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+            return DocumentFile.fromFile(Environment.getExternalStorageDirectory())
+        }
+        return null
+    }
 }
