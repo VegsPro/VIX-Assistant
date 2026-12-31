@@ -18,6 +18,8 @@ import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
+import com.vegspro.vixassistant.core.voice.WakeWordService
+import com.vegspro.vixassistant.core.voice.TaskStore
 import com.vegspro.vixassistant.core.voice.WakeModelStore
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
@@ -162,6 +164,9 @@ fun AssistantHome(
     val assistantPrefs = remember { context.getSharedPreferences("vix_assistant_preferences", 0) }
     val scenarioStore = remember { ScenarioStore(context) }
     var scenarioItems by remember { mutableStateOf(scenarioStore.all()) }
+    val taskStore = remember { TaskStore(context) }
+    var taskItems by remember { mutableStateOf(taskStore.all()) }
+    var taskDraft by remember { mutableStateOf("") }
     var scenarioReport by remember { mutableStateOf(scenarioStore.lastExecutionReport()) }
     val memoryLibraryStore = remember { MemoryLibraryStore(context) }
     var libraryDocuments by remember { mutableStateOf(memoryLibraryStore.documents()) }
@@ -226,6 +231,9 @@ fun AssistantHome(
     LaunchedEffect(page, settingsPage) {
         if (page == "settings" && settingsPage == "Параметры ассистента") {
             weatherLocation = assistantPrefs.getString("weather_location", "") ?: ""
+        }
+        if (page == "settings" && settingsPage == "Задачи") {
+            taskItems = taskStore.all()
         }
         if (page == "settings" && settingsPage == "Сценарии") {
             scenarioItems = scenarioStore.all()
@@ -712,7 +720,7 @@ fun AssistantHome(
                             "Глобальные" -> {
                                 SectionHeader(title = "Общие настройки")
                                 Text("Оформление приложения, системные уведомления и управление сохранёнными данными.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
+                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Задачи", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).clickable { openSettingsPage(label) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
@@ -743,13 +751,13 @@ fun AssistantHome(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(
                                         selected = wakeMode == WakeListenerSettings.MODE_FAST,
-                                        onClick = { wakeMode = WakeListenerSettings.MODE_FAST; wakeSettings.wakeMode = wakeMode },
+                                        onClick = { wakeMode = WakeListenerSettings.MODE_FAST; wakeSettings.wakeMode = wakeMode; if (wakeSettings.enabled && wakeSettings.backgroundAllowed) { context.stopService(Intent(context, WakeWordService::class.java)); context.startForegroundService(Intent(context, WakeWordService::class.java)) } },
                                         label = { Text("Быстрый KWS") },
                                         leadingIcon = { Icon(Icons.Default.Bolt, null) }
                                     )
                                     FilterChip(
                                         selected = wakeMode == WakeListenerSettings.MODE_PRECISE,
-                                        onClick = { wakeMode = WakeListenerSettings.MODE_PRECISE; wakeSettings.wakeMode = wakeMode },
+                                        onClick = { wakeMode = WakeListenerSettings.MODE_PRECISE; wakeSettings.wakeMode = wakeMode; if (wakeSettings.enabled && wakeSettings.backgroundAllowed) { context.stopService(Intent(context, WakeWordService::class.java)); context.startForegroundService(Intent(context, WakeWordService::class.java)) } },
                                         label = { Text("Точнее через STT") },
                                         leadingIcon = { Icon(Icons.Default.Tune, null) }
                                     )
@@ -975,6 +983,51 @@ fun AssistantHome(
                                     }
                                     Text("Документы: локальные и приватные. Максимальный размер одного файла: 1 МБ.", color = muted, fontSize = 10.sp)
                                 }
+                            }
+                            "Задачи" -> {
+                                SectionHeader(title = "Мои задачи")
+                                Text("Задачи сохраняются локально на устройстве. Отмечай выполненные, удаляй ненужные и проси Викса напомнить о незавершённых.", color = muted, fontSize = 11.sp)
+                                OutlinedTextField(
+                                    value = taskDraft,
+                                    onValueChange = { taskDraft = it.take(300) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Новая задача") },
+                                    placeholder = { Text("Например: оплатить интернет") }
+                                )
+                                Button(
+                                    onClick = {
+                                        if (taskDraft.isNotBlank()) {
+                                            runCatching { taskStore.add(taskDraft) }.onSuccess { taskDraft = ""; taskItems = taskStore.all(); libraryStatus = it }.onFailure { libraryStatus = it.message ?: "Не удалось записать задачу" }
+                                        }
+                                    },
+                                    enabled = taskDraft.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Добавить задачу") }
+                                Text("${taskItems.count { !it.done }} невыполнено • ${taskItems.count { it.done }} выполнено", color = muted, fontSize = 11.sp)
+                                if (taskItems.isEmpty()) {
+                                    InfoBanner("Список пока пуст. Можно сказать: «Запиши задачу купить продукты».", modifier = Modifier.fillMaxWidth())
+                                } else {
+                                    taskItems.forEach { task ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp)).background(cardSurface).padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Checkbox(
+                                                checked = task.done,
+                                                onCheckedChange = { checked ->
+                                                    if (checked && !task.done) taskStore.complete(task.text)
+                                                    taskItems = taskStore.all()
+                                                }
+                                            )
+                                            Text(task.text, color = if (task.done) muted else fg, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                            IconButton(onClick = { taskStore.delete(task.text); taskItems = taskStore.all() }) {
+                                                Icon(Icons.Default.DeleteOutline, "Удалить задачу", tint = muted)
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("Голосовые команды: «Запиши задачу …», «Зачеркни задачу …», «Покажи задачи». Напоминание появляется при возвращении в приложение не чаще одного раза в 8 часов.", color = muted, fontSize = 10.sp)
                             }
                             "Сценарии" -> {
                                 SectionHeader(title = "Сценарии действий")
