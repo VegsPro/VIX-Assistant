@@ -5,7 +5,7 @@ import java.util.Locale
 
 /** Resolves short follow-ups only when recent dialogue makes the reference unambiguous. */
 internal object ContextualCommandResolver {
-    fun resolve(request: String, history: List<MemoryEntry>, now: Long = System.currentTimeMillis()): String {
+    fun resolve(request: String, history: List<MemoryEntry>, now: Long = System.currentTimeMillis(), preferredMediaAppLabel: String? = null): String {
         val normalized = request.lowercase(Locale.ROOT).replace(Regex("[!?.,]+$"), "").trim()
         val pronounRequest = normalized in setOf("открой его", "запусти его", "открой её", "запусти её", "открой это приложение", "запусти это приложение")
         val opensAndPlays = (normalized.startsWith("открой ") || normalized.startsWith("запусти ")) &&
@@ -23,9 +23,12 @@ internal object ContextualCommandResolver {
             ?.takeIf { it.isNotBlank() }
         val explicitlyNamesSelectedApp = selectedName?.split(Regex("\\s+"))?.filter { it.length >= 3 }
             ?.any { normalized.contains(it.lowercase(Locale.ROOT)) } == true
+        val explicitlyNamesPreferredApp = preferredMediaAppLabel?.split(Regex("\\s+"))?.filter { it.length >= 3 }
+            ?.any { normalized.contains(it.lowercase(Locale.ROOT)) } == true
 
-        return if (askedAboutMusicApp && selectedReply != null &&
-            (pronounRequest || (opensAndPlays && explicitlyNamesSelectedApp))
+        return if ((opensAndPlays && explicitlyNamesPreferredApp) ||
+            (askedAboutMusicApp && selectedReply != null &&
+                (pronounRequest || (opensAndPlays && explicitlyNamesSelectedApp)))
         ) "открой моё музыкальное приложение" else request
     }
 }
