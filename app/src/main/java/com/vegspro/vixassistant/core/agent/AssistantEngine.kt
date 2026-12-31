@@ -147,7 +147,8 @@ class AssistantEngine(
                 appendLine(progress)
                 appendLine("Не повторяй уже выполненные действия. Используй результаты, обновлённый список и содержимое рабочей папки. Если цель полностью достигнута, верни пустой actions и краткий итог в reply. Если нет, спланируй и выполни следующие необходимые шаги. Не спрашивай пользователя продолжать.")
             }
-            val nextConfiguration = modelConfig.load() ?: run {
+            val nextConfiguration = modelConfig.load()
+            if (nextConfiguration == null) {
                 finalReply = "Шаги выполнены, но модель больше недоступна для продолжения планирования."
                 break
             }
@@ -158,14 +159,14 @@ class AssistantEngine(
                 taskStore.contextSnapshot(),
                 workspaceManager.contextSnapshot()
             ).filter { it.isNotBlank() }.joinToString("\n\n")
-            val nextPlan = runCatching {
+            val nextPlan = try {
                 modelPlanner.plan(
                     continuationRequest, nextConfiguration, enabled.toList(), refreshedContext,
                     assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply,
                     assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation,
                     agentMode = true, voiceRequest = voiceRequest
                 )
-            }.getOrElse { error ->
+            } catch (error: Exception) {
                 finalReply = "Не удалось продолжить планирование после выполненных шагов: ${error.message ?: "ошибка модели"}"
                 break
             }
