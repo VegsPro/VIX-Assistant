@@ -73,15 +73,25 @@ object JarvisAppMatcher {
         else Result.Found(top.first, top.second)
     }
 
+    /** Optimal-string-alignment distance also treats adjacent ASR letter swaps as one typo. */
     private fun distance(a: String, b: String): Int {
+        var previousPrevious: IntArray? = null
         var previous = IntArray(b.length + 1) { it }
         for (i in a.indices) {
             val current = IntArray(b.length + 1)
             current[0] = i + 1
-            for (j in b.indices) current[j + 1] = minOf(
-                current[j] + 1, previous[j + 1] + 1,
-                previous[j] + if (a[i] == b[j]) 0 else 1
-            )
+            for (j in b.indices) {
+                current[j + 1] = minOf(
+                    current[j] + 1,
+                    previous[j + 1] + 1,
+                    previous[j] + if (a[i] == b[j]) 0 else 1
+                )
+                if (i > 0 && j > 0 && a[i] == b[j - 1] && a[i - 1] == b[j]) {
+                    val transposed = previousPrevious?.get(j - 1)
+                    if (transposed != null) current[j + 1] = minOf(current[j + 1], transposed + 1)
+                }
+            }
+            previousPrevious = previous
             previous = current
         }
         return previous[b.length]
