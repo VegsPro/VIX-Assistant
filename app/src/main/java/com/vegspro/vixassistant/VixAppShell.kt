@@ -837,7 +837,7 @@ fun AssistantHome(
                                             ) {
                                                 DropdownMenuItem(
                                                     text = { Text("Скопировать", fontSize = 13.sp) },
-                                                    leadingIcon = { Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp), tint = accentColor) },
+                                                    leadingIcon = { Icon(painterResource(R.drawable.ic_chat_copy), null, modifier = Modifier.size(18.dp), tint = accentColor) },
                                                     onClick = {
                                                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Сообщение VIX", m.text))
@@ -847,7 +847,7 @@ fun AssistantHome(
                                                 )
                                                 DropdownMenuItem(
                                                     text = { Text("Цитировать", fontSize = 13.sp) },
-                                                    leadingIcon = { Icon(Icons.Default.FormatQuote, null, modifier = Modifier.size(18.dp), tint = accentColor) },
+                                                    leadingIcon = { Icon(painterResource(R.drawable.ic_chat_quote), null, modifier = Modifier.size(18.dp), tint = accentColor) },
                                                     onClick = {
                                                         val quote = m.text.lines().joinToString("\n") { "> $it" }
                                                         draft = if (draft.isBlank()) "$quote\n\n" else "$draft\n\n$quote\n\n"
@@ -858,13 +858,13 @@ fun AssistantHome(
                                                 if (m.role == "assistant" && m.text.isNotBlank()) {
                                                     DropdownMenuItem(
                                                         text = { Text("Озвучить", fontSize = 13.sp) },
-                                                        leadingIcon = { Icon(Icons.Default.VolumeUp, null, modifier = Modifier.size(18.dp), tint = accentColor) },
+                                                        leadingIcon = { Icon(painterResource(R.drawable.ic_chat_speak), null, modifier = Modifier.size(18.dp), tint = accentColor) },
                                                         onClick = { messageMenuId = null; onSpeakMessage(m.text) }
                                                     )
                                                 }
                                                 DropdownMenuItem(
                                                     text = { Text("Удалить", fontSize = 13.sp, color = Color(0xFFFF7B86)) },
-                                                    leadingIcon = { Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(18.dp), tint = Color(0xFFFF7B86)) },
+                                                    leadingIcon = { Icon(painterResource(R.drawable.ic_chat_delete), null, modifier = Modifier.size(18.dp), tint = Color(0xFFFF7B86)) },
                                                     onClick = {
                                                         val updated = messages.filterNot { it.time == m.time }
                                                         messageMenuId = null
