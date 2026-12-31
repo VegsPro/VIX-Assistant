@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Build
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
 import android.provider.CalendarContract
@@ -57,6 +58,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
             command.contains("режим полёта") || command.contains("режим полета") || command.contains("авиарежим") -> openSystem(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "Открываю настройки режима полёта. Изменение нужно подтвердить в системе.")
+            command.contains("заблокируй телефон") || command.contains("заблокируй экран") || command == "блокировка экрана" -> lockScreen()
             command.contains("сколько батареи") || command.contains("уровень батареи") || command.contains("заряд батареи") || command == "батарея" -> batteryStatus()
             command.contains("открой youtube") || command == "youtube" || command.contains("открой ютуб") -> openYouTube()
             command.contains("открой камеру") || command == "камера" -> openSystem(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, "Открываю камеру.")
@@ -248,6 +250,15 @@ class LocalCommandExecutor(private val context: Context) {
         context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         success
     } catch (e: Exception) { "Не удалось открыть нужный экран." }
+
+    private fun lockScreen(): String {
+        if (Build.VERSION.SDK_INT < 28) return "Блокировка через службу доступности требует Android 9 или новее."
+        val service = com.vegspro.vixassistant.core.accessibility.VixAccessibilityService.instance()
+            ?: return "Для блокировки экрана включи службу специальных возможностей VIX в настройках Android."
+        return if (service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) {
+            "Отправил Android команду блокировки экрана."
+        } else "Android не разрешил заблокировать экран."
+    }
 
     private fun batteryStatus(): String {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
