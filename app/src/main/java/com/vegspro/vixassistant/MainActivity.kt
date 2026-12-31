@@ -396,7 +396,14 @@ class MainActivity : ComponentActivity() {
         pendingSpeech = null
         elevenPlayer?.let { player -> runCatching { player.stop(); player.release() } }
         elevenPlayer = null
-        if (taskRunning) engine.cancelCurrentTask()
+        if (taskRunning) {
+            engine.cancelCurrentTask()
+            resolveActionApproval(false)
+        }
+        voiceCuePlayer?.let { player ->
+            runCatching { player.setOnCompletionListener(null); player.stop(); player.release() }
+        }
+        voiceCuePlayer = null
         taskRunning = false
         partialTranscript = ""
         statusText = "Режим тишины"
