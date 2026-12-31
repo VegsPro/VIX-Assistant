@@ -29,6 +29,24 @@ class RuleBasedPlannerTest {
         assertEquals("Привет! Я Векс. Я на связи.", plan.assistantReply)
     }
 
+    @Test fun alarmStopwatchBatteryAndLockCommandsUseLocalExecutor() {
+        listOf("Поставь будильник на 7:30", "запусти секундомер", "сколько батареи", "заблокируй телефон").forEach { command ->
+            val plan = planner.plan(command)
+            assertEquals(command, "android.local_command", plan.actions.single().toolId)
+            assertFalse(plan.requiresModelReasoning)
+        }
+    }
+
+    @Test fun smsIsClassifiedAsExternalAction() {
+        val plan = planner.plan("Напиши SMS на номер +431234567, текст Привет")
+        assertEquals(ActionCategory.SEND_OR_PUBLISH_EXTERNALLY, plan.actions.single().category)
+    }
+
+    @Test fun mapNavigationIsClassifiedAsNavigation() {
+        val plan = planner.plan("Построй маршрут до вокзала")
+        assertEquals(ActionCategory.NAVIGATE_OR_OPEN_APP, plan.actions.single().category)
+    }
+
     @Test fun unknownRequestRequiresModelReasoning() {
         val plan = planner.plan("Составь план поездки и сравни варианты")
         assertTrue(plan.requiresModelReasoning)
