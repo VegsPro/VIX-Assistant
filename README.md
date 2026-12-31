@@ -63,7 +63,7 @@ VIX Assistant adapts selected Android interaction and UX concepts from [JARVIS f
 
 VIX can show a compact animated status capsule above other apps while a voice interaction is active. The capsule reports listening, thinking, speaking, or working states, can expand to show the current activity, and opens VIX when tapped. It is aligned to the display cutout when Android exposes cutout bounds.
 
-To enable it, open VIX and tap **Включить Dynamic Island**, then allow **Display over other apps** in Android settings. The overlay stays hidden during idle background wake-word standby and appears when the assistant is actively listening or handling a request.
+To configure it, open **Настройки → Островок**. There you can enable or disable the overlay, calibrate its vertical position and run a preview. If Android has not granted **Display over other apps**, use the permission button on that settings page. The overlay stays hidden while VIX is in the foreground and during idle background wake-word standby; it appears for an active interaction when VIX is minimized.
 
 
 ### Voice quiet mode
@@ -71,3 +71,8 @@ To enable it, open VIX and tap **Включить Dynamic Island**, then allow *
 Say **«Стоп»**, **«Цыц»**, **«Замолчи»**, **«Хватит»**, **«Тише»**, **«Отключись»**, or **«Прекрати слушать»** during an active voice session to stop the current response and enter quiet mode. VIX then ignores ordinary speech and waits for **VIX** or the configured wake phrase when background wake is enabled. Tapping the microphone or starting a typed request manually exits quiet mode.
 
 VIX/Vex/Викс/Векс remain valid wake aliases even when a custom wake phrase is configured. A single keyword-spotting model can recognize only its trained keyword; when a custom phrase is configured, the background listener uses speech recognition so both the custom phrase and VIX aliases can be recognized.
+
+
+### Tasks
+
+Tasks are stored locally and persist across app restarts. VIX receives the current pending and completed task list in its model context, and direct voice commands can add, list, complete or delete tasks. On returning to the app, VIX speaks a reminder about unfinished tasks at most once every eight hours. This reminder currently runs on app resume; it is not an alarm that speaks while the app is closed.
