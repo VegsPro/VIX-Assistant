@@ -85,6 +85,8 @@ class AndroidAppsTool(private val context: Context) : AssistantTool {
         var value = raw.trim().lowercase(Locale.ROOT)
         value = value.replace(Regex("^(пожалуйста[, ]*|можешь[, ]*)"), "")
         value = value.replace(Regex("\\s+(пожалуйста|будь добр|если не сложно|плиз)[.!?, ]*$"), "")
+        value = value.replace(Regex("\\s*(?:и\\s*)?(?:нажми|нажать|включи|запусти)\\s+(?:на\\s+)?(?:play|плей|воспроизведение|воспроизвести|кнопку\\s+play).*$"), "")
+        value = value.replace(Regex("\\s+(?:потом|затем)\\s+(?:нажми|включи)\\s+(?:play|плей).*$"), "")
         value = value.replace(Regex("^(открой|запусти|открывай|найди|покажи)\\s+"), "")
         return value.trim().ifBlank { raw.trim() }
     }
