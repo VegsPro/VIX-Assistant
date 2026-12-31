@@ -84,10 +84,16 @@ class RuleBasedPlanner {
             "добрый день", "без звука", "выключи звук", "включи музыку",
             "запусти музыку", "открой музыку", "открой wi-fi", "открой вайфай",
             "открой bluetooth", "открой блютуз", "открой камеру",
-            "добавь в календарь", "создай событие", "запиши в календарь"
+            "добавь в календарь", "создай событие", "запиши в календарь",
+            "позвони", "набери номер", "отправь sms", "напиши sms"
         ).any(normalized::contains)
         if (openVerb || supportedLocal) {
-            val category = if (openVerb) ActionCategory.NAVIGATE_OR_OPEN_APP else ActionCategory.REVERSIBLE_SETTING
+            val category = when {
+                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
+                normalized.startsWith("позвони ") || normalized.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
+                openVerb -> ActionCategory.NAVIGATE_OR_OPEN_APP
+                else -> ActionCategory.REVERSIBLE_SETTING
+            }
             return TaskPlan(listOf(PlannedAction(
                 "android.local_command", text, category, "Выполнить локальную команду Android"
             )))
