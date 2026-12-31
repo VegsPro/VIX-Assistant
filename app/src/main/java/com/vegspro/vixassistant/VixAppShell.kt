@@ -1573,8 +1573,15 @@ fun AssistantHome(
                          onStatus = { value -> ContextCompat.getMainExecutor(context).execute { wakeModelStatus = value } },
                          onDone = { success, message -> ContextCompat.getMainExecutor(context).execute {
                              wakeModelBusy = false
-                             wakeModelStatus = message
                              wakeModelInstalled = success && wakeModelStore.isInstalled()
+                             if (wakeModelInstalled) {
+                                 val keyword = wakeModelStore.installedKeyword()
+                                 wakePhrase = keyword
+                                 wakeSettings.wakePhrase = keyword
+                                 wakeModelStatus = "Модель установлена. Фраза пробуждения настроена: «$keyword»."
+                             } else {
+                                 wakeModelStatus = message
+                             }
                              if (success) showWakeModelPrompt = false
                          } }
                      )
