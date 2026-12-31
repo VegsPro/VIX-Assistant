@@ -1131,6 +1131,18 @@ fun AssistantHome(
                                 PrimaryGradientOutlinedButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
                                 OutlinedButton(onClick = { showAutonomy = true }, modifier = Modifier.fillMaxWidth()) { Text("Автономность и разрешения") }
                                 OutlinedButton(onClick = { workspacePicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text(if (workspaceConfigured) "Изменить рабочую папку" else "Выбрать рабочую папку") }
+                                OutlinedButton(onClick = {
+                                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName)))
+                                        }.onFailure { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                                    } else {
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) "Доступ ко всем общим файлам включён" else "Разрешить доступ ко всем общим файлам")
+                                }
+                                Text("Доступ распространяется на общие файлы и папки устройства, но Android не разрешает сторонним приложениям читать приватные данные других приложений.", color = muted, fontSize = 10.sp)
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к уведомлениям") }
                                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Доступ к экрану") }
                             }
