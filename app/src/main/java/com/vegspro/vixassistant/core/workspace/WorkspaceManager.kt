@@ -80,7 +80,65 @@ class WorkspaceManager(private val context: Context) {
                 require(output.size() <= 4_194_304) { "Файл больше 4 МБ." }
             }
         } ?: error("Не удалось открыть файл.")
-        return output.toString(Charsets.UTF_8.name())
+        val bytes = output.toByteArray()
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            "pdf" -> extractPdfText(bytes)
+            "docx" -> extractDocxText(bytes)
+            else -> bytes.toString(Charsets.UTF_8)
+        }
+    }
+
+    private fun extractPdfText(bytes: ByteArray): String {
+        val temp = java.io.File.createTempFile("vix-document-", ".pdf", context.cacheDir)
+        return try {
+            temp.writeBytes(bytes)
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+            com.tom_roush.pdfbox.pdmodel.PDDocument.load(temp).use { document ->
+                val text = com.tom_roush.pdfbox.text.PDFTextStripper().getText(document)
+                require(text.toByteArray(Charsets.UTF_8).size <= 4_194_304) { "Извлечённый текст PDF больше 4 МБ." }
+                text.ifBlank { "В PDF не найден извлекаемый текст. Возможно, это скан без OCR." }
+            }
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun extractDocxText(bytes: ByteArray): String {
+        val documentXml = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(bytes)).use { zip ->
+            var found: String? = null
+            var entry = zip.nextEntry
+            while (entry != null && found == null) {
+                if (entry.name == "word/document.xml") {
+                    val out = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        out.write(buffer, 0, count)
+                        require(out.size() <= 8_388_608) { "Содержимое DOCX слишком большое." }
+                    }
+                    found = out.toString(Charsets.UTF_8.name())
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+            found
+        } ?: error("В DOCX не найден основной текст документа.")
+        val parser = android.util.Xml.newPullParser()
+        parser.setInput(java.io.StringReader(documentXml))
+        val result = StringBuilder()
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> if (parser.name == "p") {
+                    if (result.isNotEmpty()) result.append('\\n')
+                }
+                org.xmlpull.v1.XmlPullParser.TEXT -> result.append(parser.text)
+            }
+            require(result.length <= 4_194_304) { "Извлечённый текст DOCX больше 4 МБ." }
+            event = parser.next()
+        }
+        return result.toString().trim().ifBlank { "В DOCX не найден текст." }
     }
 
     fun writeText(name: String, content: String): String {
