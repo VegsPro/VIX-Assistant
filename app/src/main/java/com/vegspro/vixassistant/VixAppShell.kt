@@ -773,7 +773,7 @@ fun AssistantHome(
                                             .onFailure { wakeModelStatus = "Не удалось открыть сайт обучения: " + (it.message ?: "ошибка") }
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Создать модель для моей фразы")
+                                    Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Создать модель для моей фразы")
                                 }
                                 OutlinedButton(onClick = {
                                     wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream"))
