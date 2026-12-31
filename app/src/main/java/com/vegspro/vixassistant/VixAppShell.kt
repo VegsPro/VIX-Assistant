@@ -145,10 +145,6 @@ fun AssistantHome(
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
     var page by remember { mutableStateOf("voice") }
     var showKittenIntro by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(2550)
-        showKittenIntro = false
-    }
     var settingsStack by remember { mutableStateOf(listOf("root")) }
     val settingsPage = settingsStack.last()
     var settingsDirection by remember { mutableIntStateOf(1) }
@@ -1827,7 +1823,7 @@ fun AssistantHome(
                  }
              }
          )
-        androidx.compose.animation.AnimatedVisibility(visible = showKittenIntro, enter = androidx.compose.animation.fadeIn(tween(100)), exit = androidx.compose.animation.fadeOut(tween(220))) { KittenStartupOverlay() }
+        androidx.compose.animation.AnimatedVisibility(visible = showKittenIntro, enter = androidx.compose.animation.fadeIn(tween(100)), exit = androidx.compose.animation.fadeOut(tween(220))) { KittenStartupOverlay(onFinished = { showKittenIntro = false }) }
         if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
         if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { OutlinedButton(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { OutlinedButton(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
     }
@@ -1836,20 +1832,22 @@ fun AssistantHome(
 
 
 @Composable
-private fun KittenStartupOverlay() {
+private fun KittenStartupOverlay(onFinished: () -> Unit) {
     val exitProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    var videoStarted by remember { mutableStateOf(false) }
 
-    // The supplied intro is 2.33 seconds long. Start the exit movement
-    // near the end so the whole video travels beyond the right screen edge.
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1900)
-        exitProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = 430,
-                easing = androidx.compose.animation.core.LinearEasing
+    // Synchronize the final movement with actual video playback, not screen creation.
+    LaunchedEffect(videoStarted) {
+        if (videoStarted) {
+            kotlinx.coroutines.delay(1900)
+            exitProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = 430,
+                    easing = androidx.compose.animation.core.LinearEasing
+                )
             )
-        )
+        }
     }
 
     Box(
@@ -1867,7 +1865,13 @@ private fun KittenStartupOverlay() {
                     setOnPreparedListener { player ->
                         player.isLooping = false
                         player.setVolume(0f, 0f)
+                        videoStarted = true
                         start()
+                    }
+                    setOnCompletionListener { onFinished() }
+                    setOnErrorListener { _, _, _ ->
+                        onFinished()
+                        true
                     }
                 }
             },
