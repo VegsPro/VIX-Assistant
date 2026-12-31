@@ -23,6 +23,13 @@ class ContextualCommandResolverTest {
         assertEquals("открой моё музыкальное приложение", ContextualCommandResolver.resolve("Открой KION и нажми плей", history, now))
     }
 
+    @Test fun routesExplicitPlayRequestToSavedMusicAppWithoutHistory() {
+        assertEquals(
+            "открой моё музыкальное приложение",
+            ContextualCommandResolver.resolve("Открой KION и нажми плей", emptyList(), preferredMediaAppLabel = "KION Музыка")
+        )
+    }
+
     @Test fun doesNotGuessPronounWithoutRecentMusicContext() {
         val now = 1_800_000_000_000L
         val history = listOf(
