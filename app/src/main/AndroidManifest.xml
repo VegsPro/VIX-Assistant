@@ -67,6 +67,6 @@
         <service
             android:name=".core.voice.WakeWordService"
             android:exported="false"
-            android:foregroundServiceType="microphone" android:stopWithTask="false" />
+            android:foregroundServiceType="microphone" android:stopWithTask="false" android:process=":wake" />
     </application>
 </manifest>
