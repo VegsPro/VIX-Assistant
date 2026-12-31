@@ -364,22 +364,6 @@ class MainActivity : ComponentActivity() {
 
     private fun handleWakeIntent(source: Intent?) {
         val utterance = source?.getStringExtra(EXTRA_WAKE_UTTERANCE) ?: return
-        // Release the microphone before the foreground assistant handles this request.
-        if (wakeSettings.enabled && wakeSettings.backgroundAllowed && !retry) {
-            if (!waitingForWakeMicRelease) {
-                waitingForWakeMicRelease = true
-                statusText = "Освобождаю фоновый микрофон…"
-                runCatching {
-                    startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_RELEASE_MIC))
-                    mainHandler.removeCallbacks(wakeMicReleaseTimeout)
-                    mainHandler.postDelayed(wakeMicReleaseTimeout, 2500L)
-                }.onFailure {
-                    waitingForWakeMicRelease = false
-                    statusText = "Не удалось передать управление микрофоном: " + (it.message ?: "ошибка Android")
-                }
-            }
-            return
-        }
         if (source.getBooleanExtra(EXTRA_WAKE_ALREADY_EXECUTED, false)) {
             responseText = source.getStringExtra(EXTRA_WAKE_RESULT).orEmpty().ifBlank { "Команда выполнена в фоне." }
             statusText = "Локальная команда выполнена в фоне"
