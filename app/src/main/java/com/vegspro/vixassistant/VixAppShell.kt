@@ -524,7 +524,7 @@ fun AssistantHome(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(
-                            Modifier.widthIn(max = 220.dp).fillMaxWidth().height(30.dp)
+                            Modifier.widthIn(max = 184.dp).fillMaxWidth().height(30.dp)
                                 .clip(RoundedCornerShape(11.dp)).background(cardSurface)
                                 .border(1.dp, accentSoftBorder, RoundedCornerShape(11.dp)).padding(2.dp),
                             verticalAlignment = Alignment.CenterVertically
