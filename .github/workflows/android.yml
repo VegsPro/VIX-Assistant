@@ -2,7 +2,7 @@ name: Android validation (VIX Assistant 0.19.4)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/visual-scenario-builder ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
