@@ -186,7 +186,7 @@ fun AssistantHome(
     var wakeModelStatus by remember { mutableStateOf("") }
     var wakeModelBusy by remember { mutableStateOf(false) }
     val wakeModelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
+        if (uri != null && wakeModelInstalled) runCatching {
             val keyword = wakeModelStore.importBundle(uri)
             wakeModelInstalled = true
             wakePhrase = keyword
@@ -762,7 +762,10 @@ fun AssistantHome(
                                     }
                                     IconButton(onClick = { showWakeModelPrompt = true }) { Icon(Icons.Default.Download, contentDescription = "Загрузить модель", tint = accentColor) }
                                 }
-                                OutlinedButton(onClick = { wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = {
+                                    if (wakeModelInstalled) wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream"))
+                                    else { wakeModelStatus = "Сначала загрузи базовый аудиофильтр вместе с демо-моделью."; showWakeModelPrompt = true }
+                                }, modifier = Modifier.fillMaxWidth()) {
                                     Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("Импортировать свою KWS-модель (.zip)")
                                 }
                                 if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 10.sp)
@@ -1328,7 +1331,10 @@ fun AssistantHome(
              dismissButton = {
                  Row {
                      TextButton(enabled = !wakeModelBusy, onClick = { showWakeModelPrompt = false }) { Text("Позже") }
-                     TextButton(enabled = !wakeModelBusy, onClick = { showWakeModelPrompt = false; wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импортировать свою") }
+                     TextButton(enabled = !wakeModelBusy, onClick = {
+                         if (wakeModelInstalled) { showWakeModelPrompt = false; wakeModelPicker.launch(arrayOf("application/zip", "application/octet-stream")) }
+                         else wakeModelStatus = "Сначала загрузи базовую модель и общий аудиофильтр."
+                     }) { Text("Импортировать свою") }
                  }
              }
          )
