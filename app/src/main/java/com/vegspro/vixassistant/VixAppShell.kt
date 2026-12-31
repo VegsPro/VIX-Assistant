@@ -1303,6 +1303,7 @@ fun AssistantHome(
                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                      Text("Загрузи небольшую русскоязычную ONNX-модель. После загрузки ключевое слово будет распознаваться локально на телефоне, без отправки фонового аудио в облако.")
                      Text("Бесплатная демонстрационная модель реагирует на фразу «Привет Луна». Чтобы пробуждаться по «Викс», «Vex» или своей фразе через KWS, нужна модель, обученная именно на ней, которую можно импортировать ниже.")
+                     TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.voicute.com/"))) }) { Text("Создать модель со своей фразой") }
                      if (wakeModelStatus.isNotBlank()) Text(wakeModelStatus, color = muted, fontSize = 11.sp)
                  }
              },
