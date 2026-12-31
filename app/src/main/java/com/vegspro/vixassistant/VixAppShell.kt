@@ -700,22 +700,6 @@ fun AssistantHome(
                                 )
                             }
                         }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = status.startsWith("Говорю") || status.contains("ElevenLabs") || status.contains("перебить VIX голосом", ignoreCase = true),
-                            enter = fadeIn(tween(130)) + androidx.compose.animation.expandVertically(tween(170)),
-                            exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(140))
-                        ) {
-                            FilledTonalButton(
-                                onClick = onInterruptSpeech,
-                                modifier = Modifier.padding(top = 4.dp).height(36.dp),
-                                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = accentColor.copy(alpha = 0.18f), contentColor = fg)
-                            ) {
-                                Icon(Icons.Default.StopCircle, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(7.dp))
-                                Text("Прервать и слушать", fontSize = 11.sp)
-                            }
-                        }
                         Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 420f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             val hasAgentActivity = taskRunning || agentLog.isNotEmpty()
                             androidx.compose.animation.AnimatedVisibility(
@@ -746,6 +730,22 @@ fun AssistantHome(
                                     color = Color(0xFFA6AFBA).copy(alpha = 0.62f), fontSize = 9.sp,
                                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { showAgentThoughts = !showAgentThoughts }.padding(horizontal = 9.dp, vertical = 5.dp)
                                 )
+                            }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = status.startsWith("Говорю") || status.contains("ElevenLabs") || status.contains("перебить VIX голосом", ignoreCase = true),
+                            enter = fadeIn(tween(130)) + androidx.compose.animation.expandVertically(tween(170)),
+                            exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(140))
+                        ) {
+                            FilledTonalButton(
+                                onClick = onInterruptSpeech,
+                                modifier = Modifier.padding(top = 4.dp).height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = accentColor.copy(alpha = 0.18f), contentColor = fg)
+                            ) {
+                                Icon(Icons.Default.StopCircle, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Прервать и слушать", fontSize = 11.sp)
                             }
                         }
                         Spacer(Modifier.weight(1f))
