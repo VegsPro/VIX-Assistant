@@ -1,5 +1,6 @@
 package com.vegspro.vixassistant.core.voice.kws;
 
+import android.annotation.SuppressLint;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -122,6 +123,7 @@ public class AudioCapture {
 
     // --- Capture loop ---
 
+    @SuppressLint("MissingPermission") // Runtime permission failures are caught below; the service requests RECORD_AUDIO before starting KWS.
     private void captureLoop() {
         try {
             alive = false;
@@ -215,6 +217,15 @@ public class AudioCapture {
             recorder.release();
             recorder = null;
             alive = false;
+        } catch (SecurityException e) {
+            Log.e(TAG, "Microphone permission was revoked while starting capture", e);
+            alive = false;
+            running = false;
+            if (listener != null) listener.onMicError("Нет разрешения на микрофон. Разреши доступ к микрофону для VIX.");
+            if (recorder != null) {
+                try { recorder.release(); } catch (Exception ignored) {}
+                recorder = null;
+            }
         } catch (Exception e) {
             Log.e(TAG, "Capture thread crashed", e);
             alive = false;
