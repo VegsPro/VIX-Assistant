@@ -34,7 +34,7 @@ object WakePhraseParser {
             .sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
         return Regex(
-            pattern = """(?iu)^(?:эй|слушай|ну|а)[,!?.]?\s+)?(?:привет[,!?.]?\s+)?(?:$aliases)(?:\s*[,!?.:;]+\s*|\s+|$)"""
+            pattern = """(?iu)^(?:(?:эй|слушай|ну|а)[,!?.]?\s+)?(?:привет[,!?.]?\s+)?(?:$aliases)(?:\s*[,!?.:;]+\s*|\s+|$)"""
         )
     }
 }
