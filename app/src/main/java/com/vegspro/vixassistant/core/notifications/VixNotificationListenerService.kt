@@ -18,7 +18,7 @@ class VixNotificationListenerService : NotificationListenerService() {
 
     fun activeNotificationsSnapshot(): List<NotificationEntry> = runCatching {
         getActiveNotifications().asSequence()
-            .filter { !it.isOngoing && it.packageName != packageName &&
+            .filter { it.packageName != packageName &&
                 (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) == 0 }
             .mapNotNull { sbn ->
                 val extras = sbn.notification.extras
@@ -35,7 +35,7 @@ class VixNotificationListenerService : NotificationListenerService() {
                 else NotificationEntry(sbn.packageName, title, body, sbn.postTime, sbn.key)
             }
             .sortedByDescending { it.postedAt }
-            .take(30)
+            .take(100)
             .toList()
     }.getOrDefault(emptyList())
 
