@@ -17,6 +17,9 @@ import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
+import com.vegspro.vixassistant.core.voice.WakeListenerSettings
+import com.vegspro.vixassistant.core.voice.WakeModelStore
+import com.vegspro.vixassistant.core.voice.WakePhraseParser
 import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
 import audio.soniqo.speech.SttModel
 import android.content.Intent
@@ -174,6 +177,21 @@ fun AssistantHome(
     var customContext by remember { mutableStateOf(assistantPrefs.getString("custom_context", AssistantPreferencesStore.DEFAULT_PERSONALITY)?.takeIf { it.isNotBlank() } ?: AssistantPreferencesStore.DEFAULT_PERSONALITY) }
     var weatherLocation by remember { mutableStateOf(assistantPrefs.getString("weather_location", "Омск") ?: "Омск") }
     var backgroundAllowed by remember { mutableStateOf(context.getSharedPreferences("vix_wake_settings", 0).getBoolean("background_allowed", false)) }
+    val wakeSettings = remember { WakeListenerSettings(context) }
+    val wakeModelStore = remember { WakeModelStore(context) }
+    var wakePhrase by remember { mutableStateOf(wakeSettings.wakePhrase) }
+    var wakeResponse by remember { mutableStateOf(wakeSettings.wakeResponse) }
+    var wakeModelInstalled by remember { mutableStateOf(wakeModelStore.isInstalled()) }
+    var showWakeModelPrompt by remember { mutableStateOf(false) }
+    var wakeModelStatus by remember { mutableStateOf("") }
+    var wakeModelBusy by remember { mutableStateOf(false) }
+    val wakeModelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val keyword = wakeModelStore.importBundle(uri)
+            wakeModelInstalled = true
+            wakeModelStatus = "Установлена модель: " + keyword + ". Укажи эту же фразу в поле пробуждения."
+        }.onFailure { wakeModelStatus = it.message ?: "Не удалось импортировать модель." }
+    }
     var selectedSttModelName by remember(initialSttModel) { mutableStateOf(initialSttModel) }
     val selectedSttModel = remember(selectedSttModelName) { runCatching { SttModel.valueOf(selectedSttModelName) }.getOrDefault(SttModel.PARAKEET_EOU) }
     var accentHex by remember { mutableStateOf(prefs.getString("accent_color", "#438FFF") ?: "#438FFF") }
@@ -198,7 +216,13 @@ fun AssistantHome(
             prefs.edit().putString("profile_avatar_uri", uri.toString()).apply()
         }
     }
-    LaunchedEffect(Unit) { prefs.edit().putString("theme", "dark").apply() }
+    LaunchedEffect(Unit) {
+        prefs.edit().putString("theme", "dark").apply()
+        if (!wakeModelStore.isInstalled() && !prefs.getBoolean("wake_model_prompt_seen", false)) {
+            showWakeModelPrompt = true
+            prefs.edit().putBoolean("wake_model_prompt_seen", true).apply()
+        }
+    }
     LaunchedEffect(page, settingsPage) {
         if (page == "settings" && settingsPage == "Параметры ассистента") {
             weatherLocation = assistantPrefs.getString("weather_location", "") ?: ""
