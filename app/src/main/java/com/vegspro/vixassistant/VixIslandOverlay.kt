@@ -26,7 +26,8 @@ object VixIslandOverlay {
     private const val ACTION_HIDE = "com.vegspro.vixassistant.island.HIDE"
 
     fun update(context: Context, state: String, label: String, detail: String = "") {
-        if (!Settings.canDrawOverlays(context)) return
+        val prefs = context.getSharedPreferences("vix_island_settings", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", true) || !Settings.canDrawOverlays(context)) return
         val intent = Intent(context, VixIslandOverlayService::class.java).apply {
             action = ACTION_UPDATE
             putExtra("state", state)
@@ -158,7 +159,7 @@ class VixIslandOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(6)
+            y = dp(6 + getSharedPreferences("vix_island_settings", MODE_PRIVATE).getInt("top_offset_dp", 0).coerceIn(-24, 80))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
