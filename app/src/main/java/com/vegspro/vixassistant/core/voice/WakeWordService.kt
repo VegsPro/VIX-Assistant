@@ -83,6 +83,7 @@ class WakeWordService : Service() {
                 onPartial = { },
                 onFinal = { phrase ->
                     handler.post {
+                        if (micReleaseInProgress) return@post
                         listening = false
                         localSpeechEngine?.stopListening()
                         if (phrase.isNotBlank()) {
@@ -94,6 +95,7 @@ class WakeWordService : Service() {
                 },
                 onError = { message ->
                     handler.post {
+                        if (micReleaseInProgress) return@post
                         listening = false
                         updateNotification("Ошибка распознавания: " + message.take(100))
                         if (!stopped) handler.postDelayed({ startListening() }, 1800)
