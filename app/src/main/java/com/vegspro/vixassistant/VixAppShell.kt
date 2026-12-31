@@ -655,7 +655,7 @@ fun AssistantHome(
                             }
                         }
                         Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 420f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            val hasAgentActivity = taskRunning || agentLog.isNotEmpty() || (showAgentThoughts && response.isNotBlank()) || (showAgentThoughts && transcript.isNotBlank())
+                            val hasAgentActivity = taskRunning || agentLog.isNotEmpty()
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = hasAgentActivity && (orbState == SiriAnimationState.THINKING || showAgentThoughts),
                                 enter = androidx.compose.animation.fadeIn(tween(180)),
@@ -671,14 +671,14 @@ fun AssistantHome(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.68f), fontSize = 11.sp)
-                                    if (showAgentThoughts && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.72f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    if (showAgentThoughts && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 9.sp, maxLines = 1)
+                                    if (showAgentThoughts && taskRunning && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.72f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    if (showAgentThoughts && taskRunning && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 9.sp, maxLines = 1)
                                     if (showAgentThoughts) agentLog.takeLast(2).forEach { line ->
                                         Text(line, color = Color(0xFFA6AFBA).copy(alpha = 0.72f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
                                 }
                             }
-                            if (agentLog.isNotEmpty() || response.isNotBlank() || taskRunning || transcript.isNotBlank()) {
+                            if (agentLog.isNotEmpty() || taskRunning) {
                                 Text(
                                     if (showAgentThoughts) "Скрыть ход работы" else "Показать ход работы",
                                     color = Color(0xFFA6AFBA).copy(alpha = 0.62f), fontSize = 9.sp,
