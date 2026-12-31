@@ -39,6 +39,7 @@ import com.vegspro.vixassistant.core.voice.kws.DetectionLogic
 class WakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var listening = false
+    @Volatile private var micReleaseInProgress = false
     private var stopped = false
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
@@ -104,15 +105,26 @@ class WakeWordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_RELEASE_MIC) {
-            // Stop every background capture path before acknowledging ownership transfer.
+            // Block late recognizer callbacks from restarting capture during ownership transfer.
+            micReleaseInProgress = true
             handler.removeCallbacksAndMessages(null)
             stopCurrentListening()
+            if (useSystemRussian) {
+                val recognizer = systemRecognizer
+                systemRecognizer = null
+                if (recognizer != null) {
+                    runCatching { recognizer.cancel() }
+                    runCatching { recognizer.destroy() }
+                }
+            }
             listening = false
             acknowledgeMicRelease()
             return START_STICKY
         }
         if (intent?.action == ACTION_ACK_WAKE) {
             pendingWakeIntent = null
+            micReleaseInProgress = false
+            if (useSystemRussian && systemRecognizer == null) initializeSystemRecognizer()
             updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
             if (!listening && !stopped) handler.postDelayed({ startListening() }, 250)
             return START_STICKY
@@ -143,7 +155,7 @@ class WakeWordService : Service() {
     }
 
     private fun startListening() {
-        if (listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
+        if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         listening = true
         val settings = WakeListenerSettings(this)
         if (settings.silenced) awaitingFollowUpCommand = false
@@ -256,6 +268,7 @@ class WakeWordService : Service() {
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…") }
                 override fun onError(error: Int) {
+                    if (micReleaseInProgress) return
                     val message = when (error) {
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Русский офлайн-пакет не установлен. Скачай его в Speech Services."
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Системное распознавание не запустилось офлайн. Проверь русский пакет."
@@ -265,6 +278,7 @@ class WakeWordService : Service() {
                     handler.post { handleRecognitionError(message) }
                 }
                 override fun onResults(results: Bundle?) {
+                    if (micReleaseInProgress) return
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     handler.post { handleFinalPhrase(phrase) }
                 }
@@ -301,8 +315,9 @@ class WakeWordService : Service() {
 
     private fun acknowledgeMicRelease(attempt: Int = 0) {
         val released = if (useSystemRussian) {
-            // SpeechRecognizer releases its AudioRecord asynchronously after cancel().
-            attempt >= 6
+            // destroy() is called before this check; a null reference means the service
+            // has relinquished its SpeechRecognizer instance and can hand off the mic.
+            systemRecognizer == null
         } else {
             localSpeechEngine?.isMicrophoneReleased() != false
         }
