@@ -39,6 +39,13 @@ class VixNotificationListenerService : NotificationListenerService() {
             .toList()
     }.getOrDefault(emptyList())
 
+    /** Dismisses notifications currently visible in the system shade. */
+    fun dismissAllActiveNotifications(): Int {
+        val count = runCatching { activeNotificationsSnapshot().size }.getOrDefault(0)
+        cancelAllNotifications()
+        return count
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.isOngoing || sbn.packageName == packageName ||
             (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0
