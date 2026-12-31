@@ -65,7 +65,7 @@ class AssistantEngine(
         // Read the actual imported file before asking the model to analyse it.
         val attachedFilePath = Regex(
             "(?i)проанализируй прикреплённый файл\\s+(.+?)\\.\\s+сначала прочитай его через"
-        ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\\'')
+        ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"')
         val attachedFileContext = attachedFilePath?.let { path ->
             val read = WorkspaceTool(workspaceManager).execute(
                 org.json.JSONObject().put("operation", "read").put("name", path).toString()
