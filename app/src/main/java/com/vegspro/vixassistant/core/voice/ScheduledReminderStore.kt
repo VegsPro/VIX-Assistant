@@ -48,6 +48,9 @@ class ScheduledReminderStore(private val context: Context) {
     }
 
     @Synchronized fun addAlarm(text: String, triggerAt: Long): String {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            return "Не могу поставить будильник VIX: уведомления отключены. Сначала разреши уведомления для VIX в настройках Android."
+        }
         val clean = text.trim().trimEnd('.', '!', '?').take(240).ifBlank { "Пора просыпаться" }
         require(triggerAt > System.currentTimeMillis()) { "Время будильника уже прошло." }
         val alarm = Reminder(System.currentTimeMillis(), clean, triggerAt, kind = "alarm")
