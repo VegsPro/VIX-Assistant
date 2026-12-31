@@ -138,7 +138,10 @@ public class DetectionLogic {
             if (cons < need) { consFrames = cons; dbgFail = 1; return null; }
             consFrames = cons;
 
-            // L2: peak / background
+            // L2 (peak/background ratio) is intentionally disabled by default.
+            // Voicute recommends starting with L1 only: a noisy or continuously
+            // elevated background score can otherwise raise the required peak
+            // above the model's attainable confidence and make wake-up impossible.
             float peak = 0;
             for (int i = 0; i < HIST; i++) {
                 if (tHist[i] > 0 && (now - tHist[i]) < PEAK_WIN) {
@@ -146,7 +149,6 @@ public class DetectionLogic {
                 }
             }
             dbgPeak = peak; dbgBg = bg;
-            if (peak <= bg * 3f) { dbgFail = 2; return null; }
 
             // L3: cooldown
             if ((now - lastTrig) < CD_MS) { dbgFail = 3; return null; }
