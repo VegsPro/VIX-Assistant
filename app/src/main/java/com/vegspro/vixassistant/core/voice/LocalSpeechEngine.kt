@@ -154,6 +154,7 @@ class LocalSpeechEngine(
             sttBackend = selectedBackend,
             ttsModel = TtsModel.POCKET,
             enableSmartTurn = true,
+            enableEnhancer = true,
             onProgress = { progress ->
                 onModelProgress(progress.totalBytesDownloaded, progress.totalBytes)
                 val downloadedMb = progress.totalBytesDownloaded / (1024.0 * 1024.0)
@@ -173,10 +174,10 @@ class LocalSpeechEngine(
                 pipelineMode = PipelineMode.TRANSCRIBE_ONLY,
                 emitPartialTranscriptions = true,
                 partialTranscriptionInterval = 0.7f,
-                endOfSpeechSilenceSec = 1.8f,
+                endOfSpeechSilenceSec = 0.75f,
                 enableSmartTurn = true,
                 turnCompletionThreshold = 0.68f,
-                turnCompletionMaxSilenceSec = 6.0f,
+                turnCompletionMaxSilenceSec = 2.5f,
             )
         )
         pipeline = created
