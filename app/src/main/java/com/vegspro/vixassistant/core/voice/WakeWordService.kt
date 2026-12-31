@@ -229,10 +229,10 @@ class WakeWordService : Service() {
             systemRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             systemRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
-                override fun onBeginningOfSpeech() { updateNotification("Слушаю русскую речь…"); VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Фоновое пробуждение") }
+                override fun onBeginningOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Слушаю русскую речь…"); if (!WakeListenerSettings(this@WakeWordService).silenced) VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Фоновое пробуждение") }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { updateNotification("Обрабатываю фразу…"); VixIslandOverlay.update(this@WakeWordService, "THINKING", "Распознаю", "Проверяю услышанную фразу") }
+                override fun onEndOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю фразу…"); if (!WakeListenerSettings(this@WakeWordService).silenced) VixIslandOverlay.update(this@WakeWordService, "THINKING", "Распознаю", "Проверяю услышанную фразу") }
                 override fun onError(error: Int) {
                     val message = when (error) {
                         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "Русский офлайн-пакет не установлен. Скачай его в Speech Services."
@@ -313,9 +313,20 @@ class WakeWordService : Service() {
         if (settings.silenced) {
             if (!WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) return true
             settings.silenced = false
-            awaitingFollowUpCommand = true
-            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-            speakAndResume(settings.wakeResponse)
+            if (addressedCommand.isNullOrBlank()) {
+                awaitingFollowUpCommand = true
+                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+                speakAndResume(settings.wakeResponse)
+            } else {
+                awaitingFollowUpCommand = false
+                val directResult = runBackgroundAppCommand(addressedCommand)
+                if (directResult != null) {
+                    showWakeNotification(phrase, directResult, true)
+                    speakAndResume(directResult)
+                } else {
+                    openVixForFollowUp(addressedCommand)
+                }
+            }
             return true
         }
 
