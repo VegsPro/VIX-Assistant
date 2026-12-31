@@ -100,8 +100,19 @@ class WakeModelStore(private val context: Context) {
         require(modelName.endsWith(".onnx") && File(temp, modelName).isFile) { "В архиве нет ONNX-модели, указанной в model_info.json." }
         modelInfo.put("model_file", modelName)
         info.writeText(modelInfo.toString())
-        val mel = File(directory, "melspectrogram.onnx")
-        require(mel.isFile) { "Сначала загрузи базовую модель, чтобы получить общий аудиофильтр." }
+        val bundledMel = File(temp, "melspectrogram.onnx")
+        val installedMel = File(directory, "melspectrogram.onnx")
+        if (bundledMel.isFile && bundledMel.length() > 10_000) {
+            bundledMel.copyTo(installedMel, overwrite = true)
+        } else if (!installedMel.isFile || installedMel.length() <= 10_000) {
+            download(
+                "https://raw.githubusercontent.com/voicute/onnx-wakeword/main/models/melspectrogram.onnx",
+                File(directory, "melspectrogram.onnx.tmp"),
+                { }
+            )
+            File(directory, "melspectrogram.onnx.tmp").copyTo(installedMel, overwrite = true)
+            File(directory, "melspectrogram.onnx.tmp").delete()
+        }
         temp.listFiles()?.forEach { file -> file.copyTo(File(directory, file.name), overwrite = true) }
         temp.deleteRecursively()
         require(isInstalled()) { "Модель не прошла проверку." }
