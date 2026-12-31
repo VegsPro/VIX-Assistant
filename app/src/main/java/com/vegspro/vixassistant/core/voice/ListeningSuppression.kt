@@ -2,7 +2,6 @@ package com.vegspro.vixassistant.core.voice
 
 import android.content.Context
 import android.media.AudioManager
-import android.os.Build
 
 /**
  * Coordinates background wake listening with foreground app use and media playback.
@@ -41,21 +40,14 @@ object ListeningSuppression {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val foreground = prefs.getString(KEY_FOREGROUND, "").orEmpty()
         if (foreground.isBlank() || foreground == context.packageName) return false
-        return foreground in DEFAULT_BLOCKED_PACKAGES || prefs.getStringSet(KEY_BLOCKED, emptySet())?.contains(foreground) == true
+        return foreground in DEFAULT_BLOCKED_PACKAGES ||
+            prefs.getStringSet(KEY_BLOCKED, emptySet())?.contains(foreground) == true
     }
 
+    /** Uses the public SDK API instead of hidden playback-configuration state. */
     fun isOtherAppPlayingAudio(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
-        return runCatching {
-            audio.activePlaybackConfigurations.any { playback ->
-                playback.isActive &&
-                    playback.audioAttributes.usage in setOf(
-                        android.media.AudioAttributes.USAGE_MEDIA,
-                        android.media.AudioAttributes.USAGE_GAME
-                    )
-            }
-        }.getOrDefault(false)
+        return runCatching { audio.isMusicActive }.getOrDefault(false)
     }
 
     fun shouldPause(context: Context): Boolean =
