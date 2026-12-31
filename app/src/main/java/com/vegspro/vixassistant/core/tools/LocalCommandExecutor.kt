@@ -49,6 +49,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(command)
             command.startsWith("отправь sms ") || command.startsWith("напиши sms ") -> composeSms(originalCommand)
+            command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(command)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
@@ -154,6 +155,21 @@ class LocalCommandExecutor(private val context: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открываю системный таймер на $seconds сек."
         } catch (e: Exception) { "Не удалось открыть системный таймер." }
+    }
+
+    private fun openNavigation(command: String): String {
+        val destination = when {
+            command.startsWith("построй маршрут до ") -> command.substringAfter("построй маршрут до ")
+            command.startsWith("проложи маршрут до ") -> command.substringAfter("проложи маршрут до ")
+            command.startsWith("найди адрес ") -> command.substringAfter("найди адрес ")
+            else -> command.substringAfter("навигация до ")
+        }.trim()
+        if (destination.isBlank()) return "Назови адрес или место назначения."
+        return try {
+            val uri = Uri.parse("geo:0,0?q=" + Uri.encode(destination))
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открываю карту для маршрута до «$destination». Выбери подходящий маршрут в приложении карт."
+        } catch (e: Exception) { "Не удалось открыть приложение карт. Проверь, установлено ли оно." }
     }
 
     private fun dialNumber(command: String): String {
