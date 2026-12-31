@@ -109,6 +109,17 @@ class WakeWordService : Service() {
             if (!listening && !stopped) handler.postDelayed({ startListening() }, 250)
             return START_STICKY
         }
+        if (intent?.action == ACTION_SYNC_MODE) {
+            if (WakeListenerSettings(this).silenced) {
+                awaitingFollowUpCommand = false
+                followUpExpiresAt = 0L
+                stopCurrentListening()
+                listening = false
+                updateNotification("Режим тишины. Скажи VIX или настроенную фразу пробуждения.")
+            }
+            if (!listening && !stopped) handler.postDelayed({ startListening() }, 250)
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             WakeListenerSettings(this).enabled = false
             stopSelf()
@@ -127,10 +138,19 @@ class WakeWordService : Service() {
         if (listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         listening = true
         val settings = WakeListenerSettings(this)
+        if (settings.silenced) awaitingFollowUpCommand = false
         if (!awaitingFollowUpCommand && settings.wakeMode == WakeListenerSettings.MODE_FAST && settings.preferKeywordModel) {
             val store = WakeModelStore(this)
-            val samePhrase = WakePhraseParser.normalizeForMatch(settings.wakePhrase) == WakePhraseParser.normalizeForMatch(store.installedKeyword())
-            if (store.isInstalled() && samePhrase) { startKeywordListening(store); return }
+            val configuredIsVix = WakePhraseParser.normalizeForMatch(settings.wakePhrase) in
+                listOf("викс", "векс", "фикс", "фекс", "vix", "vex", "викс ассистент", "векс ассистент")
+            val installedMatchesConfigured = WakePhraseParser.normalizeForMatch(settings.wakePhrase) ==
+                WakePhraseParser.normalizeForMatch(store.installedKeyword())
+            // One KWS model detects one trained phrase. For custom names use STT,
+            // so both the custom name and permanent VIX alias remain available.
+            if (store.isInstalled() && configuredIsVix && installedMatchesConfigured) {
+                startKeywordListening(store)
+                return
+            }
         }
         if (useSystemRussian) startSystemListening() else localSpeechEngine?.startListening()
     }
@@ -185,6 +205,7 @@ class WakeWordService : Service() {
         if (stopped || !usingKeywordModel) return
         listening = false
         stopKeywordListening()
+        WakeListenerSettings(this).silenced = false
         awaitingFollowUpCommand = true
         followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
         updateNotification("Услышал фразу «" + word + "». Слушаю команду…")
@@ -278,6 +299,26 @@ class WakeWordService : Service() {
     }
 
     private fun handleWakePhrase(phrase: String): Boolean {
+        val settings = WakeListenerSettings(this)
+        val addressedCommand = if (WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) {
+            WakePhraseParser.extractCommand(phrase, settings.wakePhrase)
+        } else null
+
+        if (WakePhraseParser.isSilenceCommand(phrase) ||
+            (!addressedCommand.isNullOrBlank() && WakePhraseParser.isSilenceCommand(addressedCommand))) {
+            enterQuietMode()
+            return true
+        }
+
+        if (settings.silenced) {
+            if (!WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) return true
+            settings.silenced = false
+            awaitingFollowUpCommand = true
+            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+            speakAndResume(settings.wakeResponse)
+            return true
+        }
+
         val awaitingCommand = awaitingFollowUpCommand &&
             SystemClock.elapsedRealtime() <= followUpExpiresAt
         if (awaitingCommand) {
@@ -294,7 +335,7 @@ class WakeWordService : Service() {
             return true
         }
 
-        val configuredName = WakeListenerSettings(this).wakePhrase
+        val configuredName = settings.wakePhrase
         if (!WakePhraseParser.isAddressedToVex(phrase, configuredName)) {
             awaitingFollowUpCommand = false
             return false
@@ -315,7 +356,21 @@ class WakeWordService : Service() {
         return true
     }
 
+    private fun enterQuietMode() {
+        val settings = WakeListenerSettings(this)
+        settings.silenced = true
+        awaitingFollowUpCommand = false
+        followUpExpiresAt = 0L
+        textToSpeech?.stop()
+        stopCurrentListening()
+        listening = false
+        VixIslandOverlay.hide(this)
+        updateNotification("Режим тишины. Скажи VIX или настроенную фразу пробуждения.")
+        handler.postDelayed({ startListening() }, 300)
+    }
+
     private fun speakAndResume(message: String) {
+        if (WakeListenerSettings(this).silenced) return
         awaitingFollowUpCommand = true
         followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
         stopCurrentListening()
@@ -488,6 +543,7 @@ class WakeWordService : Service() {
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
         const val ACTION_ACK_WAKE = "com.vegspro.vixassistant.action.ACK_WAKE"
+        const val ACTION_SYNC_MODE = "com.vegspro.vixassistant.action.SYNC_WAKE_MODE"
         private const val CHANNEL_ID = "vix_wake_listener"
         private const val NOTIFICATION_ID = 4102
         private const val FOLLOW_UP_WINDOW_MS = 8_000L
