@@ -112,6 +112,7 @@ class TaskStore(private val context: Context) {
         if (lower in listOf("покажи задачи", "список задач", "какие у меня задачи", "мои задачи", "что у меня по задачам", "посмотри задачи", "посмотри мои задачи", "какие задачи остались", "что осталось сделать", "что мне надо сделать", "что нужно выполнить", "какие дела", "список дел")) return list()
         if (Regex("""^(?:покажи|посмотри|перечисли|прочитай|напомни|проверь).{0,50}(?:задач|дел)""", RegexOption.IGNORE_CASE).containsMatchIn(command)) return list()
         val add = Regex("""^(?:запиши|добавь|создай|поставь)\s+(?:мне\s+)?задач[ауи]?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
+            ?: Regex("""^(?:запиши|добавь|сохрани)\s+(?:мне\s+)?(?:в\s+)?(?:список\s+)?задач[ауи]?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
             ?: Regex("""^(?:запомни|не забудь|мне нужно не забыть|мне надо не забыть)\s*(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (add != null) return add(add.groupValues[1])
         if (lower in listOf("запиши задачу", "добавь задачу", "создай задачу")) return "Какую задачу записать?"
