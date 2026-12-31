@@ -38,6 +38,24 @@ import com.vegspro.vixassistant.core.voice.kws.DetectionLogic
  */
 class WakeWordService : Service() {
     private val handler = Handler(Looper.getMainLooper())
+    private var listeningSuppressed = false
+    private val suppressionMonitor = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            val shouldPause = ListeningSuppression.shouldPause(this@WakeWordService)
+            if (shouldPause && !listeningSuppressed) {
+                listeningSuppressed = true
+                stopCurrentListening()
+                listening = false
+                updateNotification("Фоновое прослушивание приостановлено: звук или выбранное приложение")
+            } else if (!shouldPause && listeningSuppressed) {
+                listeningSuppressed = false
+                updateNotification("Фоновое прослушивание возобновлено")
+                startListening()
+            }
+            handler.postDelayed(this, 1000L)
+        }
+    }
     private var listening = false
     @Volatile private var micReleaseInProgress = false
     private var stopped = false
@@ -60,6 +78,7 @@ class WakeWordService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        handler.post(suppressionMonitor)
         startForeground(NOTIFICATION_ID, buildNotification("Подготавливаю локальное распознавание…"))
         textToSpeech = TextToSpeech(this) { status ->
             handler.post {
@@ -158,6 +177,8 @@ class WakeWordService : Service() {
     }
 
     private fun startListening() {
+        if (ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
+        listeningSuppressed = false
         if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         partialWakeHandled = false
         listening = true
@@ -633,6 +654,7 @@ class WakeWordService : Service() {
     override fun onDestroy() {
         VixIslandOverlay.hide(this)
         stopped = true
+        handler.removeCallbacks(suppressionMonitor)
         handler.removeCallbacksAndMessages(null)
         stopKeywordListening()
         localSpeechEngine?.close()
