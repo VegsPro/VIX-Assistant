@@ -57,3 +57,10 @@ The frosted-glass backdrop uses [Cloudy](https://github.com/skydoves/Cloudy) by 
 
 
 VIX Assistant adapts selected Android interaction and UX concepts from [JARVIS for Android](https://github.com/AnaaySampat/jarvis) by AnaaySampat and contributors. The upstream project is distributed under the MIT License. The applicable notice is preserved in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). VIX's Kotlin/Jetpack Compose implementation remains a native adaptation; upstream Tauri, Rust and Web UI modules are not copied wholesale.
+
+
+## VIX Dynamic Island
+
+VIX can show a compact animated status capsule above other apps while a voice interaction is active. The capsule reports listening, thinking, speaking, or working states, can expand to show the current activity, and opens VIX when tapped. It is aligned to the display cutout when Android exposes cutout bounds.
+
+To enable it, open VIX and tap **Включить Dynamic Island**, then allow **Display over other apps** in Android settings. The overlay stays hidden during idle background wake-word standby and appears when the assistant is actively listening or handling a request.
