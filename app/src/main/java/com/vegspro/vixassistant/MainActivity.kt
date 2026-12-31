@@ -204,7 +204,16 @@ class MainActivity : ComponentActivity() {
                     localSpeechEngine.stopListening()
                     recognitionRequested = false
                     partialTranscript = value
-                    if (ttsSpeaking) {
+                    if (taskRunning && !ttsSpeaking) {
+                        // A recognizer callback may arrive late after planning has started.
+                        // Never queue or replay that phrase as the next request.
+                        if (isExplicitInterruption(value) || WakePhraseParser.isSilenceCommand(value)) {
+                            enterQuietMode()
+                        } else {
+                            partialTranscript = ""
+                            statusText = "Думаю… фраза во время обработки проигнорирована"
+                        }
+                    } else if (ttsSpeaking) {
                         if (isExplicitInterruption(value) || !isEchoOfLastSpeech(value)) {
                             ttsSpeaking = false
                             textToSpeech?.stop()
@@ -642,7 +651,16 @@ class MainActivity : ComponentActivity() {
     private fun processCommand(utterance: String) {
         val command = WakePhraseParser.extractCommand(utterance, wakeSettings.wakePhrase)
             ?: utterance.trim().takeIf { it.isNotBlank() }
-        if (WakePhraseParser.isSilenceCommand(utterance) || (!command.isNullOrBlank() && WakePhraseParser.isSilenceCommand(command))) {
+        // While a request is being planned or executed, ignore every new utterance.
+        // The only voice command accepted in this state is an explicit stop/silence command.
+        val silenceRequested = WakePhraseParser.isSilenceCommand(utterance) ||
+            (!command.isNullOrBlank() && WakePhraseParser.isSilenceCommand(command))
+        if (taskRunning && !silenceRequested) {
+            partialTranscript = ""
+            statusText = "Думаю… новые фразы пока не принимаю"
+            return
+        }
+        if (silenceRequested) {
             enterQuietMode()
             return
         }
