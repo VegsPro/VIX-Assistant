@@ -1,7 +1,6 @@
 package com.vegspro.vixassistant.core.notifications
 
 import android.content.Context
-import android.content.pm.PackageManager
 import com.vegspro.vixassistant.core.agent.AssistantTool
 import com.vegspro.vixassistant.core.agent.ToolResult
 import org.json.JSONObject
@@ -9,7 +8,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class NotificationHistoryTool(private val store: NotificationHistoryStore, private val context: Context? = null) : AssistantTool {
+class NotificationHistoryTool(private val store: NotificationHistoryStore, private val context: Context) : AssistantTool {
     override val id: String = "android.notifications"
     override fun isAvailable(): Boolean = VixNotificationListenerService.isConnected()
     override val requiredPermission: String? get() = if (isAvailable()) null else "notification_access"
@@ -31,14 +30,7 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
         val output = entries.joinToString("\n\n") { entry ->
             val title = entry.title.trim().ifBlank { "Уведомление" }
             val body = entry.text.trim()
-            val appName = context?.let { appContext ->
-                runCatching {
-                    val info = if (android.os.Build.VERSION.SDK_INT >= 33)
-                        appContext.packageManager.getApplicationInfo(entry.packageName, PackageManager.ApplicationInfoFlags.of(0L))
-                    else @Suppress("DEPRECATION") appContext.packageManager.getApplicationInfo(entry.packageName, 0)
-                    appContext.packageManager.getApplicationLabel(info).toString()
-                }.getOrNull()
-            }?.takeIf { it.isNotBlank() } ?: "Приложение"
+            val appName = resolveAppName(entry.packageName)?.takeIf { it.isNotBlank() } ?: "Приложение"
             buildString {
                 append(formatter.format(Date(entry.postedAt))).append(". ")
                 append(appName).append(": ").append(title)
@@ -47,4 +39,11 @@ class NotificationHistoryTool(private val store: NotificationHistoryStore, priva
         }
         ToolResult(true, output.ifBlank { "За последнюю минуту новых уведомлений нет." })
     }.getOrElse { ToolResult(false, it.message ?: "Не удалось прочитать уведомления.") }
+    
+    @Suppress("DEPRECATION")
+    private fun resolveAppName(packageName: String): String? = runCatching {
+        val info = context.packageManager.getApplicationInfo(packageName, 0)
+        context.packageManager.getApplicationLabel(info).toString()
+    }.getOrNull()
 }
+
