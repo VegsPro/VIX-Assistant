@@ -114,6 +114,30 @@ class WorkspaceManager(private val context: Context) {
 
     fun verifyText(name: String, expected: String): Boolean = runCatching { readText(name) == expected }.getOrDefault(false)
 
+    fun uriForFile(name: String): Uri? = resolve(name)?.takeIf { it.isFile && it.canRead() }?.uri
+
+    fun mimeType(name: String): String {
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            "kt" -> "text/x-kotlin"
+            "java" -> "text/x-java-source"
+            "py" -> "text/x-python"
+            "js", "mjs" -> "text/javascript"
+            "ts" -> "text/typescript"
+            "html", "htm" -> "text/html"
+            "css" -> "text/css"
+            "json" -> "application/json"
+            "xml" -> "application/xml"
+            "md", "txt", "log", "sh", "yml", "yaml", "toml", "gradle" -> "text/plain"
+            "pdf" -> "application/pdf"
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "webp" -> "image/webp"
+            "svg" -> "image/svg+xml"
+            "zip" -> "application/zip"
+            else -> "*/*"
+        }
+    }
+
     private fun safePath(value: String): List<String> {
         val path = value.trim().replace('\\', '/').trim('/')
         val parts = path.split('/').filter { it.isNotBlank() }
