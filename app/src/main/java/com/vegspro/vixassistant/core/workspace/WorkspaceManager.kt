@@ -94,6 +94,7 @@ class WorkspaceManager(private val context: Context) {
             temp.writeBytes(bytes)
             com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
             com.tom_roush.pdfbox.pdmodel.PDDocument.load(temp).use { document ->
+                require(document.numberOfPages <= 300) { "PDF содержит больше 300 страниц. Раздели его на части." }
                 val text = com.tom_roush.pdfbox.text.PDFTextStripper().getText(document)
                 require(text.toByteArray(Charsets.UTF_8).size <= 4_194_304) { "Извлечённый текст PDF больше 4 МБ." }
                 text.ifBlank { "В PDF не найден извлекаемый текст. Возможно, это скан без OCR." }
@@ -227,7 +228,7 @@ class WorkspaceManager(private val context: Context) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= 8_388_608L) { "Файл больше 8 МБ, импорт отменён." }
+                        require(total <= 4_194_304L) { "Файл больше 4 МБ, импорт отменён." }
                         output.write(buffer, 0, count)
                     }
                 } ?: error("Не удалось записать файл в рабочую папку.")
