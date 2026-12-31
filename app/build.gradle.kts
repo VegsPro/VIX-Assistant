@@ -68,6 +68,7 @@ dependencies {
     implementation("com.github.skydoves:cloudy:0.7.1")
     implementation("audio.soniqo:speech:0.0.30")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
     // Use the real JSON implementation in local JVM tests instead of Android's mockable stub.
