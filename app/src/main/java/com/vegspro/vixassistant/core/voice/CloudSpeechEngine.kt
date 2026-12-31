@@ -1,6 +1,9 @@
 package com.vegspro.vixassistant.core.voice
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -80,7 +83,11 @@ class CloudSpeechEngine(
         }
     }
 
+    @SuppressLint("MissingPermission")
     private suspend fun captureAndTranscribe() {
+        check(appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            "Нет разрешения на микрофон. Разреши доступ и повтори попытку."
+        }
         onStatus("Слушаю… (облачное STT)")
         val minBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
