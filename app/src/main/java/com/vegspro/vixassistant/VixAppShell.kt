@@ -124,7 +124,9 @@ fun AssistantHome(
     permissionPrompt: String,
     onPermissionPromptAction: (String) -> Unit,
     initialAgentMode: Boolean = false,
-    onAgentModeChange: (Boolean) -> Unit = {}
+    onAgentModeChange: (Boolean) -> Unit = {},
+    agentFilePath: String? = null,
+    onOpenAgentFile: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
@@ -495,11 +497,11 @@ fun AssistantHome(
                                 Icon(Icons.Default.Settings, "Настройки", tint = muted)
                             }
                         }
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(10.dp))
                         Row(
-                            Modifier.widthIn(max = 340.dp).fillMaxWidth().height(54.dp)
-                                .clip(RoundedCornerShape(19.dp)).background(cardSurface)
-                                .border(1.dp, accentSoftBorder, RoundedCornerShape(19.dp)).padding(4.dp),
+                            Modifier.widthIn(max = 278.dp).fillMaxWidth().height(40.dp)
+                                .clip(RoundedCornerShape(15.dp)).background(cardSurface)
+                                .border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp)).padding(3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf(false, true).forEach { isAgent ->
@@ -515,7 +517,7 @@ fun AssistantHome(
                                 )
                                 Row(
                                     Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = segmentScale; scaleY = segmentScale }
-                                        .clip(RoundedCornerShape(15.dp)).background(selectedBg)
+                                         .clip(RoundedCornerShape(12.dp)).background(selectedBg)
                                         .clickable {
                                             if (agentMode != isAgent) {
                                                 agentMode = isAgent
@@ -527,10 +529,10 @@ fun AssistantHome(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(if (isAgent) Icons.Default.AutoAwesome else Icons.Default.Forum, null,
-                                        tint = if (selected) accentColor else muted, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(7.dp))
+                                        tint = if (selected) accentColor else muted, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
                                     Text(if (isAgent) "Агент" else "Диалог", color = if (selected) fg else muted,
-                                        fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                                        fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
                                     if (selected) {
                                         Spacer(Modifier.width(5.dp))
                                         Box(Modifier.size(5.dp).clip(CircleShape).background(accentColor))
@@ -560,6 +562,26 @@ fun AssistantHome(
                                     )
                                 }
                             } else Spacer(Modifier.height(0.dp))
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = agentMode && !agentFilePath.isNullOrBlank(),
+                            enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(tween(220)),
+                            exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(180))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(15.dp))
+                                    .background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp))
+                                    .clickable { agentFilePath?.let(onOpenAgentFile) }.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Icon(Icons.Default.InsertDriveFile, null, tint = accentColor, modifier = Modifier.size(19.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text("Файл готов", color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(agentFilePath.orEmpty(), color = muted, fontSize = 9.sp, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                }
+                                Icon(Icons.Default.OpenInNew, null, tint = accentColor, modifier = Modifier.size(16.dp))
+                            }
                         }
                         Spacer(Modifier.weight(1f))
                         Box(
@@ -632,9 +654,10 @@ fun AssistantHome(
                                 )
                             }
                         }
-                        Column(Modifier.fillMaxWidth().heightIn(min = 68.dp, max = 190.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 420f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            val hasAgentActivity = taskRunning || agentLog.isNotEmpty() || (showAgentThoughts && response.isNotBlank()) || (showAgentThoughts && transcript.isNotBlank())
                             androidx.compose.animation.AnimatedVisibility(
-                                visible = orbState == SiriAnimationState.THINKING || showAgentThoughts,
+                                visible = hasAgentActivity && (orbState == SiriAnimationState.THINKING || showAgentThoughts),
                                 enter = androidx.compose.animation.fadeIn(tween(180)),
                                 exit = androidx.compose.animation.fadeOut(tween(160))
                             ) {
