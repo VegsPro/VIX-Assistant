@@ -52,7 +52,7 @@ class RuleBasedPlanner {
             val scope = if (asksRecent) "recent" else "active"
             val input = if (scope == "recent") JSONObject().put("scope", "recent").put("limit", 3).toString()
                 else JSONObject().put("scope", "active").toString()
-            val description = if (scope == "recent") "Кратко пересказать до трёх уведомлений за последнюю минуту" else "Прочитать все уведомления, которые сейчас находятся в шторке"
+            val description = if (scope == "recent") "Кратко пересказать до трёх уведомлений за последние две минуты" else "Прочитать все уведомления, которые сейчас находятся в шторке"
             return TaskPlan(listOf(PlannedAction("android.notifications", input, ActionCategory.READ_LOCAL_DATA, description)))
         }
         if (normalized.startsWith("загрузи страницу ") || normalized.startsWith("прочитай страницу ")) {
