@@ -697,7 +697,7 @@ fun AssistantHome(
                             }
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Настройки ассистента")
-                                listOf("Параметры ассистента", "Библиотека памяти", "Приватность", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
+                                listOf("Параметры ассистента", "Приватность", "Библиотека памяти", "Голос", "ИИ и автономность", "Сценарии", "Внешний вид", "Уведомления").forEach { label ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(label) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(label, color = fg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                                         Icon(Icons.Default.ChevronRight, null, tint = muted)
