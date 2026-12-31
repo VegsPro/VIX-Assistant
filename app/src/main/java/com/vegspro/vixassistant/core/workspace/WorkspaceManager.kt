@@ -158,13 +158,19 @@ class WorkspaceManager(private val context: Context) {
     }
 
     private fun root(): DocumentFile? {
+        // A user-selected SAF folder always takes precedence and remains the workspace.
         val uri = treeUri()
         if (uri != null) {
             val tree = DocumentFile.fromTreeUri(context, uri)
-            if (tree != null && tree.canRead()) return tree
+            if (tree != null && tree.canRead() && tree.canWrite()) return tree
         }
+        // If the user granted Android's all-files access but did not select a folder,
+        // create/use a dedicated VIX-Worker directory instead of exposing storage root.
         if (android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
-            return DocumentFile.fromFile(Environment.getExternalStorageDirectory())
+            val storage = DocumentFile.fromFile(Environment.getExternalStorageDirectory())
+            val worker = storage.findFile("VIX-Worker")
+                ?: storage.createDirectory("VIX-Worker")
+            return worker?.takeIf { it.isDirectory && it.canRead() && it.canWrite() }
         }
         return null
     }
