@@ -72,6 +72,24 @@ class PersonalOrganizerStore(context: Context) {
             saveNotes(items.filterNot { it.id == note.id })
             return "Удалил заметку «${note.title}»."
         }
+        val editNote = Regex("""^(измени|обнови|дополни) заметку\s+(.+?)\s+(?:на|текст|текстом)\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (editNote != null) {
+            val mode = editNote.groupValues[1].lowercase(Locale.ROOT)
+            val query = editNote.groupValues[2].trim().trim('"')
+            val replacement = editNote.groupValues[3].trim().take(2000)
+            val items = notes().toMutableList()
+            val index = query.removePrefix("номер ").toIntOrNull()
+            val noteIndex = if (index != null) {
+                val newest = items.indices.sortedByDescending { items[it].createdAt }
+                newest.getOrNull(index - 1)
+            } else items.indexOfFirst { it.title.contains(query, true) }.takeIf { it >= 0 }
+            if (noteIndex == null) return "Не нашёл заметку «$query»."
+            val note = items[noteIndex]
+            val body = if (mode == "дополни") listOf(note.body, replacement).filter { it.isNotBlank() }.joinToString("\n") else replacement
+            items[noteIndex] = note.copy(body = body, createdAt = System.currentTimeMillis())
+            saveNotes(items)
+            return if (mode == "дополни") "Дополнил заметку «${note.title}»." else "Обновил текст заметки «${note.title}»."
+        }
         val shoppingAdd = Regex("""^(?:добавь|запиши) (?:в список покупок|в покупки)\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (shoppingAdd != null) {
             val values = shoppingAdd.groupValues[1].split(Regex("""\s*,\s*|\s+и\s+""")).map { it.trim().trimEnd('.') }.filter { it.isNotBlank() }
@@ -99,6 +117,10 @@ class PersonalOrganizerStore(context: Context) {
         }
         val bought = Regex("""^(?:отметь|пометь) (.+?) как куплен(?:ный|ное|а|ы)?$""", RegexOption.IGNORE_CASE).find(command)
         if (bought != null) return updateShopping(bought.groupValues[1], true)
+        val restore = Regex("""^(?:верни|сними отметку с) (.+?)(?: в список покупок| из покупок)?$""", RegexOption.IGNORE_CASE).find(command)
+        if (restore != null && (lower.startsWith("верни ") || lower.startsWith("сними отметку с "))) {
+            return updateShopping(restore.groupValues[1], false)
+        }
         val remove = Regex("""^(?:удали|убери) (.+?) из списка покупок$""", RegexOption.IGNORE_CASE).find(command)
         if (remove != null) {
             val q = remove.groupValues[1].trim().lowercase(Locale.ROOT)
