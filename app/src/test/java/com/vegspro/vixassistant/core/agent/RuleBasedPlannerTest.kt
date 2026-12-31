@@ -22,6 +22,14 @@ class RuleBasedPlannerTest {
         assertFalse(plan.requiresModelReasoning)
     }
 
+    @Test fun savedMusicAppPhraseUsesLocalMusicLauncher() {
+        listOf("открой моё музыкальное приложение", "запусти моё музыкальное приложение").forEach { command ->
+            val plan = planner.plan(command)
+            assertEquals(command, "android.local_command", plan.actions.single().toolId)
+            assertFalse(command, plan.requiresModelReasoning)
+        }
+    }
+
     @Test fun mediaTransportCommandsAreRoutedLocally() {
         val expected = mapOf(
             "поставь музыку на паузу" to "pause",
