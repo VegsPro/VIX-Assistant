@@ -48,14 +48,8 @@ class RuleBasedPlannerTest {
         }
     }
 
-    @Test fun recentNotificationPhrasesUseThreeItemOneMinuteScope() {
-        listOf(
-            "что мне пришло",
-            "что мне пришло за последнюю минуту",
-            "что пришло",
-            "что нового",
-            "прочитай последние уведомления"
-        ).forEach { command ->
+    @Test fun ordinaryReadNotificationsDefaultsToRecentOneMinute() {
+        listOf("прочитай уведомления", "покажи уведомления", "что мне пришло", "что нового", "прочитай последние уведомления").forEach { command ->
             val plan = planner.plan(command)
             assertEquals(command, "android.notifications", plan.actions.single().toolId)
             assertEquals(command, "recent", org.json.JSONObject(plan.actions.single().input).getString("scope"))
@@ -64,8 +58,8 @@ class RuleBasedPlannerTest {
         }
     }
 
-    @Test fun generalNotificationRequestsReadEverythingCurrentlyInShade() {
-        listOf("прочитай уведомления", "покажи уведомления", "какие уведомления у меня есть", "сколько у меня уведомлений").forEach { command ->
+    @Test fun explicitAllNotificationRequestsReadEverythingCurrentlyInShade() {
+        listOf("покажи все уведомления", "какие уведомления у меня есть", "сколько у меня уведомлений", "уведомления за всё время", "что у меня в шторке").forEach { command ->
             val plan = planner.plan(command)
             assertEquals(command, "android.notifications", plan.actions.single().toolId)
             assertEquals(command, "active", org.json.JSONObject(plan.actions.single().input).getString("scope"))
