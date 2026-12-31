@@ -6,8 +6,10 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.media.AudioManager
+import android.os.BatteryManager
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
 import android.provider.CalendarContract
@@ -53,7 +55,11 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
+            command.contains("режим полёта") || command.contains("режим полета") || command.contains("авиарежим") -> openSystem(Settings.ACTION_AIRPLANE_MODE_SETTINGS, "Открываю настройки режима полёта. Изменение нужно подтвердить в системе.")
+            command.contains("сколько батареи") || command.contains("уровень батареи") || command.contains("заряд батареи") || command == "батарея" -> batteryStatus()
+            command.contains("открой youtube") || command == "youtube" || command.contains("открой ютуб") -> openYouTube()
             command.contains("открой камеру") || command == "камера" -> openSystem(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA, "Открываю камеру.")
+            command.contains("открой видеокамеру") || command.contains("запусти видеокамеру") -> openSystem(MediaStore.INTENT_ACTION_VIDEO_CAMERA, "Открываю видеокамеру.")
             command.contains("включи музыку") || command.contains("запусти музыку") || command.contains("открой музыку") -> openMusic()
             command.startsWith("открой ") || command.startsWith("запусти ") -> openApp(command.substringAfter(' ').trim())
             else -> "Пока не умею выполнять эту команду офлайн. Попробуй: «открой настройки», «включи фонарик», «громче» или «поставь таймер на 5 минут»."
@@ -224,6 +230,37 @@ class LocalCommandExecutor(private val context: Context) {
         context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         success
     } catch (e: Exception) { "Не удалось открыть нужный экран." }
+
+    private fun batteryStatus(): String {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return "Не удалось получить состояние аккумулятора."
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val percent = (level * 100 / scale).coerceIn(0, 100)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        val source = when (plugged) {
+            BatteryManager.BATTERY_PLUGGED_AC -> "от сети"
+            BatteryManager.BATTERY_PLUGGED_USB -> "по USB"
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "беспроводная зарядка"
+            else -> "не подключён"
+        }
+        return "Заряд аккумулятора $percent%. " + if (charging) "Идёт зарядка ($source)." else "Зарядка не подключена."
+    }
+
+    private fun openYouTube(): String {
+        val launch = context.packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+        return try {
+            if (launch != null) {
+                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Открываю YouTube."
+            } else {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Открываю YouTube в браузере."
+            }
+        } catch (e: Exception) { "Не удалось открыть YouTube." }
+    }
 
     private fun openMusic(): String {
         val packages = listOf("com.spotify.music", "com.google.android.apps.youtube.music", "com.google.android.music", "com.sec.android.app.music")
