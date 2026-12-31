@@ -17,6 +17,7 @@ import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -231,17 +232,37 @@ class LocalCommandExecutor(private val context: Context) {
 
     private fun addCalendarEvent(command: String): String {
         val normalized = command.lowercase(Locale("ru"))
-        val title = when {
+        val rawTitle = when {
             normalized.startsWith("добавь в календарь ") -> command.substringAfter("добавь в календарь ")
             normalized.startsWith("создай событие ") -> command.substringAfter("создай событие ")
             else -> command.substringAfter("запиши в календарь ")
         }.trim().trimEnd('.', '!', '?').take(180)
-        if (title.isBlank()) return "Назови событие, которое нужно добавить в календарь."
+        if (rawTitle.isBlank()) return "Назови событие, которое нужно добавить в календарь."
+        val timeMatch = Regex("""(?:(сегодня|завтра)\s+)?в\s+(\d{1,2}):(\d{2})""", RegexOption.IGNORE_CASE).find(rawTitle)
+        val title = if (timeMatch == null) rawTitle else rawTitle.replace(timeMatch.value, "").trim().trimEnd(',', '-', ' ')
+        val beginAt = timeMatch?.let { match ->
+            val hour = match.groupValues[2].toIntOrNull() ?: return "Не распознал час события."
+            val minute = match.groupValues[3].toIntOrNull() ?: return "Не распознал минуты события."
+            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время события в формате часы:минуты."
+            Calendar.getInstance().apply {
+                if (match.groupValues[1].equals("завтра", true)) add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                if (match.groupValues[1].isBlank() && timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+            }.timeInMillis
+        }
+        if (title.isBlank()) return "Добавь название события."
         return try {
-            context.startActivity(Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+            val intent = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
                 .putExtra(CalendarContract.Events.TITLE, title)
                 .putExtra(CalendarContract.Events.DESCRIPTION, "Создано голосовой командой VIX Assistant")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .apply {
+                    if (beginAt != null) {
+                        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginAt)
+                        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, beginAt + 60L * 60L * 1000L)
+                    }
+                }
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
             "Открыл форму календаря для события «$title». Проверь дату и время и подтверди сохранение."
         } catch (e: Exception) { "Не удалось открыть приложение календаря." }
     }
