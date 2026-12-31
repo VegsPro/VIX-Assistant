@@ -42,6 +42,11 @@ class RuleBasedPlannerTest {
         assertEquals(ActionCategory.SEND_OR_PUBLISH_EXTERNALLY, plan.actions.single().category)
     }
 
+    @Test fun emailCompositionRequiresExternalSendApproval() {
+        val plan = planner.plan("Напиши письмо на test@example.com тема Встреча текст Давай встретимся завтра")
+        assertEquals(ActionCategory.SEND_OR_PUBLISH_EXTERNALLY, plan.actions.single().category)
+    }
+
     @Test fun mapNavigationIsClassifiedAsNavigation() {
         val plan = planner.plan("Построй маршрут до вокзала")
         assertEquals(ActionCategory.NAVIGATE_OR_OPEN_APP, plan.actions.single().category)
