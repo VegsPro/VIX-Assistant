@@ -96,8 +96,12 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
             "android.media_controls", "android.assistant_settings" -> ActionCategory.REVERSIBLE_SETTING
             "android.local_command" -> {
                 val command = input.trim().lowercase()
-                if (command.startsWith("открой ") || command.startsWith("запусти ")) ActionCategory.NAVIGATE_OR_OPEN_APP
-                else ActionCategory.REVERSIBLE_SETTING
+                when {
+                    command.startsWith("отправь sms ") || command.startsWith("напиши sms ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
+                    command.startsWith("позвони ") || command.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
+                    command.startsWith("открой ") || command.startsWith("запусти ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
+                    else -> ActionCategory.REVERSIBLE_SETTING
+                }
             }
             else -> proposed
         }
