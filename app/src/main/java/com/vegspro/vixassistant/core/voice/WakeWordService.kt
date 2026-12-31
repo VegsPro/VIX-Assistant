@@ -76,7 +76,7 @@ class WakeWordService : Service() {
                 context = this,
                 initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
                 onStatus = { value ->
-                    if (value.contains("Слушаю", true)) { updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»"); VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Фоновое ожидание фразы") }
+                    if (value.contains("Слушаю", true)) updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
                     if (value.contains("Загружаю", true)) updateNotification(value)
                 },
                 onPartial = { },
