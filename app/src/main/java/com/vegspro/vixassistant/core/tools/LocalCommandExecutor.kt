@@ -23,7 +23,8 @@ class LocalCommandExecutor(private val context: Context) {
         set(value) { preferences.edit().putBoolean("torch_enabled", value).apply() }
 
     fun execute(rawCommand: String): String {
-        val command = rawCommand.lowercase(Locale("ru")).trim().replace(Regex("""[!?.,]+$"""), "")
+        val originalCommand = rawCommand.trim().replace(Regex("""[!?.,]+$"""), "")
+        val command = originalCommand.lowercase(Locale("ru"))
         if (command.isBlank()) return "Я слушаю. Что сделать?"
         return when {
             command in listOf("привет", "здравствуй", "доброе утро", "добрый день") -> "Привет! Я Векс. Работаю локально."
@@ -42,7 +43,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
             command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
-            command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(command)
+            command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
@@ -97,9 +98,10 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun addCalendarEvent(command: String): String {
+        val normalized = command.lowercase(Locale("ru"))
         val title = when {
-            command.startsWith("добавь в календарь ") -> command.substringAfter("добавь в календарь ")
-            command.startsWith("создай событие ") -> command.substringAfter("создай событие ")
+            normalized.startsWith("добавь в календарь ") -> command.substringAfter("добавь в календарь ")
+            normalized.startsWith("создай событие ") -> command.substringAfter("создай событие ")
             else -> command.substringAfter("запиши в календарь ")
         }.trim().trimEnd('.', '!', '?').take(180)
         if (title.isBlank()) return "Назови событие, которое нужно добавить в календарь."
