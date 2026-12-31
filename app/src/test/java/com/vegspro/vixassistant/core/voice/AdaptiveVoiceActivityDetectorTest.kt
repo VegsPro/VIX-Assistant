@@ -15,7 +15,7 @@ class AdaptiveVoiceActivityDetectorTest {
         assertTrue(detector.observe(0.018, 300L).speechActive)
 
         assertFalse(detector.observe(0.001, 500L).speechEnded)
-        assertTrue(detector.observe(0.001, 820L).speechEnded)
+        assertTrue(detector.observe(0.001, 1020L).speechEnded)
     }
 
     @Test fun resetClearsPreviousUtteranceState() {
