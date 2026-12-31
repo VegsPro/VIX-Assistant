@@ -17,6 +17,8 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
+import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -375,18 +377,40 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun openMusic(): String {
-        val packages = listOf("com.spotify.music", "com.google.android.apps.youtube.music", "com.google.android.music", "com.sec.android.app.music")
-        for (pkg in packages) {
-            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
-            if (launch != null) {
-                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return "Открываю музыкальное приложение. Сам запуск воспроизведения зависит от него."
-            }
-        }
+        val preferred = PreferredMediaAppStore(context).get()
+        val packages = if (preferred != null) listOf(preferred.packageName)
+            else listOf("com.spotify.music", "com.google.android.apps.youtube.music", "com.google.android.music", "com.sec.android.app.music")
+        val target = packages.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
+            ?: return if (preferred != null) "Выбранное музыкальное приложение «${preferred.label}» не установлено или не имеет доступного экрана запуска. Я не буду подменять его YouTube Music. Выбери другое приложение в настройках музыки VIX."
+            else try {
+                context.startActivity(Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Открываю системный музыкальный проигрыватель."
+            } catch (e: Exception) { "Не нашёл установленный музыкальный проигрыватель." }
+        val launch = context.packageManager.getLaunchIntentForPackage(target)
+            ?: return "У выбранного музыкального приложения нет доступного экрана запуска."
         return try {
-            context.startActivity(Intent(MediaStore.INTENT_ACTION_MUSIC_PLAYER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открываю музыкальный проигрыватель."
-        } catch (e: Exception) { "Не нашёл установленный музыкальный проигрыватель." }
+            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val label = preferred?.label ?: context.packageManager.getApplicationLabel(
+                context.packageManager.getApplicationInfo(target, 0)
+            ).toString()
+            val service = VixNotificationListenerService.instanceOrNull()
+            if (service != null) {
+                var controller = service.activeMediaControllers().firstOrNull { it.packageName == target }
+                repeat(8) {
+                    if (controller != null) return@repeat
+                    Thread.sleep(150)
+                    controller = service.activeMediaControllers().firstOrNull { it.packageName == target }
+                }
+                if (controller != null) {
+                    controller?.transportControls?.play()
+                    "Открыл «$label» и отправил команду воспроизведения."
+                } else {
+                    "Открыл выбранное приложение «$label». Оно пока не предоставило Android медиасессию, поэтому автоматическое нажатие Play недоступно."
+                }
+            } else {
+                "Открыл выбранное приложение «$label». Для автоматического Play включи доступ VIX к уведомлениям Android."
+            }
+        } catch (e: Exception) { "Не удалось открыть выбранное музыкальное приложение: ${e.message ?: "ошибка Android"}" }
     }
 
     private fun openApp(name: String): String {
