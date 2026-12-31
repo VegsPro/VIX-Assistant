@@ -12,7 +12,7 @@ class WorkspaceTool(private val workspace: WorkspaceManager) : AssistantTool {
         val req = JSONObject(input)
         when (req.optString("operation")) {
             "list" -> ToolResult(true, workspace.listFiles())
-            "read" -> ToolResult(true, workspace.readText(req.getString("name")))
+            "read" -> ToolResult(true, workspace.readText(req.getString("name")).also { require(!it.startsWith("Файл не найден:")) { it } })
             "write" -> ToolResult(true, workspace.writeText(req.getString("name"), req.getString("content")))
             "mkdir" -> ToolResult(true, workspace.createFolder(req.getString("name")))
             "delete" -> ToolResult(true, workspace.delete(req.getString("name")))
