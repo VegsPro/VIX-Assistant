@@ -101,7 +101,10 @@ class AssistantEngine(
             val currentDateTimeContext = "ТЕКУЩАЯ ДАТА И ВРЕМЯ УСТРОЙСТВА: " +
                 now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm:ss z", java.util.Locale("ru"))) +
                 ". Используй это значение для слов «сегодня», «завтра», дней недели и относительных дат. Не подменяй дату временем и не угадывай её."
-            val context = listOf(currentDateTimeContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext).filter { it.isNotBlank() }.joinToString("\n\n")
+            val preferredMusicApp = com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore(context).get()?.label
+                ?: "не выбрано"
+            val musicAppContext = "СОХРАНЁННОЕ МУЗЫКАЛЬНОЕ ПРИЛОЖЕНИЕ: $preferredMusicApp. Если пользователь просит открыть музыку или запустить воспроизведение, используй именно это приложение; не подменяй его другим плеером. Если приложение не выбрано, скажи об этом и предложи выбрать его в настройках."
+            val context = listOf(currentDateTimeContext, musicAppContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext).filter { it.isNotBlank() }.joinToString("\n\n")
             val availableTools = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }
             runCatching { modelPlanner.plan(request, configuration, availableTools, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
@@ -185,6 +188,7 @@ class AssistantEngine(
                 memoryLibrary.contextSnapshot(),
                 taskStore.contextSnapshot(),
                 workspaceManager.contextSnapshot(),
+                "СОХРАНЁННОЕ МУЗЫКАЛЬНОЕ ПРИЛОЖЕНИЕ: " + (com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore(context).get()?.label ?: "не выбрано") + ". Для музыкальных команд используй только выбранное приложение.",
                 attachedFileContext
             ).filter { it.isNotBlank() }.joinToString("\n\n")
             val nextPlan = try {
@@ -247,13 +251,18 @@ class AssistantEngine(
         if (notificationData.isNotBlank()) {
             val configuration = modelConfig.load()
             if (configuration != null) {
+                val notificationScope = executedActions.firstOrNull { it.toolId == "android.notifications" }
+                    ?.let { runCatching { org.json.JSONObject(it.input).optString("scope", "recent") }.getOrDefault("recent") }
+                    ?: "recent"
                 val summaryRequest = buildString {
-                    append("Перескажи пользователю последние уведомления естественным коротким языком. ")
+                    append("Перескажи пользователю уведомления естественным коротким языком. ")
                     append("Сгруппируй связанные сообщения, выдели главное и важные действия. ")
                     append("Не читай технические идентификаторы, JSON, имена пакетов или системные поля. ")
-                    append("Не додумывай содержимое, не более трёх уведомлений. ")
+                    append("Не додумывай содержимое. ")
+                    if (notificationScope == "active") append("Это все уведомления, которые сейчас находятся в шторке. Назови общее количество и кратко опиши каждое доступное уведомление. ")
+                    else append("Это до трёх уведомлений, пришедших за последнюю минуту. ")
                     append("Запрос пользователя: ").append(request).append("\\n\\n")
-                    append("Данные уведомлений за последнюю минуту:\\n").append(notificationData.take(9000))
+                    append("Данные уведомлений:\\n").append(notificationData.take(12000))
                 }
                 val memoryContext = if (assistantSettings.memoryEnabled) memory.read()
                     .takeLast(assistantSettings.contextMessages)
