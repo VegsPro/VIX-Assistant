@@ -1837,7 +1837,6 @@ fun AssistantHome(
 
 @Composable
 private fun KittenStartupOverlay() {
-    val context = LocalContext.current
     val exitProgress = remember { androidx.compose.animation.core.Animatable(0f) }
 
     // The supplied intro is 2.33 seconds long. Start the exit movement
