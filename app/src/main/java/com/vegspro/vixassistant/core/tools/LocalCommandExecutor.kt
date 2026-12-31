@@ -8,6 +8,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
 import java.text.SimpleDateFormat
@@ -41,6 +42,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
             command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
+            command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(command)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
@@ -92,6 +94,22 @@ class LocalCommandExecutor(private val context: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "Открываю системный таймер на $minutes мин."
         } catch (e: Exception) { "Не удалось открыть системный таймер." }
+    }
+
+    private fun addCalendarEvent(command: String): String {
+        val title = when {
+            command.startsWith("добавь в календарь ") -> command.substringAfter("добавь в календарь ")
+            command.startsWith("создай событие ") -> command.substringAfter("создай событие ")
+            else -> command.substringAfter("запиши в календарь ")
+        }.trim().trimEnd('.', '!', '?').take(180)
+        if (title.isBlank()) return "Назови событие, которое нужно добавить в календарь."
+        return try {
+            context.startActivity(Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.Events.TITLE, title)
+                .putExtra(CalendarContract.Events.DESCRIPTION, "Создано голосовой командой VIX Assistant")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл форму календаря для события «$title». Проверь дату и время и подтверди сохранение."
+        } catch (e: Exception) { "Не удалось открыть приложение календаря." }
     }
 
     private fun openSystem(action: String, success: String): String = try {
