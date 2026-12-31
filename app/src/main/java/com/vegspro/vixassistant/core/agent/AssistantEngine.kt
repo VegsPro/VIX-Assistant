@@ -29,7 +29,7 @@ class AssistantEngine(
     private val memory: ConversationMemory,
     private val modelConfig: ModelConfigStore,
     private val autonomyStore: AutonomySettingsStore,
-    workspaceManager: WorkspaceManager,
+    private val workspaceManager: WorkspaceManager,
     termuxTool: TermuxTool,
     notificationStore: NotificationHistoryStore,
     private val assistantSettings: AssistantPreferencesStore,
@@ -70,8 +70,10 @@ class AssistantEngine(
             val conversationContext = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
             val libraryContext = memoryLibrary.contextSnapshot()
             val taskContext = taskStore.contextSnapshot()
-            val context = listOf(conversationContext, libraryContext, taskContext).filter { it.isNotBlank() }.joinToString("\n\n")
-            runCatching { modelPlanner.plan(request, configuration, registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
+            val workspaceContext = workspaceManager.contextSnapshot()
+            val context = listOf(conversationContext, libraryContext, taskContext, workspaceContext).filter { it.isNotBlank() }.joinToString("\n\n")
+            val availableTools = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }
+            runCatching { modelPlanner.plan(request, configuration, availableTools, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
 
@@ -80,7 +82,7 @@ class AssistantEngine(
             plan.assistantReply?.takeIf { it.isNotBlank() }
                 ?: "Не удалось определить нужное действие. Уточни название приложения или включи доступ к экрану VIX в настройках Android, если нужно взаимодействовать с элементами внутри приложения."
         )
-        val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) }.map { it.id }.toSet()
+        val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }.toSet()
         val settings = AutonomySettings(mode = autonomyStore.mode, categoryOverrides = autonomyStore.categoryOverrides(), enabledTools = enabled, maxRetriesPerStep = autonomyStore.maxRetriesPerStep, requireVerification = true)
         val coordinator = TaskCoordinator(
             registry = registry,
