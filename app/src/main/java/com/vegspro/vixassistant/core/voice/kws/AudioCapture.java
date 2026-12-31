@@ -18,6 +18,7 @@ public class AudioCapture {
 
     public interface Listener {
         void onMicError(String message);
+        default void onMicReady() {}
     }
 
     // Audio params
@@ -154,6 +155,7 @@ public class AudioCapture {
                 return;
             }
             alive = true;
+            if (listener != null) listener.onMicReady();
 
             short[] readChunk = new short[WakeWordEngine.MEL_HOP_SAMPLES * 8];
             long lastCaptureLog = 0;
