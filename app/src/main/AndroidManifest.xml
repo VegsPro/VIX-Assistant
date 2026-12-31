@@ -36,7 +36,6 @@
         android:label="VIX Assistant"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <service android:name=".VixIslandOverlayService" android:exported="false" />
         <receiver android:name=".core.voice.ReminderAlarmReceiver" android:exported="false" />
         <receiver android:name=".core.voice.ReminderBootReceiver" android:enabled="true" android:exported="false">
             <intent-filter>
