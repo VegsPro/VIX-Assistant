@@ -14,6 +14,36 @@ class WorkspaceManager(private val context: Context) {
     fun treeUri(): Uri? = preferences.getString("tree_uri", null)?.let(Uri::parse)
     fun isConfigured(): Boolean = root() != null
 
+    /** Fresh, concrete workspace state injected into every model request (dialog and agent). */
+    fun contextSnapshot(): String {
+        val activeRoot = root() ?: return """
+            РАБОЧАЯ ПАПКА VIX: НЕДОСТУПНА.
+            Сейчас нет действующей SAF-папки и нет разрешения Android MANAGE_EXTERNAL_STORAGE.
+            Не говори «сейчас проверю» и не делай вид, что работаешь с файлами. Сразу сообщи, что именно нужно включить.
+        """.trimIndent()
+        val location = if (treeUri() != null) {
+            "SAF: ${treeUri()}"
+        } else {
+            "/storage/emulated/0/VIX-Worker"
+        }
+        val listing = runCatching { listFiles() }.getOrElse { "Не удалось прочитать список: ${it.message}" }
+        return buildString {
+            appendLine("АКТИВНАЯ РАБОЧАЯ ПАПКА VIX (реально открыта приложением):")
+            appendLine("Расположение: $location")
+            appendLine("Имя корня: ${activeRoot.name ?: "VIX-Worker"}")
+            appendLine("Доступ: чтение и запись подтверждены проверкой DocumentFile.")
+            appendLine("СОДЕРЖИМОЕ ПАПКИ НА МОМЕНТ ЗАПРОСА:")
+            append(listing.take(12000))
+            appendLine()
+            appendLine("ПРАВИЛА РАБОТЫ С ЭТОЙ ПАПКОЙ:")
+            appendLine("- Это уже выбранная рабочая папка пользователя. Не спрашивай, есть ли папка и не проси выбрать её повторно.")
+            appendLine("- Для просмотра используй android.workspace operation=list; для поиска search; чтения read; записи write.")
+            appendLine("- Сначала изучи текущие файлы, затем выбери создать новый файл или изменить существующий по контексту.")
+            appendLine("- После записи обязательно прочитай файл обратно и проверь содержимое.")
+            appendLine("- Если инструмент android.workspace отсутствует в доступных инструментах, честно сообщи о блокировке, а не обещай проверить папку.")
+        }
+    }
+
     fun listFiles(): String {
         val root = root() ?: error("Рабочая папка не подключена. Выбери папку или разреши доступ ко всем файлам.")
         val result = mutableListOf<String>()
