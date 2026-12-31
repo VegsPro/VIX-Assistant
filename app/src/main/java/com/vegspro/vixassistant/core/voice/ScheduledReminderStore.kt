@@ -78,7 +78,7 @@ class ScheduledReminderStore(private val context: Context) {
                 "• $time: ${r.text}" + if (r.repeatDays == 1) " (каждый день)" else if (r.repeatDays == 7) " (каждую неделю)" else ""
             }
         }
-        val alarmTomorrow = Regex("""^(?:(?:поставь|установи|создай)\\s+)?будильник(?:\\s+на)?\\s+завтра\\s+в\\s+(\\d{1,2})(?::(\\d{2}))?(?:\\s+(.+))?$""", RegexOption.IGNORE_CASE).find(command)
+        val alarmTomorrow = Regex("""^(?:(?:поставь|установи|создай)\s+)?будильник(?:\s+на)?\s+завтра\s+в\s+(\d{1,2})(?::(\d{2}))?(?:\s+(.+))?$""", RegexOption.IGNORE_CASE).find(command)
         if (alarmTomorrow != null) {
             val hour = alarmTomorrow.groupValues[1].toIntOrNull() ?: return null
             val minute = alarmTomorrow.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
