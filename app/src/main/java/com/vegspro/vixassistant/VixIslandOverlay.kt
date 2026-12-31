@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -158,10 +159,20 @@ class VixIslandOverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = dp(6)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
         runCatching {
             windowManager?.addView(outer, params)
             root = outer
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val cutoutRect = outer.rootWindowInsets?.displayCutout?.boundingRects?.maxByOrNull { it.width() * it.height() }
+                if (cutoutRect != null) {
+                    params.x = cutoutRect.centerX() - resources.displayMetrics.widthPixels / 2
+                    windowManager?.updateViewLayout(outer, params)
+                }
+            }
             capsule = container
             dot = indicator
             title = label
