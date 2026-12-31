@@ -42,6 +42,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <receiver android:name=".core.voice.ReminderAlarmReceiver" android:exported="false" />
+        <receiver android:name=".core.voice.TimerAlarmReceiver" android:exported="false" />
         <receiver android:name=".core.voice.ReminderBootReceiver" android:enabled="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
