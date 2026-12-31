@@ -76,3 +76,12 @@ VIX/Vex/Викс/Векс remain valid wake aliases even when a custom wake phra
 ### Tasks
 
 Tasks are stored locally and persist across app restarts. VIX receives the current pending and completed task list in its model context, and direct voice commands can add, list, complete or delete tasks. On returning to the app, VIX speaks a reminder about unfinished tasks at most once every eight hours. This reminder currently runs on app resume; it is not an alarm that speaks while the app is closed.
+
+
+## Dialog and Agent modes
+
+The voice home screen has a persistent **Диалог / Агент** mode selector. Dialog mode keeps the everyday conversational workflow. Agent mode routes requests through the model planner even when a local shortcut could handle them, so complex work can be planned as steps, use the authorized workspace and tools, and be checked through the existing execution verification/retry policy. Agent mode does not bypass Android permissions, workspace selection, tool enablement or action approvals.
+
+Voice-originated requests are identified separately from typed requests. The model is instructed to answer in concise, natural spoken language without Markdown, tables or long written lists, and to give brief progress updates during longer agent tasks.
+
+The home-screen mode selector follows the segmented-control pattern from [ComposeCraft Jetpack Compose UI Kit](https://github.com/whoharsh0/jetpack-compose-ui-kit), adapted to VIX's dark blue glass styling and animated selection feedback.
