@@ -27,7 +27,6 @@ import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
 import audio.soniqo.speech.SttModel
 import android.content.Intent
 import android.net.Uri
-import android.widget.VideoView
 import android.os.Build
 import android.provider.Settings
 import android.content.pm.PackageManager
@@ -1835,11 +1834,12 @@ fun AssistantHome(
 private fun KittenStartupOverlay(onFinished: () -> Unit) {
     val exitProgress = remember { androidx.compose.animation.core.Animatable(0f) }
     var videoStarted by remember { mutableStateOf(false) }
+    var playbackDurationMs by remember { mutableIntStateOf(2333) }
 
-    // Synchronize the final movement with actual video playback, not screen creation.
-    LaunchedEffect(videoStarted) {
+    // Start the exit movement relative to the actual media duration.
+    LaunchedEffect(videoStarted, playbackDurationMs) {
         if (videoStarted) {
-            kotlinx.coroutines.delay(1900)
+            kotlinx.coroutines.delay((playbackDurationMs - 430).coerceAtLeast(0).toLong())
             exitProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
@@ -1858,33 +1858,69 @@ private fun KittenStartupOverlay(onFinished: () -> Unit) {
     ) {
         AndroidView(
             factory = { viewContext ->
-                VideoView(viewContext).apply {
-                    setVideoURI(
-                        Uri.parse("android.resource://${viewContext.packageName}/${R.raw.vix_kitten_intro}")
-                    )
-                    setOnPreparedListener { player ->
-                        player.isLooping = false
-                        player.setVolume(0f, 0f)
-                        videoStarted = true
-                        start()
-                    }
-                    setOnCompletionListener { onFinished() }
-                    setOnErrorListener { _, _, _ ->
-                        onFinished()
-                        true
+                android.view.TextureView(viewContext).apply {
+                    var mediaPlayer: android.media.MediaPlayer? = null
+                    surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(
+                            surfaceTexture: android.graphics.SurfaceTexture,
+                            width: Int,
+                            height: Int
+                        ) {
+                            runCatching {
+                                android.media.MediaPlayer().also { player ->
+                                    mediaPlayer = player
+                                    player.setDataSource(
+                                        viewContext,
+                                        Uri.parse("android.resource://${viewContext.packageName}/${R.raw.vix_kitten_intro}")
+                                    )
+                                    player.setSurface(android.view.Surface(surfaceTexture))
+                                    player.setOnPreparedListener { prepared ->
+                                        prepared.setVolume(0f, 0f)
+                                        playbackDurationMs = prepared.duration.coerceAtLeast(1000)
+                                        videoStarted = true
+                                        prepared.start()
+                                    }
+                                    player.setOnCompletionListener { onFinished() }
+                                    player.setOnErrorListener { _, _, _ ->
+                                        onFinished()
+                                        true
+                                    }
+                                    player.prepareAsync()
+                                }
+                            }.onFailure {
+                                onFinished()
+                            }
+                        }
+
+                        override fun onSurfaceTextureSizeChanged(
+                            surface: android.graphics.SurfaceTexture,
+                            width: Int,
+                            height: Int
+                        ) = Unit
+
+                        override fun onSurfaceTextureDestroyed(
+                            surface: android.graphics.SurfaceTexture
+                        ): Boolean {
+                            mediaPlayer?.runCatching { stop() }
+                            mediaPlayer?.release()
+                            mediaPlayer = null
+                            return true
+                        }
+
+                        override fun onSurfaceTextureUpdated(
+                            surface: android.graphics.SurfaceTexture
+                        ) = Unit
                     }
                 }
             },
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
+                .fillMaxSize()
                 .graphicsLayer {
                     translationX = size.width * 1.25f * exitProgress.value
                 }
         )
     }
 }
-
 @Composable
 private fun MarkdownMessageText(value: String, color: Color, accent: Color) {
     val annotated = remember(value, color, accent) {
