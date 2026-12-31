@@ -27,14 +27,14 @@ object WakePhraseParser {
 
     private fun addressRegex(name: String): Regex {
         val configured = name.trim().ifBlank { "Викс" }
-        val aliases = (listOf(configured, "Викс", "Векс", "Vix", "Vex", "Викс ассистент", "Векс ассистент"))
+        val aliases = (listOf(configured, "Викс", "Векс", "Фикс", "Фекс", "Vix", "Vex", "Викс ассистент", "Векс ассистент"))
             .map { clean(it) }
             .filter { it.isNotBlank() }
             .distinctBy { it.lowercase(Locale.ROOT) }
             .sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
         return Regex(
-            pattern = """(?iu)^(?:эй[,!?.]?\s+|слушай[,!?.]?\s+)?(?:привет[,!?.]?\s+)?(?:$aliases)(?:\s*[,!?.:;]+\s*|\s+|$)"""
+            pattern = """(?iu)^(?:эй|слушай|ну|а)[,!?.]?\s+)?(?:привет[,!?.]?\s+)?(?:$aliases)(?:\s*[,!?.:;]+\s*|\s+|$)"""
         )
     }
 }
