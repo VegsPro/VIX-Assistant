@@ -43,6 +43,7 @@ class AssistantEngine(
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
     private val taskStore = TaskStore(context)
+    private val scheduledReminders = com.vegspro.vixassistant.core.voice.ScheduledReminderStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
 
@@ -54,6 +55,7 @@ class AssistantEngine(
     }
 
     private fun runInternal(request: String, allowScenarioLaunch: Boolean, agentMode: Boolean = false, voiceRequest: Boolean = false): String {
+        scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
         if (assistantSettings.memoryEnabled) memory.append("user", request.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         if (allowScenarioLaunch) {
