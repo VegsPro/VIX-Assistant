@@ -41,15 +41,27 @@ class MediaControlsTool : AssistantTool {
         val service = VixNotificationListenerService.instanceOrNull()
             ?: error("Сначала включи доступ VIX к уведомлениям в Android.")
         val operation = JSONObject(input).getString("operation")
-        val controllers = service.activeMediaControllers()
         val preferred = PreferredMediaAppStore(service).get()
+        var controllers = service.activeMediaControllers()
+        if (preferred != null && controllers.none { it.packageName == preferred.packageName }) {
+            // Launch the app the user actually selected. Do not silently fall back to
+            // another active player (especially YouTube Music).
+            val launchIntent = service.packageManager.getLaunchIntentForPackage(preferred.packageName)
+                ?: error("Не могу открыть выбранное музыкальное приложение «${preferred.label}»: Android не предоставил экран запуска.")
+            service.startActivity(launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            repeat(16) { attempt ->
+                controllers = service.activeMediaControllers()
+                if (controllers.any { it.packageName == preferred.packageName }) return@repeat
+                if (attempt < 15) Thread.sleep(250)
+            }
+        }
         val controller = if (preferred != null) {
             controllers.firstOrNull { it.packageName == preferred.packageName }
-                ?: error("Ты выбрал «${preferred.label}» как музыкальное приложение. Я не переключаюсь на YouTube Music. Открой «${preferred.label}» и запусти там музыку, после этого команды управления будут направляться именно туда.")
+                ?: error("Открыл «${preferred.label}», но приложение пока не создало медиасессию. Выбери трек в нём один раз, затем VIX сможет отправлять команды Play/Pause именно этому приложению.")
         } else {
             controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
                 ?: controllers.firstOrNull()
-                ?: error("Нет активной медиасессии. Сначала запусти музыкальное приложение или скажи, какое приложение использовать для музыки.")
+                ?: error("Нет активной медиасессии. Сначала запусти музыкальное приложение или выбери его в настройках VIX.")
         }
 
         when (operation) {
