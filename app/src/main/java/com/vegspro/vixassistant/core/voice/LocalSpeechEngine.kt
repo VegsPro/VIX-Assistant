@@ -213,6 +213,8 @@ class LocalSpeechEngine(
         selectedSttModel = model
     }
 
+    fun isMicrophoneReleased(): Boolean = !recording && recorder == null
+
     fun stopListening() {
         startRequested = false
         recording = false
