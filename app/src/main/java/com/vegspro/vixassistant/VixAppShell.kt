@@ -499,9 +499,9 @@ fun AssistantHome(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(
-                            Modifier.widthIn(max = 278.dp).fillMaxWidth().height(40.dp)
-                                .clip(RoundedCornerShape(15.dp)).background(cardSurface)
-                                .border(1.dp, accentSoftBorder, RoundedCornerShape(15.dp)).padding(3.dp),
+                            Modifier.widthIn(max = 278.dp).fillMaxWidth().height(30.dp)
+                                .clip(RoundedCornerShape(11.dp)).background(cardSurface)
+                                .border(1.dp, accentSoftBorder, RoundedCornerShape(11.dp)).padding(2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf(false, true).forEach { isAgent ->
@@ -517,25 +517,25 @@ fun AssistantHome(
                                 )
                                 Row(
                                     Modifier.weight(1f).fillMaxHeight().graphicsLayer { scaleX = segmentScale; scaleY = segmentScale }
-                                         .clip(RoundedCornerShape(12.dp)).background(selectedBg)
+                                         .clip(RoundedCornerShape(9.dp)).background(selectedBg)
                                         .clickable {
                                             if (agentMode != isAgent) {
                                                 agentMode = isAgent
                                                 onAgentModeChange(isAgent)
                                                 showAgentThoughts = isAgent
                                             }
-                                        }.padding(horizontal = 10.dp),
+                                        }.padding(horizontal = 5.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(if (isAgent) Icons.Default.AutoAwesome else Icons.Default.Forum, null,
-                                        tint = if (selected) accentColor else muted, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(5.dp))
+                                        tint = if (selected) accentColor else muted, modifier = Modifier.size(11.dp))
+                                    Spacer(Modifier.width(3.dp))
                                     Text(if (isAgent) "Агент" else "Диалог", color = if (selected) fg else muted,
-                                        fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                                        fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
                                     if (selected) {
-                                        Spacer(Modifier.width(5.dp))
-                                        Box(Modifier.size(5.dp).clip(CircleShape).background(accentColor))
+                                        Spacer(Modifier.width(3.dp))
+                                        Box(Modifier.size(4.dp).clip(CircleShape).background(accentColor))
                                     }
                                 }
                             }
