@@ -352,8 +352,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleWakeIntent(source: Intent?) {
         val utterance = source?.getStringExtra(EXTRA_WAKE_UTTERANCE) ?: return
-        runCatching {
-            startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_ACK_WAKE))
+        // Release the microphone before the foreground assistant handles this request.
+        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
+            stopService(Intent(this, WakeWordService::class.java))
         }
         if (source.getBooleanExtra(EXTRA_WAKE_ALREADY_EXECUTED, false)) {
             responseText = source.getStringExtra(EXTRA_WAKE_RESULT).orEmpty().ifBlank { "Команда выполнена в фоне." }
@@ -450,11 +451,12 @@ class MainActivity : ComponentActivity() {
     private fun startOfflineListening() = startOfflineListening(retry = false)
 
     private fun startOfflineListening(retry: Boolean) {
+        // The foreground recognizer owns the microphone during an active conversation.
+        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
+            stopService(Intent(this, WakeWordService::class.java))
+        }
         // Explicit microphone activation always exits quiet mode.
         wakeSettings.silenced = false
-        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
-            runCatching { startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_SYNC_MODE)) }
-        }
         VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Ожидаю твою команду")
         textInteractionActive = false
         recognitionRequested = true
@@ -564,6 +566,7 @@ class MainActivity : ComponentActivity() {
         interruptMonitorRetries = 0
         partialTranscript = ""
         statusText = if (wakeSettings.enabled) "Ожидаю имя «" + assistantPreferencesStore.assistantName + "»" else "Готов к активации"
+        resumeBackgroundWakeIfIdle()
     }
 
     private fun processCommand(utterance: String) {
@@ -852,7 +855,15 @@ class MainActivity : ComponentActivity() {
         } else {
             statusText = "Готов"
             VixIslandOverlay.hide(this)
+            resumeBackgroundWakeIfIdle()
         }
+    }
+
+    private fun resumeBackgroundWakeIfIdle() {
+        if (!wakeSettings.enabled || !wakeSettings.backgroundAllowed || wakeSettings.silenced ||
+            recognitionRequested || ttsSpeaking || taskRunning || continuousConversation) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        runCatching { ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java)) }
     }
 
     override fun onPause() {
