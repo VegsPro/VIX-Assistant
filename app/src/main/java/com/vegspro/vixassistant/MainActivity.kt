@@ -63,6 +63,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
+import com.vegspro.vixassistant.core.voice.TaskStore
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
@@ -771,6 +772,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        mainHandler.postDelayed({
+            val reminder = runCatching { TaskStore(this).reminderIfDue() }.getOrNull()
+            if (!reminder.isNullOrBlank()) {
+                responseText = reminder
+                statusText = "Напоминание о задачах"
+                speak(reminder)
+            }
+        }, 1100L)
         mainHandler.postDelayed({
             val pending = pendingPermissionCommand ?: return@postDelayed
             val granted = when (permissionPrompt) {
