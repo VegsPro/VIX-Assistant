@@ -64,3 +64,10 @@ VIX Assistant adapts selected Android interaction and UX concepts from [JARVIS f
 VIX can show a compact animated status capsule above other apps while a voice interaction is active. The capsule reports listening, thinking, speaking, or working states, can expand to show the current activity, and opens VIX when tapped. It is aligned to the display cutout when Android exposes cutout bounds.
 
 To enable it, open VIX and tap **Включить Dynamic Island**, then allow **Display over other apps** in Android settings. The overlay stays hidden during idle background wake-word standby and appears when the assistant is actively listening or handling a request.
+
+
+### Voice quiet mode
+
+Say **«Стоп»**, **«Цыц»**, **«Замолчи»**, **«Хватит»**, **«Тише»**, **«Отключись»**, or **«Прекрати слушать»** during an active voice session to stop the current response and enter quiet mode. VIX then ignores ordinary speech and waits for **VIX** or the configured wake phrase when background wake is enabled. Tapping the microphone or starting a typed request manually exits quiet mode.
+
+VIX/Vex/Викс/Векс remain valid wake aliases even when a custom wake phrase is configured. A single keyword-spotting model can recognize only its trained keyword; when a custom phrase is configured, the background listener uses speech recognition so both the custom phrase and VIX aliases can be recognized.
