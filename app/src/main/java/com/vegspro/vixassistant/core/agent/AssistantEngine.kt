@@ -67,7 +67,7 @@ class AssistantEngine(
         }
         scenarioStore.handleCommand(request)?.let { return rememberAnswer(it) }
         val localPlan = offlinePlanner.plan(request)
-        val plan = if (agentMode || localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
+        var plan = if (agentMode || localPlan.requiresModelReasoning || localPlan.actions.isEmpty()) {
             val configuration = modelConfig.load()
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
@@ -92,23 +92,99 @@ class AssistantEngine(
         )
         val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }.toSet()
         val settings = AutonomySettings(mode = autonomyStore.mode, categoryOverrides = autonomyStore.categoryOverrides(), enabledTools = enabled, maxRetriesPerStep = autonomyStore.maxRetriesPerStep, requireVerification = true)
-        val coordinator = TaskCoordinator(
-            registry = registry,
-            policy = AutonomyPolicy(settings),
-            approval = approval,
-            observer = observer,
-            maxActions = settings.maxPlanSteps,
-            maxRetriesPerStep = settings.maxRetriesPerStep
-        )
-        activeCoordinator = coordinator
-        val results = try { coordinator.run(AgentTask(System.nanoTime().toString(), request), plan) } finally { activeCoordinator = null }
-        if (assistantSettings.memoryEnabled && plan.actions.isNotEmpty()) {
-            val actionTrace = plan.actions.zip(results).mapIndexed { index, (action, result) ->
+        val allActions = mutableListOf<PlannedAction>()
+        val allResults = mutableListOf<ToolResult>()
+        val completedSignatures = mutableSetOf<String>()
+        var finalReply = if (plan.actions.isEmpty()) plan.assistantReply else null
+        var agentIteration = 0
+        while (plan.actions.isNotEmpty() && !cancelRequested) {
+            val nextActions = plan.actions.filter { action ->
+                "${action.toolId}|${action.input}" !in completedSignatures
+            }
+            if (nextActions.isEmpty()) {
+                finalReply = "Остановил повторяющийся план, чтобы не выполнять одно и то же действие бесконечно."
+                break
+            }
+            val executablePlan = plan.copy(actions = nextActions)
+            val coordinator = TaskCoordinator(
+                registry = registry,
+                policy = AutonomyPolicy(settings),
+                approval = approval,
+                observer = observer,
+                maxActions = settings.maxPlanSteps,
+                maxRetriesPerStep = settings.maxRetriesPerStep
+            )
+            activeCoordinator = coordinator
+            val iterationResults = try {
+                coordinator.run(AgentTask("${System.nanoTime()}-$agentIteration", request), executablePlan)
+            } finally {
+                activeCoordinator = null
+            }
+            val executedCount = minOf(iterationResults.size, nextActions.size)
+            for (index in 0 until executedCount) {
+                val action = nextActions[index]
+                val result = iterationResults[index]
+                allActions += action
+                allResults += result
+                completedSignatures += "${action.toolId}|${action.input}"
+            }
+            if (!agentMode || iterationResults.size < nextActions.size ||
+                iterationResults.any { !it.success } || cancelRequested) {
+                break
+            }
+            if (agentIteration >= 11) {
+                finalReply = "Выполнил 12 циклов планирования. Остановился на безопасном лимите, чтобы не запускать бесконечную цепочку действий."
+                break
+            }
+
+            val progress = allActions.zip(allResults).mapIndexed { index, (action, result) ->
+                "${index + 1}. ${action.description} [${action.toolId}] => ${result.message.take(700)}"
+            }.joinToString("\n")
+            val continuationRequest = buildString {
+                appendLine("Продолжи выполнение исходной задачи пользователя, не начинай её заново.")
+                appendLine("Исходная задача: $request")
+                appendLine("Уже выполненные действия и реальные результаты:")
+                appendLine(progress)
+                appendLine("Не повторяй уже выполненные действия. Используй результаты, обновлённый список и содержимое рабочей папки. Если цель полностью достигнута, верни пустой actions и краткий итог в reply. Если нет, спланируй и выполни следующие необходимые шаги. Не спрашивай пользователя продолжать.")
+            }
+            val nextConfiguration = modelConfig.load() ?: run {
+                finalReply = "Шаги выполнены, но модель больше недоступна для продолжения планирования."
+                break
+            }
+            val refreshedContext = listOf(
+                if (assistantSettings.memoryEnabled) memory.read().takeLast(assistantSettings.contextMessages)
+                    .joinToString("\n") { "${it.role}: ${it.text}" } else "",
+                memoryLibrary.contextSnapshot(),
+                taskStore.contextSnapshot(),
+                workspaceManager.contextSnapshot()
+            ).filter { it.isNotBlank() }.joinToString("\n\n")
+            val nextPlan = runCatching {
+                modelPlanner.plan(
+                    continuationRequest, nextConfiguration, enabled.toList(), refreshedContext,
+                    assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply,
+                    assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation,
+                    agentMode = true, voiceRequest = voiceRequest
+                )
+            }.getOrElse { error ->
+                finalReply = "Не удалось продолжить планирование после выполненных шагов: ${error.message ?: "ошибка модели"}"
+                break
+            }
+            if (nextPlan.actions.isEmpty()) {
+                finalReply = nextPlan.assistantReply ?: "Задача выполнена. Проверил результаты доступных действий."
+                break
+            }
+            plan = nextPlan
+            agentIteration++
+        }
+        val executedActions = allActions
+        val results = allResults
+        if (assistantSettings.memoryEnabled && executedActions.isNotEmpty()) {
+            val actionTrace = executedActions.zip(results).mapIndexed { index, (action, result) ->
                 "${index + 1}. tool=${action.toolId}; input=${action.input}; description=${action.description}; success=${result.success}; result=${result.message.take(500)}"
             }.joinToString("\n")
             memory.append("system", "ЖУРНАЛ ПОСЛЕДНИХ ДЕЙСТВИЙ VIX (используй для понимания просьб «верни обратно», «отмени», «я передумал»):\n$actionTrace")
         }
-        val libraryData = plan.actions.zip(results)
+        val libraryData = executedActions.zip(results)
             .filter { (action, result) ->
                 action.toolId == "memory.library" && result.success &&
                     runCatching { org.json.JSONObject(action.input).optString("operation") in setOf("read", "search", "list", "context_read") }.getOrDefault(false)
@@ -136,7 +212,7 @@ class AssistantEngine(
                 if (!summary.isNullOrBlank()) return rememberAnswer(summary)
             }
         }
-        val webData = plan.actions.zip(results)
+        val webData = executedActions.zip(results)
             .filter { (action, result) -> action.toolId == "internet.https_get" && result.success }
             .joinToString("\n\n") { (_, result) -> result.message }
         if (webData.isNotBlank()) {
@@ -163,7 +239,7 @@ class AssistantEngine(
                 if (!summary.isNullOrBlank()) return rememberAnswer(summary)
             }
         }
-        return rememberAnswer(results.lastOrNull()?.message ?: "Задача не выполнена.")
+        return rememberAnswer(finalReply ?: results.lastOrNull()?.message ?: "Задача не выполнена.")
     }
 
     private fun executeScenario(scenario: ScenarioStore.Scenario, agentMode: Boolean, voiceRequest: Boolean): String {
