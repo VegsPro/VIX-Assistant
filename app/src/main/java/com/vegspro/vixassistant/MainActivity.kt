@@ -772,6 +772,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) {
+            statusText = "Доступ к общим файлам устройства включён."
+        }
         mainHandler.postDelayed({
             val reminder = runCatching { TaskStore(this).reminderIfDue() }.getOrNull()
             if (!reminder.isNullOrBlank()) {
