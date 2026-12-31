@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
         continuousConversation = voiceSettings.continuousConversation
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
-        engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
+        engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..."; VixIslandOverlay.update(this, "THINKING", "Думаю", partial) } }) { event ->
             runOnUiThread {
                 val line = event.state.name + ": " + event.description + (event.detail?.let { " • " + it } ?: "")
                 if (agentLog.lastOrNull() != line) agentLog = (agentLog + line).takeLast(8)
@@ -158,6 +158,12 @@ class MainActivity : ComponentActivity() {
                     AgentEvent.State.BLOCKED -> "Действие заблокировано"
                     AgentEvent.State.CANCELLED -> "Задача остановлена"
                 }
+                val islandState = when (event.state) {
+                    AgentEvent.State.PLANNING, AgentEvent.State.VERIFYING -> "THINKING"
+                    AgentEvent.State.RUNNING -> "WORKING"
+                    AgentEvent.State.WAITING_FOR_APPROVAL, AgentEvent.State.SUCCEEDED, AgentEvent.State.FAILED, AgentEvent.State.BLOCKED, AgentEvent.State.CANCELLED -> "THINKING"
+                }
+                VixIslandOverlay.update(this@MainActivity, islandState, statusText, event.description)
             }
         }
         localSpeechEngine = LocalSpeechEngine(
@@ -395,6 +401,7 @@ class MainActivity : ComponentActivity() {
     private fun startOfflineListening() = startOfflineListening(retry = false)
 
     private fun startOfflineListening(retry: Boolean) {
+        VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Ожидаю твою команду")
         textInteractionActive = false
         recognitionRequested = true
         ttsSpeaking = false
@@ -506,6 +513,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processCommand(utterance: String) {
+        VixIslandOverlay.update(this, "THINKING", "Думаю", utterance)
         val command = WakePhraseParser.extractCommand(utterance)
             ?: utterance.trim().takeIf { it.isNotBlank() }
         if (command == null) {
@@ -750,7 +758,7 @@ class MainActivity : ComponentActivity() {
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; startInterruptionMonitor() } }
+                override fun onStart(utteranceId: String?) { runOnUiThread { statusText = "Говорю..."; VixIslandOverlay.update(this@MainActivity, "SPEAKING", "Говорю", responseText); startInterruptionMonitor() } }
                 override fun onDone(utteranceId: String?) { runOnUiThread { finishSpeech() } }
                 @Deprecated("Deprecated in Android")
                 override fun onError(utteranceId: String?) { runOnUiThread { finishSpeech() } }
@@ -767,7 +775,18 @@ class MainActivity : ComponentActivity() {
         recognitionRequested = false
         localSpeechEngine.stopListening()
         playVoiceCue(R.raw.vix_end)
-        if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 300) else statusText = "Готов"
+        if (continuousConversation && !textInteractionActive) {
+            VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Можешь продолжать разговор")
+            mainHandler.postDelayed({ startOfflineListening() }, 300)
+        } else {
+            statusText = "Готов"
+            VixIslandOverlay.hide(this)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (!recognitionRequested && !ttsSpeaking && !taskRunning) VixIslandOverlay.hide(this)
     }
 
     override fun onResume() {
@@ -800,6 +819,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        VixIslandOverlay.hide(this)
         continuousConversation = false
         mainHandler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
