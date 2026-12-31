@@ -332,6 +332,7 @@ class MainActivity : ComponentActivity() {
                 return false
             }
             try {
+                wakeSettings.silenced = false
                 wakeSettings.enabled = true
                 ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
                 statusText = "Фоновое ожидание имени «" + assistantPreferencesStore.assistantName + "» включено"
