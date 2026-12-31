@@ -379,6 +379,37 @@ class MainActivity : ComponentActivity() {
 
     private fun cancelCurrentTask() { engine.cancelCurrentTask(); resolveActionApproval(false); statusText = "Останавливаю задачу..." }
 
+    private fun enterQuietMode() {
+        wakeSettings.silenced = true
+        recognitionRequested = false
+        interruptRecognizerActive = false
+        interruptMonitorRetries = 0
+        localSpeechEngine.stopListening()
+        cloudSpeechEngine.stopListening()
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        textToSpeech?.stop()
+        ttsSpeaking = false
+        pendingSpeech = null
+        elevenPlayer?.let { player -> runCatching { player.stop(); player.release() } }
+        elevenPlayer = null
+        if (taskRunning) engine.cancelCurrentTask()
+        taskRunning = false
+        partialTranscript = ""
+        statusText = "Режим тишины"
+        responseText = "Я отключился. Скажи «VIX» или настроенную фразу пробуждения, либо нажми микрофон."
+        VixIslandOverlay.hide(this)
+        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_SYNC_MODE)
+                )
+            }.onFailure { statusText = "Режим тишины. Не удалось синхронизировать фоновое пробуждение: " + (it.message ?: "ошибка") }
+        }
+    }
+
     private fun requestActionApproval(action: PlannedAction): Boolean {
         val future = CompletableFuture<Boolean>()
         runOnUiThread {
@@ -418,6 +449,11 @@ class MainActivity : ComponentActivity() {
     private fun startOfflineListening() = startOfflineListening(retry = false)
 
     private fun startOfflineListening(retry: Boolean) {
+        // Explicit microphone activation always exits quiet mode.
+        wakeSettings.silenced = false
+        if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
+            runCatching { startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_SYNC_MODE)) }
+        }
         VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Ожидаю твою команду")
         textInteractionActive = false
         recognitionRequested = true
@@ -530,9 +566,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processCommand(utterance: String) {
-        VixIslandOverlay.update(this, "THINKING", "Думаю", utterance)
-        val command = WakePhraseParser.extractCommand(utterance)
+        val command = WakePhraseParser.extractCommand(utterance, wakeSettings.wakePhrase)
             ?: utterance.trim().takeIf { it.isNotBlank() }
+        if (WakePhraseParser.isSilenceCommand(utterance) || (!command.isNullOrBlank() && WakePhraseParser.isSilenceCommand(command))) {
+            enterQuietMode()
+            return
+        }
+        if (wakeSettings.silenced) return
+        VixIslandOverlay.update(this, "THINKING", "Думаю", utterance)
         if (command == null) {
             responseText = "Я слушаю. Скажи, что нужно сделать."
             statusText = "Готов"
@@ -543,6 +584,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processTypedCommand(command: String) {
+        wakeSettings.silenced = false
         VixIslandOverlay.update(this, "THINKING", "Думаю", command)
         // Text requests must not inherit the voice-chat auto-listen loop.
         textInteractionActive = true
@@ -566,6 +608,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun executeLocalCommand(command: String) {
+        if (wakeSettings.silenced) return
         val uiPreferences = getSharedPreferences("vix_assistant_ui", MODE_PRIVATE)
         if (uiPreferences.getBoolean("voice_chat_mode", false)) {
             val selectedChat = uiPreferences.getString("voice_chat_context", "").orEmpty()
@@ -587,6 +630,11 @@ class MainActivity : ComponentActivity() {
         taskExecutor.execute {
             val answer = runCatching { engine.run(command) }.getOrElse { "Ошибка агента: " + (it.message ?: "неизвестная ошибка") }
             runOnUiThread {
+                if (wakeSettings.silenced) {
+                    taskRunning = false
+                    statusText = "Режим тишины. Скажи VIX или нажми микрофон."
+                    return@runOnUiThread
+                }
                 val requiredPermission = when {
                     answer.contains("Требуется разрешение: accessibility", true) -> "accessibility"
                     answer.contains("Требуется разрешение: notification_access", true) -> "notification_access"
@@ -722,7 +770,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speak(message: String) {
-        if (message.isBlank() || isErrorMessage(message)) return
+        if (wakeSettings.silenced || message.isBlank() || isErrorMessage(message)) return
         recognitionRequested = false
         localSpeechEngine.stopListening()
         recognizer?.cancel()
@@ -793,7 +841,10 @@ class MainActivity : ComponentActivity() {
         recognitionRequested = false
         localSpeechEngine.stopListening()
         playVoiceCue(R.raw.vix_end)
-        if (continuousConversation && !textInteractionActive) {
+        if (wakeSettings.silenced) {
+            statusText = "Режим тишины. Скажи VIX или нажми микрофон."
+            VixIslandOverlay.hide(this)
+        } else if (continuousConversation && !textInteractionActive) {
             VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Можешь продолжать разговор")
             mainHandler.postDelayed({ startOfflineListening() }, 300)
         } else {
