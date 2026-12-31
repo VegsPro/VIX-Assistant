@@ -30,11 +30,14 @@ class WakeModelStore(private val context: Context) {
                 directory.mkdirs()
                 val base = "https://raw.githubusercontent.com/voicute/onnx-wakeword/main/"
                 download(base + "models/ru/model_info.json", File(directory, "model_info.json.tmp"), onStatus)
-                File(directory, "model_info.json.tmp").renameTo(infoFile)
+                File(directory, "model_info.json.tmp").copyTo(infoFile, overwrite = true)
+                File(directory, "model_info.json.tmp").delete()
                 download(base + "models/ru/privetluna_r1.onnx", File(directory, "privetluna_r1.onnx.tmp"), onStatus)
-                File(directory, "privetluna_r1.onnx.tmp").renameTo(File(directory, "privetluna_r1.onnx"))
+                File(directory, "privetluna_r1.onnx.tmp").copyTo(File(directory, "privetluna_r1.onnx"), overwrite = true)
+                File(directory, "privetluna_r1.onnx.tmp").delete()
                 download(base + "models/melspectrogram.onnx", File(directory, "melspectrogram.onnx.tmp"), onStatus)
-                File(directory, "melspectrogram.onnx.tmp").renameTo(File(directory, "melspectrogram.onnx"))
+                File(directory, "melspectrogram.onnx.tmp").copyTo(File(directory, "melspectrogram.onnx"), overwrite = true)
+                File(directory, "melspectrogram.onnx.tmp").delete()
                 if (!isInstalled()) error("Файлы модели загрузились не полностью.")
                 onDone(true, "Модель «${installedKeyword()}» готова. Теперь можно включить фоновое пробуждение.")
             } catch (e: Exception) {
@@ -93,8 +96,10 @@ class WakeModelStore(private val context: Context) {
         val info = File(temp, "model_info.json")
         require(info.isFile) { "В архиве нет model_info.json." }
         val modelInfo = JSONObject(info.readText())
-        val modelName = modelInfo.optString("model_file")
+        val modelName = File(modelInfo.optString("model_file")).name
         require(modelName.endsWith(".onnx") && File(temp, modelName).isFile) { "В архиве нет ONNX-модели, указанной в model_info.json." }
+        modelInfo.put("model_file", modelName)
+        info.writeText(modelInfo.toString())
         val mel = File(directory, "melspectrogram.onnx")
         require(mel.isFile) { "Сначала загрузи базовую модель, чтобы получить общий аудиофильтр." }
         temp.listFiles()?.forEach { file -> file.copyTo(File(directory, file.name), overwrite = true) }
