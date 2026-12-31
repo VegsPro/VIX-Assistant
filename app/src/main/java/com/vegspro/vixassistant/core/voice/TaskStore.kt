@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
-/** Small persistent task list stored as a human-readable Markdown file. */
+/** Small persistent task list stored locally in the app's files directory. */
 class TaskStore(private val context: Context) {
     data class Task(val id: Long, val text: String, val createdAt: Long, val done: Boolean)
 
@@ -50,7 +50,7 @@ class TaskStore(private val context: Context) {
     @Synchronized
     fun delete(query: String): String {
         val items = all().toMutableList()
-        val index = resolve(items, query)
+        val index = resolve(items, query, pendingOnly = false)
         if (index < 0) return "Не нашёл такую задачу."
         val removed = items.removeAt(index)
         save(items)
@@ -105,14 +105,12 @@ class TaskStore(private val context: Context) {
         return null
     }
 
-    private fun resolve(items: List<Task>, query: String): Int {
+    private fun resolve(items: List<Task>, query: String, pendingOnly: Boolean = true): Int {
         val q = query.trim().trim('"', '\'').trim().lowercase(Locale.ROOT)
+        val candidates = items.indices.filter { !pendingOnly || !items[it].done }
         val number = q.removePrefix("номер ").toIntOrNull()
-        if (number != null) {
-            val pendingIndices = items.indices.filter { !items[it].done }
-            return pendingIndices.getOrNull(number - 1) ?: -1
-        }
-        return items.indexOfFirst { !it.done && (it.text.lowercase(Locale.ROOT).contains(q) || q.contains(it.text.lowercase(Locale.ROOT))) }
+        if (number != null) return candidates.getOrNull(number - 1) ?: -1
+        return candidates.firstOrNull { items[it].text.lowercase(Locale.ROOT).contains(q) || q.contains(items[it].text.lowercase(Locale.ROOT)) } ?: -1
     }
 
     private fun save(items: List<Task>) {
