@@ -58,6 +58,21 @@ class RuleBasedPlannerTest {
         }
     }
 
+    @Test fun wakePhraseReadsOnlyLastMinute() {
+        listOf("Vix, что мне пришло?", "что мне пришло за последнюю минуту", "прочитай уведомления за минуту").forEach { command ->
+            val plan = planner.plan(command)
+            assertEquals(command, "android.notifications", plan.actions.single().toolId)
+            val input = org.json.JSONObject(plan.actions.single().input)
+            assertEquals(command, 60_000L, input.getLong("window_ms"))
+            assertEquals(command, 3, input.getInt("limit"))
+        }
+    }
+
+    @Test fun genericRecentNotificationsKeepTwoMinuteWindow() {
+        val plan = planner.plan("прочитай уведомления")
+        assertEquals(120_000L, org.json.JSONObject(plan.actions.single().input).getLong("window_ms"))
+    }
+
     @Test fun explicitAllNotificationRequestsReadEverythingCurrentlyInShade() {
         listOf("покажи все уведомления", "какие уведомления у меня есть", "сколько у меня уведомлений", "уведомления за всё время", "что у меня в шторке").forEach { command ->
             val plan = planner.plan(command)
