@@ -16,6 +16,29 @@ class VixNotificationListenerService : NotificationListenerService() {
         getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(this, VixNotificationListenerService::class.java))
     }.getOrDefault(emptyList())
 
+    fun activeNotificationsSnapshot(): List<NotificationEntry> = runCatching {
+        getActiveNotifications().asSequence()
+            .filter { !it.isOngoing && it.packageName != packageName &&
+                (it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) == 0 }
+            .mapNotNull { sbn ->
+                val extras = sbn.notification.extras
+                val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+                val big = extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+                val regular = extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty()
+                val lines = extras.getCharSequenceArray(android.app.Notification.EXTRA_TEXT_LINES)
+                    ?.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotBlank) }
+                    ?.distinct()?.takeLast(5)?.joinToString(". ").orEmpty()
+                val body = sequenceOf(big, regular, lines).map { it.trim() }
+                    .firstOrNull { it.isNotBlank() }.orEmpty()
+                    .replace(Regex("[\\r\\n\\t]+"), " ").replace(Regex(" +"), " ").take(1200)
+                if (title.isBlank() && body.isBlank()) null
+                else NotificationEntry(sbn.packageName, title, body, sbn.postTime, sbn.key)
+            }
+            .sortedByDescending { it.postedAt }
+            .take(30)
+            .toList()
+    }.getOrDefault(emptyList())
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.isOngoing || sbn.packageName == packageName ||
             (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY) != 0
