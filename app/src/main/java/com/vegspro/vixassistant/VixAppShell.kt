@@ -496,7 +496,7 @@ fun AssistantHome(
                         animationSpec = infiniteRepeatable(tween(1450), RepeatMode.Reverse),
                         label = "vix-home-pulse"
                     )
-                    val hour = SimpleDateFormat("HH", Locale.getDefault()).format(Date()).toIntOrNull() ?: 12
+                    val hour = SimpleDateFormat("HH", Locale.ROOT).format(Date()).toIntOrNull() ?: 12
                     val greeting = when (hour) {
                         in 5..11 -> "Доброе утро"
                         in 12..17 -> "Добрый день"
@@ -792,7 +792,7 @@ fun AssistantHome(
                                             } else {
                                                 Text(m.text, color = fg, fontSize = 14.sp, lineHeight = 21.sp)
                                             }
-                                            Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.time)), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 6.dp))
+                                            Text(SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(m.time)), color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 6.dp))
                                         }
                                     }
                                 }
@@ -860,7 +860,7 @@ fun AssistantHome(
                             items(filtered, key = { it.id }) { item ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cardSurface).clickable { activeId = item.id; messages = item.messages; page = "chat" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.ChatBubbleOutline, null, tint = MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(item.title, color = fg, maxLines = 1, fontWeight = FontWeight.Medium); Text(item.messages.lastOrNull()?.text.orEmpty(), color = muted, fontSize = 11.sp, maxLines = 1); Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date(item.updated)), color = muted, fontSize = 9.sp) }
+                                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) { Text(item.title, color = fg, maxLines = 1, fontWeight = FontWeight.Medium); Text(item.messages.lastOrNull()?.text.orEmpty(), color = muted, fontSize = 11.sp, maxLines = 1); Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.ROOT).format(Date(item.updated)), color = muted, fontSize = 9.sp) }
                                     IconButton(onClick = { deleteId = item.id }) { Icon(Icons.Default.DeleteOutline, null, tint = muted) }
                                 }
                             }
