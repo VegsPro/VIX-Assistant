@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSpeech: String? = null
     private var ttsSpeaking = false
     private var recognitionRequested = false
+    private var microphonePermissionPending = false
     @Volatile private var textInteractionActive = false
     private var recognitionAttemptId = 0
     private var partialFallbackRunnable: Runnable? = null
@@ -452,7 +453,7 @@ class MainActivity : ComponentActivity() {
     private fun startOfflineListening(retry: Boolean) {
         // Idempotent start: rapid taps, recompositions and delayed callbacks must
         // never create parallel recognizers or show a false "listening" state.
-        if (recognitionRequested || ttsSpeaking || taskRunning) return
+        if (recognitionRequested || microphonePermissionPending || ttsSpeaking || taskRunning) return
         // The foreground recognizer owns the microphone during an active conversation.
         if (wakeSettings.enabled && wakeSettings.backgroundAllowed) {
             stopService(Intent(this, WakeWordService::class.java))
@@ -470,6 +471,7 @@ class MainActivity : ComponentActivity() {
         elevenPlayer = null
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             recognitionRequested = false
+            microphonePermissionPending = true
             statusText = "Нужно разрешение на микрофон"
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
             return
@@ -686,6 +688,7 @@ class MainActivity : ComponentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 409) {
+            microphonePermissionPending = false
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 permissionPrompt = ""
                 startOfflineListening()
