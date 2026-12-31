@@ -30,6 +30,13 @@ class ContextualCommandResolverTest {
         )
     }
 
+    @Test fun resolvesPronounToPersistedPreferredAppWithoutHistory() {
+        assertEquals(
+            "открой моё музыкальное приложение",
+            ContextualCommandResolver.resolve("открой его", emptyList(), preferredMediaAppLabel = "KION Музыка")
+        )
+    }
+
     @Test fun doesNotGuessPronounWithoutRecentMusicContext() {
         val now = 1_800_000_000_000L
         val history = listOf(
