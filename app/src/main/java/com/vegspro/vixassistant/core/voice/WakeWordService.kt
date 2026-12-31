@@ -411,6 +411,7 @@ class WakeWordService : Service() {
     }
 
     private fun openVixForFollowUp(command: String) {
+        VixIslandOverlay.update(this, "THINKING", "Передаю команду", command)
         awaitingFollowUpCommand = false
         val open = Intent(this, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_WAKE_UTTERANCE, command)
