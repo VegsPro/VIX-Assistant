@@ -49,7 +49,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(command)
             command.startsWith("отправь sms ") || command.startsWith("напиши sms ") -> composeSms(originalCommand)
-            command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(command)
+            command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
             command.contains("открой bluetooth") || command.contains("открой блютуз") -> openSystem(Settings.ACTION_BLUETOOTH_SETTINGS, "Открываю Bluetooth.")
@@ -158,11 +158,12 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun openNavigation(command: String): String {
+        val normalized = command.lowercase(Locale("ru"))
         val destination = when {
-            command.startsWith("построй маршрут до ") -> command.substringAfter("построй маршрут до ")
-            command.startsWith("проложи маршрут до ") -> command.substringAfter("проложи маршрут до ")
-            command.startsWith("найди адрес ") -> command.substringAfter("найди адрес ")
-            else -> command.substringAfter("навигация до ")
+            normalized.startsWith("построй маршрут до ") -> command.substringAfter("построй маршрут до ", ignoreCase = true)
+            normalized.startsWith("проложи маршрут до ") -> command.substringAfter("проложи маршрут до ", ignoreCase = true)
+            normalized.startsWith("найди адрес ") -> command.substringAfter("найди адрес ", ignoreCase = true)
+            else -> command.substringAfter("навигация до ", ignoreCase = true)
         }.trim()
         if (destination.isBlank()) return "Назови адрес или место назначения."
         return try {
