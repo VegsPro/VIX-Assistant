@@ -3,6 +3,10 @@ package com.vegspro.vixassistant.core.voice
 import android.content.Context
 
 class WakeListenerSettings(context: Context) {
+    companion object {
+        const val MODE_FAST = "FAST"
+        const val MODE_PRECISE = "PRECISE"
+    }
     private val preferences = context.getSharedPreferences("vix_wake_settings", Context.MODE_PRIVATE)
     var enabled: Boolean
         get() = preferences.getBoolean("enabled", false)
@@ -20,6 +24,10 @@ class WakeListenerSettings(context: Context) {
     var wakeResponse: String
         get() = preferences.getString("wake_response", "Слушаю")?.trim().orEmpty().ifBlank { "Слушаю" }
         set(value) { preferences.edit().putString("wake_response", value.trim().take(80)).apply() }
+
+    var wakeMode: String
+        get() = preferences.getString("wake_mode", MODE_FAST) ?: MODE_FAST
+        set(value) { preferences.edit().putString("wake_mode", if (value == MODE_PRECISE) MODE_PRECISE else MODE_FAST).apply() }
 
     var preferKeywordModel: Boolean
         get() = preferences.getBoolean("prefer_keyword_model", true)
