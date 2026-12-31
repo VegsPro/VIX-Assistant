@@ -43,6 +43,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
             command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
+            command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
             command.contains("открой wi-fi") || command.contains("открой вайфай") -> openSystem(Settings.ACTION_WIFI_SETTINGS, "Открываю настройки Wi-Fi.")
@@ -81,6 +82,46 @@ class LocalCommandExecutor(private val context: Context) {
             else -> "Выключаю звук мультимедиа."
         }
     } catch (e: Exception) { "Не удалось изменить громкость." }
+
+    private fun stopwatch(command: String): String {
+        val running = preferences.getBoolean("stopwatch_running", false)
+        val accumulated = preferences.getLong("stopwatch_elapsed", 0L)
+        val started = preferences.getLong("stopwatch_started", 0L)
+        val normalized = command.lowercase(Locale("ru"))
+        return when {
+            normalized.contains("сброс") || normalized.contains("обнули") -> {
+                preferences.edit().putBoolean("stopwatch_running", false).putLong("stopwatch_elapsed", 0L).putLong("stopwatch_started", 0L).apply()
+                "Секундомер сброшен."
+            }
+            normalized.contains("останов") || normalized.contains("стоп") || normalized.contains("пауза") -> {
+                if (!running) return "Секундомер уже остановлен. " + formatStopwatch(accumulated)
+                val elapsed = accumulated + (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L)
+                preferences.edit().putBoolean("stopwatch_running", false).putLong("stopwatch_elapsed", elapsed).putLong("stopwatch_started", 0L).apply()
+                "Секундомер остановлен. " + formatStopwatch(elapsed)
+            }
+            normalized.contains("сколько") || normalized.contains("покажи") || normalized.contains("время") -> {
+                val elapsed = if (running) accumulated + (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L) else accumulated
+                (if (running) "Секундомер идёт. " else "Секундомер остановлен. ") + formatStopwatch(elapsed)
+            }
+            else -> {
+                if (running) "Секундомер уже запущен. " + formatStopwatch(accumulated + (SystemClock.elapsedRealtime() - started).coerceAtLeast(0L))
+                else {
+                    preferences.edit().putBoolean("stopwatch_running", true).putLong("stopwatch_started", SystemClock.elapsedRealtime()).apply()
+                    "Секундомер запущен."
+                }
+            }
+        }
+    }
+
+    private fun formatStopwatch(milliseconds: Long): String {
+        val totalSeconds = milliseconds / 1000L
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        val tenths = (milliseconds % 1000L) / 100L
+        return if (hours > 0) String.format(Locale.ROOT, "%d:%02d:%02d.%d", hours, minutes, seconds, tenths)
+        else String.format(Locale.ROOT, "%02d:%02d.%d", minutes, seconds, tenths)
+    }
 
     private fun setTimer(command: String): String {
         val minutes = Regex("""(\d+)\s*(?:минут|мин|минута|минуты)""")
