@@ -88,13 +88,13 @@ class RuleBasedPlanner {
             "запусти музыку", "открой музыку", "открой wi-fi", "открой вайфай",
             "открой bluetooth", "открой блютуз", "открой камеру",
             "добавь в календарь", "создай событие", "запиши в календарь",
-            "позвони", "набери номер", "отправь sms", "напиши sms", "отправь смс", "напиши смс",
+            "позвони", "набери номер", "отправь sms", "напиши sms", "отправь смс", "напиши смс", "напиши письмо на", "создай письмо на",
             "построй маршрут до", "проложи маршрут до", "найди адрес", "навигация до",
             "режим полёта", "режим полета", "авиарежим", "заблокируй телефон", "заблокируй экран", "блокировка экрана", "уровень батареи", "заряд батареи", "сколько батареи", "открой youtube", "открой ютуб", "youtube", "открой видеокамеру", "запусти видеокамеру"
         ).any(normalized::contains)
         if (openVerb || supportedLocal) {
             val category = when {
-                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") || normalized.startsWith("отправь смс ") || normalized.startsWith("напиши смс ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
+                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") || normalized.startsWith("отправь смс ") || normalized.startsWith("напиши смс ") || normalized.startsWith("напиши письмо на ") || normalized.startsWith("создай письмо на ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
                 normalized.startsWith("позвони ") || normalized.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("построй маршрут до ") || normalized.startsWith("проложи маршрут до ") || normalized.startsWith("найди адрес ") || normalized.startsWith("навигация до ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("добавь в календарь ") || normalized.startsWith("создай событие ") || normalized.startsWith("запиши в календарь ") -> ActionCategory.CREATE_OR_EDIT_LOCAL
