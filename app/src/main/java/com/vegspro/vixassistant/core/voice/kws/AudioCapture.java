@@ -74,7 +74,8 @@ public class AudioCapture {
     public boolean isAlive() { return alive; }
 
     /** Start capture thread. */
-    public void start() {
+    public synchronized void start() {
+        if (running || (captureThread != null && captureThread.isAlive())) return;
         running = true;
         ringPos = 0;
         totalSamples = 0;
@@ -87,8 +88,8 @@ public class AudioCapture {
         running = false;
         if (captureThread != null) {
             captureThread.interrupt();
-            try { captureThread.join(1000); } catch (InterruptedException ignored) {}
-            captureThread = null;
+            try { captureThread.join(1500); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+            if (!captureThread.isAlive()) captureThread = null;
         }
         releaseRecorder();
     }
@@ -136,7 +137,7 @@ public class AudioCapture {
                     bufferSize);
 
             if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
-                if (listener != null) listener.onMicError("麦克风初始化失败");
+                if (listener != null) listener.onMicError("Не удалось инициализировать микрофон");
                 running = false;
                 return;
             }
@@ -147,22 +148,39 @@ public class AudioCapture {
             }
 
             recorder.startRecording();
+            if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                if (listener != null) listener.onMicError("Android не запустил запись с микрофона");
+                running = false;
+                return;
+            }
             alive = true;
 
             short[] readChunk = new short[WakeWordEngine.MEL_HOP_SAMPLES * 8];
             long lastCaptureLog = 0;
-            long recordStartMs = System.currentTimeMillis();
-            float maxRmsSinceStart = 0;
             int zeroReadCount = 0;
+            boolean micErrorReported = false;
 
             while (running && !Thread.interrupted()) {
                 // Read raw PCM from microphone
                 int read = recorder.read(readChunk, 0, readChunk.length);
                 // Zero reads = mic is being held by another app (e.g. voice assistant)
-                if (read <= 0) {
+                if (read < 0) {
+                    if (!micErrorReported && listener != null) {
+                        micErrorReported = true;
+                        listener.onMicError("Ошибка чтения микрофона (" + read + "). Проверь разрешение и занятость микрофона.");
+                    }
+                    running = false;
+                    break;
+                }
+                if (read == 0) {
                     zeroReadCount++;
-                    if (zeroReadCount > 10 && listener != null) {
-                        listener.onMicError("麦克风被占用，请关闭其他使用麦克风的应用");
+                    if (zeroReadCount > 100) {
+                        if (!micErrorReported && listener != null) {
+                            micErrorReported = true;
+                            listener.onMicError("Микрофон не передаёт аудиоданные. Проверь разрешение и доступ других приложений.");
+                        }
+                        running = false;
+                        break;
                     }
                     continue;
                 }
@@ -179,16 +197,8 @@ public class AudioCapture {
                 // Track RMS for silence detection and activity monitoring
                 float rms = rmsOf(readChunk, read);
                 latestRms = rms;
-                if (rms > maxRmsSinceStart) maxRmsSinceStart = rms;
                 if (rms > 200) {
                     lastAudioActivityMs = System.currentTimeMillis();
-                }
-
-                // After 3 seconds, if we've never seen loud audio, the mic is
-                // probably claimed by another app (common on some OEM ROMs)
-                if ((System.currentTimeMillis() - recordStartMs) > 3000
-                        && maxRmsSinceStart < 50 && listener != null) {
-                    listener.onMicError("麦克风被占用，请关闭其他使用麦克风的应用");
                 }
 
                 long now = System.currentTimeMillis();
