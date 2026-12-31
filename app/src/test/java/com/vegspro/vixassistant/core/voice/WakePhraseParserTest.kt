@@ -34,6 +34,21 @@ class WakePhraseParserTest {
         assertEquals("пауза", WakePhraseParser.extractCommand("Викс, пауза"))
         assertEquals("пауза", WakePhraseParser.extractCommand("Векс, пауза"))
     }
+    
+    @Test fun acceptsEnglishVexSpelling() {
+        assertEquals("открой Telegram", WakePhraseParser.extractCommand("Vex, открой Telegram"))
+    }
+
+    @Test fun acceptsUserDefinedMultiWordWakePhrase() {
+        assertEquals("открой настройки", WakePhraseParser.extractCommand("Эй компьютер, открой настройки", "Эй компьютер"))
+    }
+
+    @Test fun normalizesYoAndRepeatedSpacesForModelMatching() {
+        assertEquals(
+            WakePhraseParser.normalizeForMatch("Привет   Луна"),
+            WakePhraseParser.normalizeForMatch("Привет Луна")
+        )
+    }
 
     @Test fun acceptsWakeWordWithoutPunctuationBeforeCommand() {
         assertEquals("следующий трек", WakePhraseParser.extractCommand("Викс следующий трек"))
