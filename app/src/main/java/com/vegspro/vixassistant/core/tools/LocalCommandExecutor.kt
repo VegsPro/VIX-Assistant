@@ -46,6 +46,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("громче") || command.contains("увеличь громкость") -> changeVolume(AudioManager.ADJUST_RAISE)
             command.contains("тише") || command.contains("уменьши громкость") -> changeVolume(AudioManager.ADJUST_LOWER)
             command.contains("выключи звук") || command.contains("без звука") -> changeVolume(AudioManager.ADJUST_MUTE)
+            command.contains("будильник") || command.startsWith("разбуди меня в ") -> setAlarm(originalCommand)
             command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
             command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
@@ -137,6 +138,23 @@ class LocalCommandExecutor(private val context: Context) {
         val tenths = (milliseconds % 1000L) / 100L
         return if (hours > 0) String.format(Locale.ROOT, "%d:%02d:%02d.%d", hours, minutes, seconds, tenths)
         else String.format(Locale.ROOT, "%02d:%02d.%d", minutes, seconds, tenths)
+    }
+
+    private fun setAlarm(command: String): String {
+        val match = Regex("""(?:будильник(?: на)?|разбуди меня в)\s*(\d{1,2})(?::(\d{2}))?""", RegexOption.IGNORE_CASE).find(command)
+            ?: return "Скажи время, например: «Поставь будильник на 7:30»."
+        val hour = match.groupValues[1].toIntOrNull() ?: return "Не распознал час будильника."
+        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+        if (hour !in 0..23 || minute !in 0..59) return "Укажи время от 00:00 до 23:59."
+        return try {
+            context.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, hour)
+                .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "Будильник от VIX")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл установку будильника на %02d:%02d. Проверь и подтверди в приложении часов.".format(Locale.ROOT, hour, minute)
+        } catch (e: Exception) { "Не удалось открыть приложение часов." }
     }
 
     private fun setTimer(command: String): String {
