@@ -61,6 +61,7 @@ dependencies {
     implementation("com.github.slaviboy:SiriAnimation:1.0.0")
     implementation("com.github.skydoves:cloudy:0.7.1")
     implementation("audio.soniqo:speech:0.0.30")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.26.0")
     implementation("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")

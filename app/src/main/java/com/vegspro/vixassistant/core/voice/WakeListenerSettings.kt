@@ -12,4 +12,16 @@ class WakeListenerSettings(context: Context) {
     var backgroundAllowed: Boolean
         get() = preferences.getBoolean("background_allowed", false)
         set(value) { preferences.edit().putBoolean("background_allowed", value).apply() }
+
+    var wakePhrase: String
+        get() = preferences.getString("wake_phrase", "Викс")?.trim().orEmpty().ifBlank { "Викс" }
+        set(value) { preferences.edit().putString("wake_phrase", value.trim().take(80)).apply() }
+
+    var wakeResponse: String
+        get() = preferences.getString("wake_response", "Слушаю")?.trim().orEmpty().ifBlank { "Слушаю" }
+        set(value) { preferences.edit().putString("wake_response", value.trim().take(80)).apply() }
+
+    var preferKeywordModel: Boolean
+        get() = preferences.getBoolean("prefer_keyword_model", true)
+        set(value) { preferences.edit().putBoolean("prefer_keyword_model", value).apply() }
 }

@@ -1,28 +1,40 @@
 package com.vegspro.vixassistant.core.voice
 
-/** Matches the configured wake name plus common Russian/English phonetic spellings of VIX. */
+import java.text.Normalizer
+import java.util.Locale
+
+/** Normalizes Russian/English spellings and extracts the command after a custom wake phrase. */
 object WakePhraseParser {
-    fun extractCommand(utterance: String, assistantName: String = "VIX"): String? {
-        val normalized = utterance.trim().replace(Regex("""\s+"""), " ")
-        if (normalized.isEmpty()) return null
+    fun extractCommand(utterance: String, assistantName: String = "Викс"): String? {
+        val normalized = clean(utterance)
         val match = addressRegex(assistantName).find(normalized) ?: return null
         return normalized.substring(match.range.last + 1)
             .trim().trimStart(',', '.', '!', '?', ':', ';').trim().ifEmpty { null }
     }
 
-    fun isAddressedToVex(utterance: String, assistantName: String = "VIX"): Boolean =
-        addressRegex(assistantName).containsMatchIn(utterance.trim())
+    fun isAddressedToVex(utterance: String, assistantName: String = "Викс"): Boolean =
+        addressRegex(assistantName).containsMatchIn(clean(utterance))
+
+    fun normalizeForMatch(value: String): String = clean(value)
+        .lowercase(Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    private fun clean(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
+        .replace('ё', 'е').replace('Ё', 'Е')
+        .replace(Regex("""\\s+"""), " ").trim()
 
     private fun addressRegex(name: String): Regex {
-        val configured = name.trim().ifBlank { "VIX" }
-        val aliases = (listOf(configured, "VIX", "ВИКС", "ВЕКС", "ВИКС АССИСТЕНТ", "ВЕКС АССИСТЕНТ"))
-            .map { it.trim() }
+        val configured = name.trim().ifBlank { "Викс" }
+        val aliases = (listOf(configured, "Викс", "Векс", "Vix", "Vex", "Викс ассистент", "Векс ассистент"))
+            .map { clean(it) }
             .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
             .sortedByDescending { it.length }
             .joinToString("|") { Regex.escape(it) }
         return Regex(
-            pattern = """(?iu)^(?:эй[,!?.]?\s+|слушай[,!?.]?\s+)?(?:привет[,!?.]?\s+)?(?:$aliases)(?:\s*[,!?.:;]+\s*|\s+|$)"""
+            pattern = """(?iu)^(?:эй[,!?.]?\\s+|слушай[,!?.]?\\s+)?(?:привет[,!?.]?\\s+)?(?:$aliases)(?:\\s*[,!?.:;]+\\s*|\\s+|$)"""
         )
     }
 }
