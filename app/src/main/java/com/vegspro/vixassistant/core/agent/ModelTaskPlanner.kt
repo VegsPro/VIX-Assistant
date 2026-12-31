@@ -99,6 +99,7 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
                 when {
                     command.startsWith("отправь sms ") || command.startsWith("напиши sms ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
                     command.startsWith("позвони ") || command.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
+                    command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                     command.startsWith("открой ") || command.startsWith("запусти ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                     else -> ActionCategory.REVERSIBLE_SETTING
                 }
