@@ -45,8 +45,10 @@ class RuleBasedPlanner {
         val notificationRequest = normalized.contains("уведомлен") || normalized.contains("что мне пришло") ||
             normalized.contains("что пришло") || normalized.contains("что нового") || normalized.contains("в шторке")
         if (notificationRequest) {
-            val asksRecent = listOf("последн", "за минут", "за час", "сегодняшн", "нов").any(normalized::contains) ||
-                normalized.contains("что мне пришло") || normalized.contains("что пришло")
+            val asksAll = normalized.contains("все уведомлен") || normalized.contains("за всё время") ||
+                normalized.contains("за все время") || normalized.contains("сколько") || normalized.contains("в общем") ||
+                normalized.contains("в шторке") || normalized.contains("какие уведомления у меня")
+            val asksRecent = !asksAll
             val scope = if (asksRecent) "recent" else "active"
             val input = if (scope == "recent") JSONObject().put("scope", "recent").put("limit", 3).toString()
                 else JSONObject().put("scope", "active").toString()
