@@ -27,7 +27,9 @@ object WakePhraseParser {
 
     private fun addressRegex(name: String): Regex {
         val configured = name.trim().ifBlank { "Викс" }
-        val aliases = (listOf(configured, "Викс", "Векс", "Фикс", "Фекс", "Vix", "Vex", "Викс ассистент", "Векс ассистент"))
+        val vixAliases = listOf("Викс", "Векс", "Фикс", "Фекс", "Vix", "Vex", "Викс ассистент", "Векс ассистент")
+        val useVixAliases = vixAliases.any { normalizeForMatch(it) == normalizeForMatch(configured) }
+        val aliases = ((if (useVixAliases) vixAliases else emptyList()) + configured)
             .map { clean(it) }
             .filter { it.isNotBlank() }
             .distinctBy { it.lowercase(Locale.ROOT) }

@@ -42,6 +42,11 @@ class WakePhraseParserTest {
     @Test fun acceptsUserDefinedMultiWordWakePhrase() {
         assertEquals("открой настройки", WakePhraseParser.extractCommand("Эй компьютер, открой настройки", "Эй компьютер"))
     }
+    
+    @Test fun customPhraseReplacesDefaultVixAliases() {
+        org.junit.Assert.assertFalse(WakePhraseParser.isAddressedToVex("Vex, открой настройки", "Эй компьютер"))
+        org.junit.Assert.assertTrue(WakePhraseParser.isAddressedToVex("Эй компьютер, открой настройки", "Эй компьютер"))
+    }
 
     @Test fun normalizesYoAndRepeatedSpacesForModelMatching() {
         assertEquals(

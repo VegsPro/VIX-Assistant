@@ -36,7 +36,7 @@ android {
     packaging {
         jniLibs {
             // Soniqo speech SDK and the direct Java KWS API both use the same ORT 1.27 runtime.
-            pickFirsts += "lib/arm64-v8a/libonnxruntime.so"
+            pickFirsts += "**/libonnxruntime.so"
         }
     }
     buildFeatures { compose = true }
