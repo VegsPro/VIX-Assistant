@@ -83,7 +83,8 @@ class RuleBasedPlanner {
             "дата", "время", "привет", "здравствуй", "доброе утро",
             "добрый день", "без звука", "выключи звук", "включи музыку",
             "запусти музыку", "открой музыку", "открой wi-fi", "открой вайфай",
-            "открой bluetooth", "открой блютуз", "открой камеру"
+            "открой bluetooth", "открой блютуз", "открой камеру",
+            "добавь в календарь", "создай событие", "запиши в календарь"
         ).any(normalized::contains)
         if (openVerb || supportedLocal) {
             val category = if (openVerb) ActionCategory.NAVIGATE_OR_OPEN_APP else ActionCategory.REVERSIBLE_SETTING
