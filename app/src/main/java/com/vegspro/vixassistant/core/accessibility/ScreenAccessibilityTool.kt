@@ -2,6 +2,7 @@ package com.vegspro.vixassistant.core.accessibility
 
 import com.vegspro.vixassistant.core.agent.AssistantTool
 import com.vegspro.vixassistant.core.agent.ToolResult
+import android.os.Build
 import org.json.JSONObject
 
 class ScreenAccessibilityTool : AssistantTool {
@@ -34,6 +35,13 @@ class ScreenAccessibilityTool : AssistantTool {
             }
             "back" -> ToolResult(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK), "Команда Назад отправлена.")
             "home" -> ToolResult(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME), "Команда Домой отправлена.")
+            "screenshot" -> {
+                if (Build.VERSION.SDK_INT < 28) ToolResult(false, "Системный снимок экрана через доступность требует Android 9 или новее.")
+                else {
+                    val taken = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+                    ToolResult(taken, if (taken) "Передал Android команду сделать системный снимок экрана." else "Android не выполнил команду снимка экрана.")
+                }
+            }
             else -> ToolResult(false, "Неизвестная операция экрана.")
         }
     }.getOrElse { ToolResult(false, it.message ?: "Ошибка службы доступности.") }
