@@ -823,6 +823,7 @@ class MainActivity : ComponentActivity() {
                 pendingSpeech = null
                 ttsSpeaking = false
                 statusText = "Голосовой движок Android недоступен. Ответ оставлен на экране."
+                resumeBackgroundWakeIfIdle()
             }
             return
         }
@@ -838,6 +839,7 @@ class MainActivity : ComponentActivity() {
         } else {
             ttsSpeaking = false
             if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 250)
+            else resumeBackgroundWakeIfIdle()
         }
     }
 
