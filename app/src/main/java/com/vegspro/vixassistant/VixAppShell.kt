@@ -701,7 +701,7 @@ fun AssistantHome(
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = status.startsWith("Говорю") || status.contains("ElevenLabs"),
+                            visible = status.startsWith("Говорю") || status.contains("ElevenLabs") || status.contains("перебить VIX голосом", ignoreCase = true),
                             enter = fadeIn(tween(130)) + androidx.compose.animation.expandVertically(tween(170)),
                             exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkVertically(tween(140))
                         ) {
