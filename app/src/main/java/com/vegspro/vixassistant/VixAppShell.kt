@@ -1537,6 +1537,16 @@ fun AssistantHome(
                                 AboutLinkCard("GitHub", "Исходный код и развитие проекта", R.drawable.ic_brand_github, Color(0xFFE6EDF3), "https://github.com/VegsPro/VIX-Assistant") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                                 AboutLinkCard("Telegram", "Канал MSTRBLOCK", R.drawable.ic_brand_telegram, Color(0xFF2AABEE), "https://t.me/mstrblock") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                                 AboutLinkCard("YouTube", "Видео и обновления MSTRBLOCK", R.drawable.ic_brand_youtube, Color(0xFFFF4545), "https://youtube.com/@mstrblock?si=dqMZs2GA0CvYuC8G") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                Spacer(Modifier.height(12.dp))
+                                SettingsNavigationCard(
+                                    label = "Каталог плагинов",
+                                    description = "Установка навыков и расширений для ИИ",
+                                    icon = Icons.Default.Extension,
+                                    onClick = { openSettingsPage("Каталог плагинов") }
+                                )
+                            }
+                            "Каталог плагинов" -> {
+                                VixPluginCatalogScreen()
                             }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
