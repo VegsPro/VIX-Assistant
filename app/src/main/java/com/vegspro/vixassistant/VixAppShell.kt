@@ -21,6 +21,8 @@ import com.vegspro.vixassistant.core.voice.ScenarioStore
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
 import com.vegspro.vixassistant.core.voice.WakeWordService
 import com.vegspro.vixassistant.core.voice.TaskStore
+import com.vegspro.vixassistant.core.voice.TimerStore
+import kotlinx.coroutines.delay
 import com.vegspro.vixassistant.core.voice.WakeModelStore
 import com.vegspro.vixassistant.core.voice.WakePhraseParser
 import com.vegspro.vixassistant.core.memory.MemoryLibraryStore
@@ -206,6 +208,24 @@ fun AssistantHome(
     var scenarioItems by remember { mutableStateOf(scenarioStore.all()) }
     val taskStore = remember { TaskStore(context) }
     var taskItems by remember { mutableStateOf(taskStore.all()) }
+    val timerStore = remember { TimerStore(context) }
+    var activeTimers by remember { mutableStateOf(timerStore.all()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            activeTimers = timerStore.all()
+            delay(1000L)
+        }
+    }
+    fun timerLabel(ms: Long): String {
+        val total = (ms.coerceAtLeast(0L) + 999L) / 1000L
+        val hours = total / 3600L
+        val minutes = (total % 3600L) / 60L
+        val seconds = total % 60L
+        return when {
+            hours > 0 -> String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+            else -> String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+        }
+    }
     var taskDraft by remember { mutableStateOf("") }
     var scenarioReport by remember { mutableStateOf(scenarioStore.lastExecutionReport()) }
     val memoryLibraryStore = remember { MemoryLibraryStore(context) }
@@ -769,6 +789,24 @@ fun AssistantHome(
                         Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        // Fixed-height timer lane: countdown updates never resize or move the chat.
+                        Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterEnd) {
+                            activeTimers.firstOrNull { !it.paused }?.let { timer ->
+                                val remaining = (timer.deadline - System.currentTimeMillis()).coerceAtLeast(0L)
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(10.dp))
+                                        .background(accentPanel.copy(alpha = 0.72f))
+                                        .border(1.dp, accentBorder.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Timer, null, tint = accentColor.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+                                    Text(timer.label.take(18), color = muted, fontSize = 9.sp, maxLines = 1)
+                                    Text(timerLabel(remaining), color = fg.copy(alpha = 0.88f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
                         AnimatedVisibility(showMore) {
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(cardSurface), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 TextButton(onClick = { showMore = false; showClear = true }) { Text("Очистить") }
