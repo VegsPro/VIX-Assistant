@@ -90,7 +90,7 @@ class VixPluginStore(private val context: Context) {
     fun sizeLabel(id: String): String = formatPluginSize(installedSize(id))
     fun instruction(id: String): String = runCatching { File(File(root, id), "SKILL.md").readText(Charsets.UTF_8) }.getOrDefault("")
 
-    suspend fun install(plugin: VixPluginDefinition): Long = withContext(Dispatchers.IO) {
+    private suspend fun install(plugin: VixPluginDefinition): Long = withContext(Dispatchers.IO) {
         require(plugin.id.matches(Regex("[a-z0-9-]{2,64}"))) { "Некорректный идентификатор плагина." }
         val url = URL(plugin.downloadUrl)
         require(url.protocol == "https" && url.host == "raw.githubusercontent.com") { "Разрешены только проверенные HTTPS-источники GitHub." }
@@ -250,7 +250,7 @@ fun VixPluginCatalogScreen() {
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
                             Text(plugin.name, color = Color(0xFFF1F6FF), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (isInstalled) store.sizeLabel(plugin.id) else "Agent Skill • Markdown", color = Color(0xFF7F91AA), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            Text(if (isInstalled) store.sizeLabel(plugin.id) else "Размер уточнится после скачивания", color = Color(0xFF7F91AA), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         }
                         Surface(color = Color(0xFF172B45), shape = RoundedCornerShape(10.dp)) {
                             Text(plugin.category, color = Color(0xFF8CC4FF), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
@@ -318,11 +318,12 @@ fun VixPluginCatalogScreen() {
                     Text(if (isInstalled) "Размер: ${store.sizeLabel(plugin.id)}" else "Формат: Agent Skill (Markdown)")
                     Text("Этот навык добавляет инструкции в контекст модели. Он не устанавливает отдельное Android-приложение и не запускает сторонний код.", fontSize = 11.sp)
                     if (isInstalled) {
+                        var pluginEnabled by remember(plugin.id) { mutableStateOf(store.isEnabled(plugin.id)) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Использовать в ответах ИИ", modifier = Modifier.weight(1f), color = Color(0xFFE5EEFA))
-                            Switch(checked = store.isEnabled(plugin.id), onCheckedChange = {
+                            Switch(checked = pluginEnabled, onCheckedChange = {
+                                pluginEnabled = it
                                 store.setEnabled(plugin.id, it)
-                                installed = store.installedIds().toSet()
                             })
                         }
                         OutlinedButton(onClick = {
