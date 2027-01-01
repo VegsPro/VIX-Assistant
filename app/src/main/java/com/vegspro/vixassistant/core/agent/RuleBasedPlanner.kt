@@ -142,11 +142,11 @@ class RuleBasedPlanner {
         ).any(normalized::contains)
         if (openVerb || supportedLocal) {
             val category = when {
-                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") || normalized.startsWith("отправь смс ") || normalized.startsWith("напиши смс ") || normalized.startsWith("напиши письмо на ") || normalized.startsWith("создай письмо на ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
+                normalized.startsWith("отправь sms ") || normalized.startsWith("напиши sms ") || normalized.startsWith("отправь смс ") || normalized.startsWith("напиши смс ") || normalized.startsWith("отправь сообщение ") || normalized.startsWith("напиши сообщение ") || normalized.startsWith("напиши письмо на ") || normalized.startsWith("создай письмо на ") -> ActionCategory.SEND_OR_PUBLISH_EXTERNALLY
                 normalized.startsWith("позвони ") || normalized.startsWith("набери номер ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("построй маршрут до ") || normalized.startsWith("проложи маршрут до ") || normalized.startsWith("найди адрес ") || normalized.startsWith("навигация до ") -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 normalized.startsWith("добавь в календарь ") || normalized.startsWith("создай событие ") || normalized.startsWith("запиши в календарь ") -> ActionCategory.CREATE_OR_EDIT_LOCAL
-                normalized.contains("батареи") || normalized == "батарея" -> ActionCategory.READ_LOCAL_DATA
+                normalized.contains("батареи") || normalized == "батарея" || normalized.contains("прочитай входящие") || normalized.contains("прочитай сообщения") || normalized.contains("новые сообщения") || normalized.contains("есть ли сообщения") || normalized.startsWith("найди контакт ") || normalized.startsWith("найди человека ") || normalized.startsWith("поищи контакт ") -> ActionCategory.READ_LOCAL_DATA
                 openVerb -> ActionCategory.NAVIGATE_OR_OPEN_APP
                 else -> ActionCategory.REVERSIBLE_SETTING
             }
