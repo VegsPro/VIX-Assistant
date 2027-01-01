@@ -67,7 +67,7 @@ object RussianDateTimeParser {
         val normalized = token.trim().replace('ё', 'е')
         normalized.toIntOrNull()?.let { return it }
         numbers[normalized]?.let { return it }
-        val parts = normalized.split('-')
+        val parts = normalized.split(Regex("""[ -]"""))
         if (parts.size == 2) {
             val tens = numbers[parts[0]] ?: return null
             val ones = numbers[parts[1]] ?: return null
