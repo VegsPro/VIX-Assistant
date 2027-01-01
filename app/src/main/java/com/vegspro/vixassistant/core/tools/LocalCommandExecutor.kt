@@ -344,7 +344,7 @@ class LocalCommandExecutor(private val context: Context) {
         val matches = findContactMatches(query)
         if (matches.isEmpty()) return "Не нашёл контакт «$query»."
         savePendingContactChoices(matches)
-        return matches.joinToString("\\n") { "${it.name}: ${it.number}" }
+        return matches.joinToString("\n") { "${it.name}: ${it.number}" }
     }
 
     private fun callContact(query: String): String {
@@ -357,9 +357,9 @@ class LocalCommandExecutor(private val context: Context) {
         val second = matches.getOrNull(1)
         if (first.score < 0.90 || (second != null && first.score - second.score < 0.08)) {
             savePendingContactChoices(matches)
-            return "Нашёл несколько точных совпадений:\\n" +
-                matches.take(5).mapIndexed { index, match -> "${index + 1}. ${match.name}: ${match.number}" }.joinToString("\\n") +
-                "\\nСкажи номер или «первому», «второму»."
+            return "Нашёл несколько точных совпадений:\n" +
+                matches.take(5).mapIndexed { index, match -> "${index + 1}. ${match.name}: ${match.number}" }.joinToString("\n") +
+                "\nСкажи номер или «первому», «второму»."
         }
         return dialResolvedContact(first)
     }
@@ -375,9 +375,9 @@ class LocalCommandExecutor(private val context: Context) {
             val first = matches.first(); val second = matches.getOrNull(1)
             if (first.score < 0.90 || (second != null && first.score - second.score < 0.08)) {
                 savePendingContactChoices(matches)
-                return "Нашёл несколько точных совпадений:\\n" +
-                    matches.take(5).mapIndexed { index, match -> "${index + 1}. ${match.name}: ${match.number}" }.joinToString("\\n") +
-                    "\\nСкажи номер или «первому», «второму»."
+                return "Нашёл несколько точных совпадений:\n" +
+                    matches.take(5).mapIndexed { index, match -> "${index + 1}. ${match.name}: ${match.number}" }.joinToString("\n") +
+                    "\nСкажи номер или «первому», «второму»."
             }
             first
         }
