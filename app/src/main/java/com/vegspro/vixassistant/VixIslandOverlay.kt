@@ -201,14 +201,14 @@ object VixIslandOverlay {
         val id = timerId ?: return
         val store = TimerStore(context)
         val timer = store.all().firstOrNull { it.id == id } ?: return
-        if (timer.paused) store.resume(timer.label) else store.pause(timer.label)
+        if (timer.paused) store.resume(id.toString()) else store.pause(id.toString())
         showTimer(context)
     }
 
     private fun stopTimer(context: Context) {
         val id = timerId ?: return
         val timer = TimerStore(context).all().firstOrNull { it.id == id } ?: return
-        TimerStore(context).cancel(timer.label)
+        TimerStore(context).cancel(id.toString())
         showTimer(context)
     }
 
