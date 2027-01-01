@@ -107,7 +107,6 @@ class WakeWordService : Service() {
                         localSpeechEngine?.stopListening()
                         if (phrase.isNotBlank()) {
                             val handled = handleWakePhrase(phrase)
-                            if (!handled) VixIslandOverlay.hide(this@WakeWordService)
                         }
                         if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
                     }
@@ -397,7 +396,6 @@ class WakeWordService : Service() {
         listening = false
         if (phrase.isNotBlank()) {
             val handled = handleWakePhrase(phrase)
-            if (!handled) VixIslandOverlay.hide(this)
         }
         if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
     }
@@ -501,7 +499,7 @@ class WakeWordService : Service() {
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)); VixIslandOverlay.update(this@WakeWordService, "SPEAKING", "Говорю", message) }
+            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)) }
             override fun onDone(utteranceId: String?) {
                 updateNotification("Ответил. Снова слушаю команду…")
                 awaitingFollowUpCommand = true
