@@ -464,6 +464,7 @@ class MainActivity : ComponentActivity() {
         runOnUiThread {
             approvalFuture = future
             pendingApproval = action
+            VixIslandOverlay.update(this, "WAITING", "Жду подтверждения", action.description)
         }
         val approved = runCatching { future.get(90, TimeUnit.SECONDS) }.getOrDefault(false)
         if (!future.isDone) runOnUiThread {
@@ -768,8 +769,10 @@ class MainActivity : ComponentActivity() {
                     responseText = answer
                     statusText = "Готов"
                     if (!isErrorMessage(answer)) speak(answer)
+                    else VixIslandOverlay.update(this@MainActivity, "ERROR", "Не получилось", answer)
                 }
                 taskRunning = false
+                if (!ttsSpeaking && !isErrorMessage(answer)) VixIslandOverlay.update(this@MainActivity, "IDLE", "Готово", answer.take(100))
             }
         }
     }
