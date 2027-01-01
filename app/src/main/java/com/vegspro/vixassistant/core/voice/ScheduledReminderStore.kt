@@ -104,8 +104,7 @@ class ScheduledReminderStore(private val context: Context) {
         if (naturalTimed != null) {
             val phrase = naturalTimed.groupValues[1]
             val parsedTime = RussianDateTimeParser.time(phrase)
-            val hasDate = listOf("сегодня", "завтра", "послезавтра", "понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскрес").any(phrase.lowercase(Locale.ROOT)::contains)
-            if (parsedTime != null && hasDate) {
+            if (parsedTime != null) {
                 val (hour, minute) = parsedTime
                 val target = RussianDateTimeParser.dateCalendar(phrase, hour, minute)?.timeInMillis
                     ?: return "Не смог определить дату напоминания."
