@@ -33,6 +33,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    androidResources { noCompress += "mp4" }
     packaging {
         jniLibs {
             // Soniqo speech SDK and the direct Java KWS API both use the same ORT 1.27 runtime.
