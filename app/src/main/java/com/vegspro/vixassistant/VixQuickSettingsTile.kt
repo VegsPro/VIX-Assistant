@@ -1,34 +1,34 @@
 package com.vegspro.vixassistant
 
-import android.app.PendingIntent
-import android.content.Intent
-import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.vegspro.vixassistant.core.voice.VixVoiceInteractionService
 
-/** Quick Settings shortcut to launch VIX directly in voice mode. */
+/**
+ * Quick Settings entry point for the native Android voice-interaction session.
+ * It deliberately does not launch MainActivity: the system-owned VIX assistant
+ * surface is shown over the current app instead.
+ */
 class VixQuickSettingsTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
             label = "VIX Assistant"
-            contentDescription = "Открыть голосовой ассистент VIX"
-            if (Build.VERSION.SDK_INT >= 29) subtitle = "Голосовой режим"
+            contentDescription = "Вызвать голосовой ассистент VIX"
+            if (android.os.Build.VERSION.SDK_INT >= 29) subtitle = "Открыть ассистента"
             updateTile()
         }
     }
+
     override fun onClick() {
         super.onClick()
-        val launch = Intent(this, MainActivity::class.java).apply {
-            action = MainActivity.ACTION_OPEN_VOICE_FROM_TILE
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            startActivityAndCollapse(PendingIntent.getActivity(this, 701, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(launch)
+        // VoiceInteractionService receives this package-scoped broadcast and
+        // calls showSession(), which displays the native assistant UI in place.
+        VixVoiceInteractionService.show(this, "Слушаю…")
+        qsTile?.apply {
+            state = Tile.STATE_ACTIVE
+            updateTile()
         }
     }
 }
