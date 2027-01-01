@@ -17,6 +17,7 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import com.vegspro.vixassistant.VixIslandOverlay
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
