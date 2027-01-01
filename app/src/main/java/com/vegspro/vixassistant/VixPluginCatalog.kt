@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONObject
 
 data class VixPluginDefinition(
     val id: String,
@@ -50,10 +51,12 @@ data class VixPluginDefinition(
     val description: String,
     val category: String,
     val icon: ImageVector,
-    val path: String
+    val path: String,
+    val ownerRepo: String = "anthropics/skills"
 ) {
-    val downloadUrl: String get() = "https://raw.githubusercontent.com/anthropics/skills/main/$path"
-    val repositoryUrl: String get() = "https://github.com/anthropics/skills/tree/main/${path.substringBeforeLast('/')}"
+    val downloadUrl: String get() = "https://raw.githubusercontent.com/$ownerRepo/main/$path"
+    val repositoryUrl: String get() = "https://github.com/$ownerRepo/tree/main/${path.substringBeforeLast('/')}"
+    val sourceLabel: String get() = ownerRepo
 }
 
 private val VixPluginCatalog = listOf(
@@ -93,7 +96,7 @@ class VixPluginStore(private val context: Context) {
     suspend fun install(plugin: VixPluginDefinition): Long = withContext(Dispatchers.IO) {
         require(plugin.id.matches(Regex("[a-z0-9-]{2,64}"))) { "Некорректный идентификатор плагина." }
         val url = URL(plugin.downloadUrl)
-        require(url.protocol == "https" && url.host == "raw.githubusercontent.com") { "Разрешены только проверенные HTTPS-источники GitHub." }
+        require(url.protocol == "https" && url.host == "raw.githubusercontent.com" && plugin.ownerRepo in setOf("anthropics/skills", "openai/plugins")) { "Разрешены только проверенные HTTPS-источники GitHub." }
         val connection = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 20000
