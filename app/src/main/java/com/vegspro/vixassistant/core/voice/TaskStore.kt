@@ -97,8 +97,8 @@ class TaskStore(private val context: Context) {
         val items = all().filterNot { it.done }.filter { it.dueAt == 0L || it.dueAt in start.timeInMillis until end }
         if (items.isEmpty()) return "На сегодня задач нет."
         return buildString {
-            append("План на сегодня ( ${items.size} ):\\n")
-            items.forEachIndexed { index, task -> append("${index + 1}. ${task.text}\\n") }
+            append("План на сегодня ( ${items.size} ):\n")
+            items.forEachIndexed { index, task -> append("${index + 1}. ${task.text}\n") }
         }.trim()
     }
 
@@ -125,9 +125,9 @@ class TaskStore(private val context: Context) {
         val command = raw.trim()
         val lower = command.lowercase(Locale("ru"))
         if (lower in listOf("покажи дела на сегодня", "что у меня сегодня", "какие дела сегодня", "список дел на сегодня", "покажи задачи на сегодня", "что запланировано на сегодня")) return todayList()
-        val datedAdd = Regex("""^(?:запиши|добавь|создай|поставь)\\s+(?:мне\\s+)?задач[ауи]?\\s+(.+?)\\s+на\\s+(сегодня|завтра|послезавтра)$""", RegexOption.IGNORE_CASE).find(command)
+        val datedAdd = Regex("""^(?:запиши|добавь|создай|поставь)\s+(?:мне\s+)?задач[ауи]?\s+(.+?)\s+на\s+(сегодня|завтра|послезавтра)$""", RegexOption.IGNORE_CASE).find(command)
         if (datedAdd != null) {
-            val due = Calendar.getInstance().apply {
+            val due = java.util.Calendar.getInstance().apply {
                 when (datedAdd.groupValues[2].lowercase(Locale.ROOT)) {
                     "завтра" -> add(Calendar.DAY_OF_YEAR, 1)
                     "послезавтра" -> add(Calendar.DAY_OF_YEAR, 2)
