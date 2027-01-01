@@ -950,12 +950,12 @@ fun AssistantHome(
                     }
                 }
                 "settings" -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 14.dp).verticalScroll(rememberScrollState()).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 260f))) {
                         // Settings details switch immediately. AnimatedContent kept both
                         // long text layouts alive during transitions and caused visible overlap.
                         androidx.compose.animation.AnimatedContent(
                             targetState = settingsPage,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
+                            modifier = Modifier.fillMaxWidth(),
                             transitionSpec = {
                                 (androidx.compose.animation.slideInHorizontally(initialOffsetX = { width -> if (settingsDirection > 0) width / 7 else -width / 7 }, animationSpec = tween(240)) + androidx.compose.animation.fadeIn(tween(220))) togetherWith
                                     (androidx.compose.animation.slideOutHorizontally(targetOffsetX = { width -> if (settingsDirection > 0) -width / 10 else width / 10 }, animationSpec = tween(190)) + androidx.compose.animation.fadeOut(tween(180)))
@@ -968,10 +968,11 @@ fun AssistantHome(
                             val settingsEntries = listOf(
                                 Triple("Глобальные", Icons.Default.Tune, "Внешний вид, уведомления, приватность и данные"),
                                 Triple("Ассистент", Icons.Default.SmartToy, "Голос, имя, память, модели и автономность"),
-                                Triple("О приложении", Icons.Default.Info, "Версия, сведения, разрешения и лицензии")
+                                Triple("О приложении", Icons.Default.Info, "Версия, сведения, разрешения и лицензии"),
+                                Triple("Плагины", Icons.Default.Extension, "Установленные навыки и каталог расширений ИИ")
                             )
                             settingsEntries.forEach { (label, icon, description) ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(if (label == "Ассистент") "Настройки ассистента" else label) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(when (label) { "Ассистент" -> "Настройки ассистента"; "Плагины" -> "Каталог плагинов"; else -> label }) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -1538,12 +1539,6 @@ fun AssistantHome(
                                 AboutLinkCard("Telegram", "Канал MSTRBLOCK", R.drawable.ic_brand_telegram, Color(0xFF2AABEE), "https://t.me/mstrblock") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                                 AboutLinkCard("YouTube", "Видео и обновления MSTRBLOCK", R.drawable.ic_brand_youtube, Color(0xFFFF4545), "https://youtube.com/@mstrblock?si=dqMZs2GA0CvYuC8G") { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                                 Spacer(Modifier.height(12.dp))
-                                SettingsNavigationCard(
-                                    label = "Каталог плагинов",
-                                    description = "Установка навыков и расширений для ИИ",
-                                    icon = Icons.Default.Extension,
-                                    onClick = { openSettingsPage("Каталог плагинов") }
-                                )
                             }
                             "Каталог плагинов" -> {
                                 VixPluginCatalogScreen()
