@@ -44,7 +44,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-private data class VixPluginDefinition(
+data class VixPluginDefinition(
     val id: String,
     val name: String,
     val description: String,
@@ -90,7 +90,7 @@ class VixPluginStore(private val context: Context) {
     fun sizeLabel(id: String): String = formatPluginSize(installedSize(id))
     fun instruction(id: String): String = runCatching { File(File(root, id), "SKILL.md").readText(Charsets.UTF_8) }.getOrDefault("")
 
-    private suspend fun install(plugin: VixPluginDefinition): Long = withContext(Dispatchers.IO) {
+    suspend fun install(plugin: VixPluginDefinition): Long = withContext(Dispatchers.IO) {
         require(plugin.id.matches(Regex("[a-z0-9-]{2,64}"))) { "Некорректный идентификатор плагина." }
         val url = URL(plugin.downloadUrl)
         require(url.protocol == "https" && url.host == "raw.githubusercontent.com") { "Разрешены только проверенные HTTPS-источники GitHub." }
