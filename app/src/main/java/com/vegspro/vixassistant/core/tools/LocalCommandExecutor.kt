@@ -21,6 +21,7 @@ import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
 import com.vegspro.vixassistant.core.voice.ScheduledReminderStore
 import com.vegspro.vixassistant.core.voice.RussianDateTimeParser
+import com.vegspro.vixassistant.core.voice.TimerStore
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -56,7 +57,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("включи звук") || command.contains("восстанови звук") -> changeVolume(AudioManager.ADJUST_UNMUTE)
             command.matches(Regex("""громкость(?: на)?\s*\d{1,3}%?""")) -> setVolume(command)
             command.contains("будильник") || command.startsWith("разбуди меня в ") -> setAlarm(originalCommand)
-            command.contains("поставь таймер") || command.contains("таймер на") -> setTimer(command)
+            command.contains("поставь таймер") || command.contains("таймер на") || command.startsWith("засеки ") || command.startsWith("отсчитай ") -> setTimer(command)
             command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
             command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(originalCommand)
@@ -200,13 +201,10 @@ class LocalCommandExecutor(private val context: Context) {
         }
         if (seconds !in 1L..86400L) return "Таймер поддерживает длительность от 1 секунды до 24 часов."
         return try {
-            context.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
-                .putExtra(AlarmClock.EXTRA_LENGTH, seconds.toInt())
-                .putExtra(AlarmClock.EXTRA_MESSAGE, "Таймер от VIX")
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открываю системный таймер на $seconds сек."
-        } catch (e: Exception) { "Не удалось открыть системный таймер." }
+            TimerStore(context).add(seconds * 1000L, "Таймер VIX")
+        } catch (e: Exception) {
+            "Не удалось запустить таймер: ${e.message ?: "ошибка Android"}"
+        }
     }
 
     private fun openNavigation(command: String): String {
