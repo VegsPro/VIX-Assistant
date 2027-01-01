@@ -27,6 +27,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Deterministic Android actions processed on-device. No internet permission or cloud model. */
 class LocalCommandExecutor(private val context: Context) {
@@ -283,59 +285,106 @@ class LocalCommandExecutor(private val context: Context) {
                 val name = cursor.getString(nameIndex).orEmpty()
                 val number = cursor.getString(numberIndex).orEmpty()
                 val candidate = normalizeContactName(name)
+                val tokens = name.lowercase(Locale.ROOT).replace('ё', 'е')
+                    .split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+                    .filter { it.isNotBlank() }
+                    .map(::normalizeContactName)
                 val distance = levenshtein(wanted, candidate)
                 val score = when {
                     candidate == wanted -> 1.0
-                    candidate.startsWith(wanted) || candidate.contains(wanted) -> 0.94
-                    wanted.startsWith(candidate) || wanted.contains(candidate) -> 0.88
-                    else -> 1.0 - distance.toDouble() / maxOf(wanted.length, candidate.length, 1)
+                    tokens.any { it == wanted } -> 0.98
+                    candidate.startsWith(wanted) -> 0.91
+                    tokens.any { it.startsWith(wanted) } -> 0.88
+                    wanted.length >= 5 && 1.0 - distance.toDouble() / maxOf(wanted.length, candidate.length, 1) >= 0.80 ->
+                        1.0 - distance.toDouble() / maxOf(wanted.length, candidate.length, 1)
+                    else -> 0.0
                 }
-                if (score >= 0.55) rows += ContactMatch(name, number, score)
+                if (score >= 0.80) rows += ContactMatch(name, number, score)
             }
         }
-        return rows.sortedByDescending { it.score }.distinctBy { it.name.lowercase(Locale.ROOT) to it.number }.take(8)
+        return rows.sortedByDescending { it.score }
+            .distinctBy { it.name.lowercase(Locale.ROOT) to it.number }
+            .take(8)
     }
+
+    private fun savePendingContactChoices(matches: List<ContactMatch>) {
+        val json = JSONArray()
+        matches.take(5).forEach { match ->
+            json.put(JSONObject().put("name", match.name).put("number", match.number).put("score", match.score))
+        }
+        preferences.edit().putString("pending_contact_choices", json.toString()).apply()
+    }
+
+    private fun selectedPendingContact(query: String): ContactMatch? {
+        val ordinal = when (normalizeContactName(query)) {
+            "первый", "первому", "первого", "первая", "первой", "первую", "номеродин", "1", "первыйконтакт" -> 0
+            "второй", "второму", "второго", "вторая", "вторую", "номердва", "2" -> 1
+            "третий", "третьему", "третьего", "третья", "третью", "номер три", "3" -> 2
+            "четвертый", "четвертому", "четвертого", "четвертая", "четвертую", "4" -> 3
+            "пятый", "пятому", "пятого", "пятая", "пятую", "5" -> 4
+            else -> return null
+        }
+        val choices = runCatching { JSONArray(preferences.getString("pending_contact_choices", "[]")) }.getOrNull()
+            ?: return null
+        if (ordinal !in 0 until choices.length()) return null
+        val item = choices.optJSONObject(ordinal) ?: return null
+        return ContactMatch(item.optString("name"), item.optString("number"), item.optDouble("score", 1.0))
+    }
+
+    private fun dialResolvedContact(contact: ContactMatch): String = try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.number.replace(Regex("""[^+0-9*#]"""), "")}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        preferences.edit().remove("pending_contact_choices").apply()
+        "Открыл номер ${contact.number} для контакта ${contact.name}."
+    } catch (e: Exception) { "Не удалось открыть приложение телефона." }
 
     private fun findContacts(query: String): String {
         if (query.isBlank()) return "Не удалось определить имя контакта."
         if (!hasContactsPermission()) return "Требуется разрешение: contacts"
         val matches = findContactMatches(query)
         if (matches.isEmpty()) return "Не нашёл контакт «$query»."
+        savePendingContactChoices(matches)
         return matches.joinToString("\\n") { "${it.name}: ${it.number}" }
     }
 
     private fun callContact(query: String): String {
         if (query.isBlank()) return "Не удалось определить, кому позвонить."
         if (!hasContactsPermission()) return "Требуется разрешение: contacts"
+        selectedPendingContact(query)?.let { return dialResolvedContact(it) }
         val matches = findContactMatches(query)
         if (matches.isEmpty()) return "Не нашёл контакт «$query»."
         val first = matches.first()
         val second = matches.getOrNull(1)
-        if (first.score < 0.82 || (second != null && first.score - second.score < 0.12)) {
-            return "Нашёл несколько подходящих контактов:\\n" + matches.take(5).joinToString("\\n") { "${it.name}: ${it.number}" } + "\\nУточни, кому именно позвонить."
+        if (first.score < 0.90 || (second != null && first.score - second.score < 0.08)) {
+            savePendingContactChoices(matches)
+            return "Нашёл несколько точных совпадений:\\n" +
+                matches.take(5).mapIndexed { index, match -> "${index + 1}. ${match.name}: ${match.number}" }.joinToString("\\n") +
+                "\\nСкажи номер или «первому», «второму»."
         }
-        return try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${first.number.replace(Regex("""[^+0-9*#]"""), "")}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открыл номер ${first.number} для контакта ${first.name}."
-        } catch (e: Exception) { "Не удалось открыть приложение телефона." }
+        return dialResolvedContact(first)
     }
 
     private fun prepareSms(recipient: String, body: String): String {
         if (recipient.isBlank() || body.isBlank()) return "Не хватает получателя или текста сообщения."
         val number = recipient.replace(Regex("""[^+0-9]"""), "")
-        val resolved = if (number.count { it.isDigit() } >= 3) ContactMatch(recipient, number, 1.0) else {
+        val selected = selectedPendingContact(recipient)
+        val resolved = selected ?: if (number.count { it.isDigit() } >= 3) ContactMatch(recipient, number, 1.0) else {
             if (!hasContactsPermission()) return "Требуется разрешение: contacts"
             val matches = findContactMatches(recipient)
             if (matches.isEmpty()) return "Не нашёл контакт «$recipient»."
             val first = matches.first(); val second = matches.getOrNull(1)
-            if (first.score < 0.82 || (second != null && first.score - second.score < 0.12)) {
-                return "Нашёл несколько контактов:\\n" + matches.take(5).joinToString("\\n") { "${it.name}: ${it.number}" } + "\\nУточни получателя сообщения."
+            if (first.score < 0.90 || (second != null && first.score - second.score < 0.08)) {
+                savePendingContactChoices(matches)
+                return "Нашёл несколько точных совпадений:\\n" +
+                    matches.take(5).mapIndexed { index, match -> "${index + 1}. ${match.name}: ${match.number}" }.joinToString("\\n") +
+                    "\\nСкажи номер или «первому», «второму»."
             }
             first
         }
         return try {
             context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${resolved.number.replace(Regex("""[^+0-9]"""), "")}"))
                 .putExtra("sms_body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            preferences.edit().remove("pending_contact_choices").apply()
             "Открыл сообщение для ${resolved.name} с готовым текстом. Нажми «Отправить» в приложении сообщений."
         } catch (e: Exception) { "Не удалось открыть приложение сообщений." }
     }
