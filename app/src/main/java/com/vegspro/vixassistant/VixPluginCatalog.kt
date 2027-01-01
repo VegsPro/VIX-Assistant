@@ -238,59 +238,55 @@ fun VixPluginCatalogScreen() {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Плагины VIX", color = Color(0xFFF2F6FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Навыки, которые расширяют возможности ИИ", color = Color(0xFF91A6C5), fontSize = 11.sp)
+                Text("Плагины", color = Color(0xFFF2F6FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Управление установленными навыками и поиск новых", color = Color(0xFF91A6C5), fontSize = 11.sp)
             }
             Surface(color = Color(0xFF102746), shape = CircleShape) {
-                Text("${installed.size} установлено", color = Color(0xFF78B8FF), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                Text("${installed.size}", color = Color(0xFF78B8FF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
             }
         }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF111F35), Color(0xFF0A111E))))
-                .border(1.dp, Color(0xFF28466D), RoundedCornerShape(22.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("УСТАНОВЛЕННЫЕ", color = Color(0xFF83B9F5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Spacer(Modifier.weight(1f))
-                Text("Нажми для настроек", color = Color(0xFF7389A8), fontSize = 9.sp)
-            }
-            if (installed.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF18283F)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Extension, null, tint = Color(0xFF76B8FF))
-                    }
-                    Column {
-                        Text("Здесь пока пусто", color = Color(0xFFE7F0FF), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("Скачай первый навык из каталога ниже.", color = Color(0xFF8194AE), fontSize = 10.sp)
-                    }
+
+        Text("УСТАНОВЛЕННЫЕ", color = Color(0xFF83B9F5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        if (installed.isEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                    .background(Color(0xFF101A29)).border(1.dp, Color(0xFF20344D), RoundedCornerShape(17.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF18283F)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Extension, null, tint = Color(0xFF76B8FF))
                 }
-            } else {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    installed.sorted().forEach { id ->
-                        val plugin = catalog.firstOrNull { it.id == id } ?: return@forEach
-                        Column(
-                            Modifier.width(72.dp).clip(RoundedCornerShape(15.dp))
-                                .background(Color(0xFF172A43)).clickable { selected = plugin }
-                                .padding(vertical = 9.dp, horizontal = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF24466E)), contentAlignment = Alignment.Center) {
-                                Icon(plugin.icon, null, tint = Color(0xFF8DC6FF), modifier = Modifier.size(21.dp))
-                            }
-                            Spacer(Modifier.height(5.dp))
-                            Text(plugin.name, color = Color(0xFFDCEBFF), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (store.isEnabled(id)) "Активен" else "Выключен", color = if (store.isEnabled(id)) Color(0xFF69C7A0) else Color(0xFF8391A5), fontSize = 8.sp)
-                        }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Пока ничего не установлено", color = Color(0xFFE7F0FF), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Найди нужный навык через поиск ниже.", color = Color(0xFF8194AE), fontSize = 10.sp)
+                }
+            }
+        } else {
+            installed.sorted().forEach { id ->
+                val plugin = catalog.firstOrNull { it.id == id } ?: return@forEach
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF101A29)).border(1.dp, Color(0xFF20344D), RoundedCornerShape(16.dp))
+                        .clickable { selected = plugin }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1A3555)), contentAlignment = Alignment.Center) {
+                        Icon(plugin.icon, null, tint = Color(0xFF9BCBFF), modifier = Modifier.size(22.dp))
                     }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(plugin.name, color = Color(0xFFEAF2FF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${store.sizeLabel(id)} • ${if (store.isEnabled(id)) "Активен" else "Выключен"}", color = if (store.isEnabled(id)) Color(0xFF72CBA7) else Color(0xFF8797AC), fontSize = 10.sp)
+                    }
+                    Icon(Icons.Default.Settings, "Настройки плагина", tint = Color(0xFF83B9F5), modifier = Modifier.size(19.dp))
                 }
             }
         }
+
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = search, onValueChange = { search = it }, modifier = Modifier.weight(1f),
-                placeholder = { Text("Найти плагин", fontSize = 13.sp) },
+                placeholder = { Text("Поиск плагинов", fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true,
                 shape = RoundedCornerShape(16.dp)
             )
@@ -321,42 +317,44 @@ fun VixPluginCatalogScreen() {
                 }
             }
         }
-        Text(
-            text = "${filtered.size} плагинов  •  $sortMode${if (category != "Все") "  •  $category" else ""}",
-            color = Color(0xFF8196B2), fontSize = 10.sp
-        )
-        Text("КАТАЛОГ • ${filtered.size} НАВЫКОВ", color = Color(0xFF83B9F5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        if (filtered.size > 80) Text("Показаны первые 80 результатов. Уточни поиск, чтобы найти остальные " + (filtered.size - 80) + ".", color = Color(0xFF8194AE), fontSize = 10.sp)
-        filtered.take(80).forEachIndexed { index, plugin ->
-            val isInstalled = plugin.id in installed
-            AnimatedVisibility(visible = true, enter = fadeIn(tweenSafe(180 + index * 18)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tweenOffsetSafe(220))) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                        .background(Color(0xFF101A29))
-                        .border(1.dp, Color(0xFF20344D), RoundedCornerShape(17.dp))
-                        .clickable { selected = plugin }.padding(12.dp).animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xFF234A78), Color(0xFF142A45)))), contentAlignment = Alignment.Center) {
-                            Icon(plugin.icon, null, tint = Color(0xFFB4D8FF), modifier = Modifier.size(27.dp))
-                        }
-                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                            Text(plugin.name, color = Color(0xFFF1F6FF), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (isInstalled) store.sizeLabel(plugin.id) else plugin.remoteSizeBytes?.let { formatPluginSize(it) } ?: "Размер неизвестен", color = Color(0xFF7F91AA), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Surface(color = Color(0xFF172B45), shape = RoundedCornerShape(10.dp)) {
-                            Text(plugin.category, color = Color(0xFF8CC4FF), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
-                        }
-                    }
-                    Text(plugin.description, color = Color(0xFFB4C0D1), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("GitHub • " + plugin.sourceLabel, color = Color(0xFF7287A2), fontSize = 9.sp, modifier = Modifier.weight(1f))
-                        if (isInstalled) {
-                            OutlinedButton(onClick = { selected = plugin }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp), modifier = Modifier.height(34.dp)) {
-                                Icon(Icons.Default.Settings, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)); Text("Настроить", fontSize = 10.sp)
+
+        if (search.isBlank()) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D1726)).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Search, null, tint = Color(0xFF7FAFE3), modifier = Modifier.size(18.dp))
+                Text("Введи название или тему, чтобы найти навык в каталоге.", color = Color(0xFF8295AF), fontSize = 11.sp, modifier = Modifier.padding(start = 9.dp))
+            }
+        } else {
+            Text(
+                text = if (loadingCatalog) "Поиск по каталогу…" else "${filtered.size} результатов",
+                color = Color(0xFF8196B2), fontSize = 10.sp
+            )
+            filtered.take(80).forEachIndexed { index, plugin ->
+                val isInstalled = plugin.id in installed
+                AnimatedVisibility(visible = true, enter = fadeIn(tweenSafe(180 + index * 18)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tweenOffsetSafe(220))) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF101A29)).border(1.dp, Color(0xFF20344D), RoundedCornerShape(16.dp))
+                            .clickable { selected = plugin }.padding(12.dp).animateContentSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFF234A78), Color(0xFF142A45)))), contentAlignment = Alignment.Center) {
+                                Icon(plugin.icon, null, tint = Color(0xFFB4D8FF), modifier = Modifier.size(25.dp))
                             }
-                        } else {
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(plugin.name, color = Color(0xFFF1F6FF), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(plugin.remoteSizeBytes?.let { formatPluginSize(it) } ?: "Размер появится после скачивания", color = Color(0xFF7F91AA), fontSize = 10.sp)
+                            }
+                            if (isInstalled) Icon(Icons.Default.Check, "Установлен", tint = Color(0xFF70D0A7))
+                            else Surface(color = Color(0xFF173B63), shape = RoundedCornerShape(9.dp)) {
+                                Text("Скачать", color = Color(0xFF9CCBFF), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                            }
+                        }
+                        Text(plugin.description, color = Color(0xFFB4C0D1), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (!isInstalled) {
                             Button(
                                 onClick = {
                                     if (busyId != null) return@Button
@@ -384,11 +382,12 @@ fun VixPluginCatalogScreen() {
                     }
                 }
             }
+            if (filtered.isEmpty() && !loadingCatalog) Text("Ничего не найдено. Попробуй другое название.", color = Color(0xFF9AAAC0), fontSize = 12.sp)
         }
         if (status.isNotBlank()) {
             Text(status, color = if (status.startsWith("Установлен")) Color(0xFF70D0A7) else Color(0xFFFF9B9B), fontSize = 11.sp)
         }
-        Text("Каталог OpenAI Plugins и Anthropic Skills • Файлы Markdown проверяются перед установкой. Исполняемый код из репозиториев не запускается.", color = Color(0xFF72839A), fontSize = 9.sp, lineHeight = 13.sp)
+        Text("Agent Skills • Markdown-инструкции из проверенных GitHub-репозиториев. Исполняемый код не запускается.", color = Color(0xFF72839A), fontSize = 9.sp, lineHeight = 13.sp)
     }
 
     selected?.let { plugin ->
