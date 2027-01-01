@@ -182,6 +182,7 @@ class WakeWordService : Service() {
         if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         partialWakeHandled = false
         listening = true
+        VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Ожидаю фразу пробуждения")
         val settings = WakeListenerSettings(this)
         if (settings.silenced) awaitingFollowUpCommand = false
         if (!awaitingFollowUpCommand && settings.wakeMode == WakeListenerSettings.MODE_FAST && settings.preferKeywordModel) {
@@ -463,6 +464,7 @@ class WakeWordService : Service() {
             awaitingFollowUpCommand = false
             return false
         }
+        VixIslandOverlay.update(this, "THINKING", "Слышу тебя", phrase)
         val command = WakePhraseParser.extractCommand(phrase, configuredName)
         if (command.isNullOrBlank()) {
             awaitingFollowUpCommand = true
@@ -496,6 +498,7 @@ class WakeWordService : Service() {
         if (WakeListenerSettings(this).silenced) return
         awaitingFollowUpCommand = true
         followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+        VixIslandOverlay.update(this, "SPEAKING", "Говорю", message)
         stopCurrentListening()
         if (!ttsReady || textToSpeech == null || stopped) {
             awaitingFollowUpCommand = true
@@ -504,9 +507,10 @@ class WakeWordService : Service() {
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)) }
+            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)); VixIslandOverlay.update(this@WakeWordService, "SPEAKING", "Говорю", message) }
             override fun onDone(utteranceId: String?) {
                 updateNotification("Ответил. Снова слушаю команду…")
+                VixIslandOverlay.update(this@WakeWordService, "LISTENING", "Слушаю", "Можешь продолжать разговор")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 450)
