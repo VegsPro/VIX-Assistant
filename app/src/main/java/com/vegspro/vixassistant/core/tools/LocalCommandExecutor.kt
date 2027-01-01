@@ -288,17 +288,16 @@ class LocalCommandExecutor(private val context: Context) {
             else -> command.substringAfter("запиши в календарь ")
         }.trim().trimEnd('.', '!', '?').take(180)
         if (rawTitle.isBlank()) return "Назови событие, которое нужно добавить в календарь."
-        val timeMatch = Regex("""(?:(сегодня|завтра)\s+)?в\s+(\d{1,2}):(\d{2})""", RegexOption.IGNORE_CASE).find(rawTitle)
-        val title = if (timeMatch == null) rawTitle else rawTitle.replace(timeMatch.value, "").trim().trimEnd(',', '-', ' ')
-        val beginAt = timeMatch?.let { match ->
-            val hour = match.groupValues[2].toIntOrNull() ?: return "Не распознал час события."
-            val minute = match.groupValues[3].toIntOrNull() ?: return "Не распознал минуты события."
-            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время события в формате часы:минуты."
-            Calendar.getInstance().apply {
-                if (match.groupValues[1].equals("завтра", true)) add(Calendar.DAY_OF_YEAR, 1)
-                set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                if (match.groupValues[1].isBlank() && timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
-            }.timeInMillis
+        val parsedTime = RussianDateTimeParser.time(rawTitle)
+        val timePhrase = Regex("""(?i)(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)?\\s*(?:в|на)\\s+(?:\\d{1,2}[:.]\\d{2}|[а-я]+(?:\\s+(?:час(?:а|ов)?\\s*)?[а-я]+)?(?:\\s+минут(?:у|ы)?)?)""")
+            .find(rawTitle)
+        val title = rawTitle.replace(timePhrase?.value.orEmpty(), "")
+            .replace(Regex("""(?i)\\b(?:сегодня|завтра|послезавтра)\\b"""), "")
+            .trim().trim(',', '-', ' ')
+        val beginAt = parsedTime?.let { (hour, minute) ->
+            if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время события."
+            RussianDateTimeParser.dateCalendar(rawTitle, hour, minute)?.timeInMillis
+                ?: return "Не смог определить дату события."
         }
         if (title.isBlank()) return "Добавь название события."
         return try {
@@ -313,7 +312,8 @@ class LocalCommandExecutor(private val context: Context) {
                 }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
-            "Открыл форму календаря для события «$title». Проверь дату и время и подтверди сохранение."
+            "Открыл форму календаря для события «$title»" +
+                if (beginAt != null) ". Проверь дату и время и подтверди сохранение." else ". Укажи дату и время и подтверди сохранение."
         } catch (e: Exception) { "Не удалось открыть приложение календаря." }
     }
 
