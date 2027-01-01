@@ -49,7 +49,13 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
         val jsonText = raw.substringAfter("```" + "json", raw).substringBefore("```").trim()
         val json = runCatching { JSONObject(jsonText) }.getOrNull()
             ?: return TaskPlan(emptyList(), assistantReply = raw.trim().takeIf { it.isNotBlank() } ?: "Я получил ответ, но не смог его разобрать. Повтори запрос.")
-        val reply = json.optString("reply").takeIf { it.isNotBlank() }
+        val reply = json.optString("reply").takeIf { it.isNotBlank() }?.let { outer ->
+            // Some models accidentally wrap the JSON protocol inside the reply string.
+            // Unwrap one nested protocol object so raw {"reply":...,"actions":[]} is never shown.
+            val nestedText = outer.trim().removePrefix("```json").removeSuffix("```").trim()
+            val nested = if (nestedText.startsWith("{")) runCatching { JSONObject(nestedText) }.getOrNull() else null
+            nested?.optString("reply")?.takeIf { it.isNotBlank() } ?: outer
+        }
         val actions = json.optJSONArray("actions") ?: return TaskPlan(emptyList(), assistantReply = reply ?: raw.trim())
         val planned = mutableListOf<PlannedAction>()
         val unavailable = mutableListOf<String>()
