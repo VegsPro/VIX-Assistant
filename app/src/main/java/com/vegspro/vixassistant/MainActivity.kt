@@ -521,6 +521,7 @@ class MainActivity : ComponentActivity() {
         wakeSettings.silenced = false
         textInteractionActive = false
         recognitionRequested = true
+        VixIslandOverlay.update(this, "LISTENING", "Слушаю", "Говори, я тебя слушаю")
         ttsSpeaking = false
         interruptRecognizerActive = false
         textToSpeech?.stop()
@@ -646,6 +647,21 @@ class MainActivity : ComponentActivity() {
             .onFailure { statusText = "Нет приложения для открытия этого типа файла" }
     }
 
+    private fun requestIslandPermissionIfNeeded() {
+        if (VixIslandOverlay.canShow(this)) return
+        val prefs = getSharedPreferences("vix_island", MODE_PRIVATE)
+        if (prefs.getBoolean("permission_prompt_shown", false)) return
+        prefs.edit().putBoolean("permission_prompt_shown", true).apply()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Включить островок VIX?")
+            .setMessage("Островок будет показывать таймеры и состояние разговора поверх других приложений. Он не перехватывает нажатия и не меняет размер окон.")
+            .setPositiveButton("Включить") { _, _ ->
+                runCatching { startActivity(VixIslandOverlay.permissionIntent(this)) }
+            }
+            .setNegativeButton("Позже", null)
+            .show()
+    }
+
     private fun processCommand(utterance: String) {
         val command = WakePhraseParser.extractCommand(utterance, wakeSettings.wakePhrase)
             ?: utterance.trim().takeIf { it.isNotBlank() }
@@ -663,6 +679,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (wakeSettings.silenced) return
+        requestIslandPermissionIfNeeded()
         VixIslandOverlay.update(this, "THINKING", "Думаю", utterance)
         if (command == null) {
             responseText = "Я слушаю. Скажи, что нужно сделать."
@@ -675,6 +692,7 @@ class MainActivity : ComponentActivity() {
 
     private fun processTypedCommand(command: String) {
         wakeSettings.silenced = false
+        requestIslandPermissionIfNeeded()
         VixIslandOverlay.update(this, "THINKING", "Думаю", command)
         // Text requests must not inherit the voice-chat auto-listen loop.
         textInteractionActive = true
@@ -718,6 +736,7 @@ class MainActivity : ComponentActivity() {
         playVoiceCue(R.raw.vix_thinking)
         agentLog = emptyList()
         taskRunning = true
+        VixIslandOverlay.update(this, "WORKING", "Выполняю", command)
         val requestIsVoice = !textInteractionActive
         val requestUsesAgent = agentMode
         taskExecutor.execute {
@@ -892,6 +911,7 @@ class MainActivity : ComponentActivity() {
         val eleven = elevenLabsSettingsStore.load()
         if (voiceSettings.spokenResponses && eleven.enabled && eleven.apiKey.isNotBlank() && eleven.voiceId.isNotBlank()) {
             ttsSpeaking = true
+            VixIslandOverlay.update(this, "SPEAKING", "Говорю", message)
             statusText = "Готовлю голос ElevenLabs..."
             speechExecutor.execute {
                 val audio = runCatching { elevenLabsClient.synthesize(this, message, eleven) }
@@ -920,6 +940,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speakWithSystemTts(message: String) {
+        if (voiceSettings.spokenResponses) VixIslandOverlay.update(this, "SPEAKING", "Говорю", message)
         if (voiceSettings.spokenResponses && !ttsReady) {
             if (!ttsInitializationComplete) {
                 pendingSpeech = message
