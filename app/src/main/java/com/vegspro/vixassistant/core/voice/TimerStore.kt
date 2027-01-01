@@ -115,6 +115,7 @@ class TimerStore(private val context: Context) {
             .build()
         manager.notify(timer.id.toInt(), notification)
         save(all().filterNot { it.id == id })
+        com.vegspro.vixassistant.VixIslandOverlay.showTimer(context)
     }
 
     private fun find(query: String?): Timer? {
