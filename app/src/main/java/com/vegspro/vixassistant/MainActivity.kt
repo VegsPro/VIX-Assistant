@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -168,7 +169,7 @@ class MainActivity : ComponentActivity() {
         continuousConversation = voiceSettings.continuousConversation
         conversationMemory = ConversationMemory(this)
         notificationHistoryStore = NotificationHistoryStore(this)
-        engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..."; VixIslandOverlay.update(this, "THINKING", "Думаю", partial) } }) { event ->
+        engine = AssistantEngine(this, executor, conversationMemory, modelConfigStore, autonomySettingsStore, workspaceManager, TermuxTool(this), notificationHistoryStore, assistantPreferencesStore, ActionApproval(::requestActionApproval), onModelReply = { partial -> runOnUiThread { responseText = partial; statusText = "Модель отвечает..." } }) { event ->
             runOnUiThread {
                 if (event.state == AgentEvent.State.SUCCEEDED && event.detail?.startsWith("Сохранено:") == true) {
                     agentFilePath = event.detail.substringAfter("Сохранено:").trim().takeIf { it.isNotBlank() }
@@ -662,7 +663,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (wakeSettings.silenced) return
-        requestIslandPermissionIfNeeded()
         if (command == null) {
             responseText = "Я слушаю. Скажи, что нужно сделать."
             statusText = "Готов"
@@ -674,7 +674,6 @@ class MainActivity : ComponentActivity() {
 
     private fun processTypedCommand(command: String) {
         wakeSettings.silenced = false
-        requestIslandPermissionIfNeeded()
         // Text requests must not inherit the voice-chat auto-listen loop.
         textInteractionActive = true
         recognitionRequested = false
@@ -748,10 +747,8 @@ class MainActivity : ComponentActivity() {
                     responseText = answer
                     statusText = "Готов"
                     if (!isErrorMessage(answer)) speak(answer)
-                    else VixIslandOverlay.update(this@MainActivity, "ERROR", "Не получилось", answer)
                 }
                 taskRunning = false
-                if (!ttsSpeaking && !isErrorMessage(answer)) VixIslandOverlay.update(this@MainActivity, "IDLE", "Готово", answer.take(100))
             }
         }
     }
@@ -921,7 +918,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speakWithSystemTts(message: String) {
-        if (voiceSettings.spokenResponses) VixIslandOverlay.update(this, "SPEAKING", "Говорю", message)
         if (voiceSettings.spokenResponses && !ttsReady) {
             if (!ttsInitializationComplete) {
                 pendingSpeech = message
@@ -937,7 +933,7 @@ class MainActivity : ComponentActivity() {
         if (voiceSettings.spokenResponses && ttsReady && textToSpeech != null) {
             ttsSpeaking = true
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { runOnUiThread { VixAudioVisualState.reset(); statusText = "Говорю..."; VixIslandOverlay.update(this@MainActivity, "SPEAKING", "Говорю", responseText); startInterruptionMonitor() } }
+                override fun onStart(utteranceId: String?) { runOnUiThread { VixAudioVisualState.reset(); statusText = "Говорю..."; startInterruptionMonitor() } }
                 override fun onAudioAvailable(utteranceId: String?, audio: ByteArray?) {
                     if (audio != null) runOnUiThread { VixAudioVisualState.updatePcm16(audio) }
                 }
