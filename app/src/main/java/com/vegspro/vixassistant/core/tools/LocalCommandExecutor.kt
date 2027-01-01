@@ -51,7 +51,7 @@ class LocalCommandExecutor(private val context: Context) {
                 "timer_pause" -> return TimerStore(context).pause(payload.optString("label").takeIf { it.isNotBlank() })
                 "timer_resume" -> return TimerStore(context).resume(payload.optString("label").takeIf { it.isNotBlank() })
                 "timer_cancel" -> return TimerStore(context).cancel(payload.optString("label").takeIf { it.isNotBlank() })
-                "timer_list" -> return TimerStore(context).all().joinToString("\\n") { timer ->
+                "timer_list" -> return TimerStore(context).all().joinToString("\n") { timer ->
                     val left = if (timer.paused) timer.remainingMs else (timer.deadline - System.currentTimeMillis()).coerceAtLeast(0L)
                     "${timer.label}: ${formatTimerDuration(left)}${if (timer.paused) " (пауза)" else ""}"
                 }.ifBlank { "Активных таймеров нет." }
