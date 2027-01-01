@@ -120,6 +120,14 @@ class RuleBasedPlanner {
         // identify the target (app, system page, chat/contact, file, URL, etc.) and plan
         // any follow-up screen interaction instead of forwarding the raw phrase locally.
         if (openVerb) return TaskPlan(emptyList(), requiresModelReasoning = true)
+        // Natural-language scheduling requests must be interpreted by the model first.
+        // The offline keyword router cannot reliably resolve relative dates, spoken
+        // number words, or conversational context and previously returned rigid prompts.
+        val needsSchedulingReasoning = listOf("будильник", "разбуди меня", "напомин", "таймер", "календар", "событи").any(normalized::contains) &&
+            (listOf("сегодня", "завтра", "послезавтра", "понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскрес", "через", "утра", "вечера").any(normalized::contains) ||
+                Regex("""\\b(?:один|одна|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|тринадцать|четырнадцать|пятнадцать|шестнадцать|семнадцать|восемнадцать|девятнадцать|двадцать)\\b""").containsMatchIn(normalized))
+        if (needsSchedulingReasoning) return TaskPlan(emptyList(), requiresModelReasoning = true)
+
         val supportedLocal = listOf(
             "фонар", "вспышк", "громче", "тише", "громкость", "включи звук", "восстанови звук", "таймер", "будильник", "разбуди меня в", "секундомер", "который час",
             "сколько времени", "сегодняшн", "какое сегодня", "какая сегодня",
