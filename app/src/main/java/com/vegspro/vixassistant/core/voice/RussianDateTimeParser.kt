@@ -21,14 +21,22 @@ object RussianDateTimeParser {
             val m = it.groupValues[2].toIntOrNull() ?: return@let
             if (h in 0..23 && m in 0..59) return h to m
         }
-        val words = Regex("""(?:в|на|к)\s+([а-я]+)(?:\s+(?:час(?:а|ов)?\s*)?([а-я]+(?:[ -][а-я]+)?)(?:\s+минут(?:у|ы)?)?)?""")
-            .findAll(value).toList().lastOrNull()
-        if (words != null) {
-            val h = number(words.groupValues[1]) ?: return null
-            val mToken = words.groupValues[2]
-            val m = if (mToken.isBlank()) 0 else number(mToken) ?: return null
-            if (h in 0..23 && m in 0..59) return h to m
+
+        // Parse the words immediately following the last time preposition.
+        val marker = Regex("""(?:^|\s)(?:в|на|к)\s+""").findAll(value).lastOrNull()
+        if (marker != null) {
+            val tail = value.substring(marker.range.last + 1)
+                .replace(Regex("""\bчас(?:а|ов)?\b"""), " ")
+                .replace(Regex("""\bминут(?:а|ы|у)?\b"""), " ")
+                .trim()
+            val tokens = tail.split(Regex("""\s+""")).filter { it.isNotBlank() }
+            if (tokens.isNotEmpty()) {
+                val h = number(tokens[0])
+                val m = tokens.getOrNull(1)?.let(::number) ?: if (tokens.size == 1) 0 else null
+                if (h != null && m != null && h in 0..23 && m in 0..59) return h to m
+            }
         }
+
         val explicit = Regex("""([а-я]+)\s+час(?:а|ов)?(?:\s+([а-я]+(?:[ -][а-я]+)?)\s+минут(?:у|ы)?)?""").find(value)
         if (explicit != null) {
             val h = number(explicit.groupValues[1]) ?: return null
@@ -64,7 +72,7 @@ object RussianDateTimeParser {
     }
 
     private fun number(token: String): Int? {
-        val normalized = token.trim().replace('ё', 'е')
+        val normalized = token.trim().replace('ё', 'е').trim(',', '.', '!', '?', ';', ':')
         normalized.toIntOrNull()?.let { return it }
         numbers[normalized]?.let { return it }
         val parts = normalized.split(Regex("""[ -]"""))
