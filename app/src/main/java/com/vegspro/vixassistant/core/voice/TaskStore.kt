@@ -8,7 +8,7 @@ import java.util.Locale
 
 /** Small persistent task list stored locally in the app's files directory. */
 class TaskStore(private val context: Context) {
-    data class Task(val id: Long, val text: String, val createdAt: Long, val done: Boolean)
+    data class Task(val id: Long, val text: String, val createdAt: Long, val done: Boolean, val dueAt: Long = 0L)
 
     private val directory = File(context.filesDir, "tasks").apply { mkdirs() }
     private val file = File(directory, "tasks.json")
@@ -21,7 +21,7 @@ class TaskStore(private val context: Context) {
         (0 until array.length()).mapNotNull { i ->
             val o = array.optJSONObject(i) ?: return@mapNotNull null
             val text = o.optString("text").trim()
-            if (text.isBlank()) null else Task(o.optLong("id"), text, o.optLong("createdAt"), o.optBoolean("done"))
+            if (text.isBlank()) null else Task(o.optLong("id"), text, o.optLong("createdAt"), o.optBoolean("done"), o.optLong("dueAt", 0L))
         }
     }.getOrDefault(emptyList())
 
@@ -65,7 +65,7 @@ class TaskStore(private val context: Context) {
         return buildString {
             appendLine("СПИСОК ЗАДАЧ VIX (актуальные данные из локального хранилища):")
             appendLine("Невыполнено: ${pending.size}")
-            pending.forEachIndexed { i, task -> appendLine("PENDING ${i + 1}. ${task.text} [id=${task.id}]") }
+            pending.forEachIndexed { i, task -> appendLine("PENDING ${i + 1}. ${task.text} [id=${task.id}] [dueAt=${task.dueAt}]") }
             appendLine("Выполнено: ${done.size}")
             done.takeLast(30).forEach { appendLine("DONE: ${it.text} [id=${it.id}]") }
             append("Правило: отвечай о задачах только по этому списку. Не утверждай, что добавил/завершил задачу, пока TaskStore не подтвердил операцию.")
@@ -84,6 +84,21 @@ class TaskStore(private val context: Context) {
                 append("\nВыполненные (${done.size}):\n")
                 done.takeLast(20).forEach { append("✓ ${it.text}\n") }
             }
+        }.trim()
+    }
+
+    fun todayList(now: Long = System.currentTimeMillis()): String {
+        val start = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val end = (start.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+        val items = all().filterNot { it.done }.filter { it.dueAt == 0L || it.dueAt in start.timeInMillis until end }
+        if (items.isEmpty()) return "На сегодня задач нет."
+        return buildString {
+            append("План на сегодня ( ${items.size} ):\\n")
+            items.forEachIndexed { index, task -> append("${index + 1}. ${task.text}\\n") }
         }.trim()
     }
 
@@ -109,6 +124,23 @@ class TaskStore(private val context: Context) {
     fun handleCommand(raw: String): String? {
         val command = raw.trim()
         val lower = command.lowercase(Locale("ru"))
+        if (lower in listOf("покажи дела на сегодня", "что у меня сегодня", "какие дела сегодня", "список дел на сегодня", "покажи задачи на сегодня", "что запланировано на сегодня")) return todayList()
+        val datedAdd = Regex("""^(?:запиши|добавь|создай|поставь)\\s+(?:мне\\s+)?задач[ауи]?\\s+(.+?)\\s+на\\s+(сегодня|завтра|послезавтра)$""", RegexOption.IGNORE_CASE).find(command)
+        if (datedAdd != null) {
+            val due = Calendar.getInstance().apply {
+                when (datedAdd.groupValues[2].lowercase(Locale.ROOT)) {
+                    "завтра" -> add(Calendar.DAY_OF_YEAR, 1)
+                    "послезавтра" -> add(Calendar.DAY_OF_YEAR, 2)
+                }
+                set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+            val clean = datedAdd.groupValues[1].trim()
+            require(clean.isNotBlank()) { "Скажи, какую задачу записать." }
+            val items = all().toMutableList()
+            items.add(Task(System.currentTimeMillis(), clean.take(300), System.currentTimeMillis(), false, due))
+            save(items)
+            return "Записал задачу на ${datedAdd.groupValues[2]}: «$clean»."
+        }
         if (lower in listOf("покажи задачи", "список задач", "какие у меня задачи", "мои задачи", "что у меня по задачам", "посмотри задачи", "посмотри мои задачи", "какие задачи остались", "что осталось сделать", "что мне надо сделать", "что нужно выполнить", "какие дела", "список дел")) return list()
         if (Regex("""^(?:покажи|посмотри|перечисли|прочитай|напомни|проверь).{0,50}(?:задач|дел)""", RegexOption.IGNORE_CASE).containsMatchIn(command)) return list()
         val add = Regex("""^(?:запиши|добавь|создай|поставь)\s+(?:мне\s+)?задач[ауи]?\s*[:,-]?\s*(.+)$""", RegexOption.IGNORE_CASE).find(command)
