@@ -458,7 +458,7 @@ fun AssistantHome(
                 )
             }
         }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).animateContentSize(spring(stiffness = 320f))) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).padding(top = 8.dp).animateContentSize(spring(stiffness = 320f))) {
             if (page != "voice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (page == "settings" && settingsStack.size > 1) goBackSettingsPage() else page = "voice" }) { Icon(Icons.Default.ArrowBack, null, tint = fg) }
@@ -966,13 +966,13 @@ fun AssistantHome(
                         if (activeSettingsPage == "root") {
                             SectionHeader(title = "Персонализация")
                             val settingsEntries = listOf(
-                                Triple("Глобальные", Icons.Default.Tune, "Внешний вид, уведомления, приватность и данные"),
+                                Triple("Глобальное", Icons.Default.Tune, "Внешний вид, уведомления, приватность и данные"),
                                 Triple("Ассистент", Icons.Default.SmartToy, "Голос, имя, память, модели и автономность"),
                                 Triple("О приложении", Icons.Default.Info, "Версия, сведения, разрешения и лицензии"),
                                 Triple("Плагины", Icons.Default.Extension, "Установленные навыки и каталог расширений ИИ")
                             )
                             settingsEntries.forEach { (label, icon, description) ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(when (label) { "Ассистент" -> "Настройки ассистента"; "Плагины" -> "Каталог плагинов"; else -> label }) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(when (label) { "Ассистент" -> "Настройки ассистента"; "Глобальное" -> "Глобальные"; "Плагины" -> "Каталог плагинов"; else -> label }) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
