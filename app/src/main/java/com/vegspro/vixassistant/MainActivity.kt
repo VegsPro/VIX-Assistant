@@ -689,6 +689,7 @@ class MainActivity : ComponentActivity() {
         when (type) {
             "camera" -> requestPermissions(arrayOf(Manifest.permission.CAMERA), 410)
             "microphone" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 409)
+            "contacts" -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 412)
             "show_microphone" -> permissionPrompt = "microphone"
             "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 411)
             "accessibility" -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -731,6 +732,7 @@ class MainActivity : ComponentActivity() {
                     answer.contains("Требуется разрешение: accessibility", true) -> "accessibility"
                     answer.contains("Требуется разрешение: notification_access", true) -> "notification_access"
                     answer.contains("Требуется разрешение: camera", true) -> "camera"
+                    answer.contains("Требуется разрешение: contacts", true) -> "contacts"
                     else -> ""
                 }
                 if (requiredPermission.isNotBlank()) {
@@ -739,6 +741,7 @@ class MainActivity : ComponentActivity() {
                     responseText = when (requiredPermission) {
                         "accessibility" -> "Чтобы управлять элементами на экране, включи специальный доступ VIX в Android."
                         "notification_access" -> "Чтобы читать уведомления и управлять медиасессиями, включи доступ VIX к уведомлениям."
+                        "contacts" -> "Разреши VIX доступ к контактам, чтобы найти нужного человека и его номер."
                         else -> "Чтобы управлять фонариком, разреши VIX доступ к камере."
                     }
                     statusText = "Нужно разрешение Android"
@@ -765,6 +768,18 @@ class MainActivity : ComponentActivity() {
                 permissionPrompt = "microphone"
                 statusText = "Доступ к микрофону не предоставлен"
                 responseText = "Включи разрешение в карточке внизу экрана."
+            }
+            return
+        }
+        if (requestCode == 412) {
+            val command = pendingPermissionCommand
+            pendingPermissionCommand = null
+            permissionPrompt = ""
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && !command.isNullOrBlank()) {
+                processTypedCommand(command)
+            } else {
+                responseText = "Без доступа к контактам я не могу найти номер. Разрешение можно включить в настройках Android."
+                statusText = "Доступ к контактам не предоставлен"
             }
             return
         }
