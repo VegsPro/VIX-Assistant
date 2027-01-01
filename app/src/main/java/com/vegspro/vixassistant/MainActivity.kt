@@ -189,7 +189,9 @@ class MainActivity : ComponentActivity() {
                 val islandState = when (event.state) {
                     AgentEvent.State.PLANNING, AgentEvent.State.VERIFYING -> "THINKING"
                     AgentEvent.State.RUNNING -> "WORKING"
-                    AgentEvent.State.WAITING_FOR_APPROVAL, AgentEvent.State.SUCCEEDED, AgentEvent.State.FAILED, AgentEvent.State.BLOCKED, AgentEvent.State.CANCELLED -> "THINKING"
+                    AgentEvent.State.WAITING_FOR_APPROVAL -> "WAITING"
+                    AgentEvent.State.SUCCEEDED, AgentEvent.State.CANCELLED -> "IDLE"
+                    AgentEvent.State.FAILED, AgentEvent.State.BLOCKED -> "ERROR"
                 }
                 VixIslandOverlay.update(this@MainActivity, islandState, statusText, event.description)
             }
