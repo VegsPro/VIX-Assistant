@@ -78,7 +78,7 @@ private val VixPluginCatalog = listOf(
     VixPluginDefinition("discernment-nudge", "Discernment Nudge", "Проверка предположений, критическое мышление и аккуратная оценка выводов.", "ИИ-инструменты", Icons.Default.Security, "skills/discernment-nudge/SKILL.md")
 )
 
-private class VixPluginStore(private val context: Context) {
+class VixPluginStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("vix_plugin_store", Context.MODE_PRIVATE)
     private val root = File(context.filesDir, "plugins")
 
@@ -163,7 +163,6 @@ fun VixPluginCatalogScreen() {
     var category by remember { mutableStateOf("Все") }
     var busyId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
-    var enabledState by remember { mutableStateOf(false) }
     val categories = listOf("Все", "Дизайн", "Разработка", "Документы", "Коммуникации", "ИИ-инструменты", "Обучение")
     val filtered = remember(search, category) {
         VixPluginCatalog.filter { plugin ->
@@ -237,7 +236,7 @@ fun VixPluginCatalogScreen() {
         Text("КАТАЛОГ • ${filtered.size} НАВЫКОВ", color = Color(0xFF83B9F5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         filtered.forEachIndexed { index, plugin ->
             val isInstalled = plugin.id in installed
-            AnimatedVisibility(visible = true, enter = fadeIn(tweenSafe(180 + index * 18)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tweenSafe(220))) {
+            AnimatedVisibility(visible = true, enter = fadeIn(tweenSafe(180 + index * 18)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tweenOffsetSafe(220))) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF171F2C), Color(0xFF0E1521))))
@@ -323,7 +322,6 @@ fun VixPluginCatalogScreen() {
                             Text("Использовать в ответах ИИ", modifier = Modifier.weight(1f), color = Color(0xFFE5EEFA))
                             Switch(checked = store.isEnabled(plugin.id), onCheckedChange = {
                                 store.setEnabled(plugin.id, it)
-                                enabledState = it
                                 installed = store.installedIds().toSet()
                             })
                         }
@@ -359,3 +357,4 @@ fun VixPluginCatalogScreen() {
 }
 
 private fun tweenSafe(duration: Int) = androidx.compose.animation.core.tween<Float>(durationMillis = duration.coerceAtMost(520))
+private fun tweenOffsetSafe(duration: Int) = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(durationMillis = duration.coerceAtMost(520))
