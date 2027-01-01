@@ -87,7 +87,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -143,7 +142,6 @@ fun AssistantHome(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
     var page by remember { mutableStateOf("voice") }
-    var showKittenIntro by remember { mutableStateOf(true) }
     var settingsStack by remember { mutableStateOf(listOf("root")) }
     val settingsPage = settingsStack.last()
     var settingsDirection by remember { mutableIntStateOf(1) }
@@ -1822,7 +1820,6 @@ fun AssistantHome(
                  }
              }
          )
-        androidx.compose.animation.AnimatedVisibility(visible = showKittenIntro, enter = androidx.compose.animation.fadeIn(tween(100)), exit = androidx.compose.animation.fadeOut(tween(220))) { KittenStartupOverlay(onFinished = { showKittenIntro = false }) }
         if (deleteId != null) AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("Удалить диалог?") }, text = { Text("Диалог будет удалён с устройства.") }, confirmButton = { TextButton(onClick = { history = history.filterNot { it.id == deleteId }; writeUiHistory(prefs, history); deleteId = null }) { Text("Удалить") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Отмена") } })
         if (pendingApproval != null) AlertDialog(onDismissRequest = { onApprovalDecision(false) }, title = { Text("Подтвердить действие?") }, text = { Text(pendingApproval.description + "\n\n" + pendingApproval.input) }, confirmButton = { OutlinedButton(onClick = { onApprovalDecision(true) }) { Text("Разрешить") } }, dismissButton = { OutlinedButton(onClick = { onApprovalDecision(false) }) { Text("Отмена") } })
     }
@@ -1830,97 +1827,6 @@ fun AssistantHome(
 }
 
 
-@Composable
-private fun KittenStartupOverlay(onFinished: () -> Unit) {
-    val exitProgress = remember { androidx.compose.animation.core.Animatable(0f) }
-    var videoStarted by remember { mutableStateOf(false) }
-    var playbackDurationMs by remember { mutableIntStateOf(2333) }
-
-    // Start the exit movement relative to the actual media duration.
-    LaunchedEffect(videoStarted, playbackDurationMs) {
-        if (videoStarted) {
-            kotlinx.coroutines.delay((playbackDurationMs - 430).coerceAtLeast(0).toLong())
-            exitProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = 430,
-                    easing = androidx.compose.animation.core.LinearEasing
-                )
-            )
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
-        contentAlignment = Alignment.Center
-    ) {
-        AndroidView(
-            factory = { viewContext ->
-                android.view.TextureView(viewContext).apply {
-                    var mediaPlayer: android.media.MediaPlayer? = null
-                    surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(
-                            surfaceTexture: android.graphics.SurfaceTexture,
-                            width: Int,
-                            height: Int
-                        ) {
-                            runCatching {
-                                android.media.MediaPlayer().also { player ->
-                                    mediaPlayer = player
-                                    player.setDataSource(
-                                        viewContext,
-                                        Uri.parse("android.resource://${viewContext.packageName}/${R.raw.vix_kitten_intro}")
-                                    )
-                                    player.setSurface(android.view.Surface(surfaceTexture))
-                                    player.setOnPreparedListener { prepared ->
-                                        prepared.setVolume(0f, 0f)
-                                        playbackDurationMs = prepared.duration.coerceAtLeast(1000)
-                                        videoStarted = true
-                                        prepared.start()
-                                    }
-                                    player.setOnCompletionListener { onFinished() }
-                                    player.setOnErrorListener { _, _, _ ->
-                                        onFinished()
-                                        true
-                                    }
-                                    player.prepareAsync()
-                                }
-                            }.onFailure {
-                                onFinished()
-                            }
-                        }
-
-                        override fun onSurfaceTextureSizeChanged(
-                            surface: android.graphics.SurfaceTexture,
-                            width: Int,
-                            height: Int
-                        ) = Unit
-
-                        override fun onSurfaceTextureDestroyed(
-                            surface: android.graphics.SurfaceTexture
-                        ): Boolean {
-                            mediaPlayer?.runCatching { stop() }
-                            mediaPlayer?.release()
-                            mediaPlayer = null
-                            return true
-                        }
-
-                        override fun onSurfaceTextureUpdated(
-                            surface: android.graphics.SurfaceTexture
-                        ) = Unit
-                    }
-                }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = size.width * 1.25f * exitProgress.value
-                }
-        )
-    }
-}
 @Composable
 private fun MarkdownMessageText(value: String, color: Color, accent: Color) {
     val annotated = remember(value, color, accent) {
