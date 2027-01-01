@@ -17,7 +17,6 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
-import com.vegspro.vixassistant.VixIslandOverlay
 import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
@@ -48,7 +47,6 @@ class LocalCommandExecutor(private val context: Context) {
                     val duration = payload.optLong("duration_ms", 0L)
                     if (duration <= 0L) return "Не удалось определить длительность таймера."
                     val result = TimerStore(context).add(duration, payload.optString("label", "Таймер"))
-                    VixIslandOverlay.showTimer(context)
                     return result
                 }
                 "timer_pause" -> { val result = TimerStore(context).pause(payload.optString("label").takeIf { it.isNotBlank() }); VixIslandOverlay.showTimer(context); return result }
