@@ -14,7 +14,7 @@ class RussianDateTimeParserTest {
         assertEquals(2 to 13, RussianDateTimeParser.time("поставь будильник сегодня в два тринадцать"))
     }
 
-    @Test fun parsesSpokenHourWithMinutesWord() {
+    @Test fun parsesCompoundSpokenMinutes() {\n        assertEquals(7 to 59, RussianDateTimeParser.time("сегодня в семь пятьдесят девять"))\n    }\n\n    @Test fun parsesSpokenHourWithMinutesWord() {
         assertEquals(7 to 30, RussianDateTimeParser.time("напомни завтра в семь часов тридцать минут"))
     }
 
