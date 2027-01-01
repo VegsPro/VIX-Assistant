@@ -175,8 +175,8 @@ class LocalCommandExecutor(private val context: Context) {
         val target = RussianDateTimeParser.dateCalendar(command, hour, minute)?.timeInMillis
             ?: return "Не смог определить дату будильника."
         val label = command.substringAfter("будильник", "").trim()
-            .replace(Regex("""(?i)^(?:на|в)\\s*"""), "")
-            .replace(Regex("""(?i)\\b(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)\\b"""), "")
+            .replace(Regex("""(?i)^(?:на|в)\s*"""), "")
+            .replace(Regex("""(?i)\b(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)\b"""), "")
             .trim().ifBlank { "Пора просыпаться" }
         return try {
             ScheduledReminderStore(context).addAlarm(label, target)
@@ -289,10 +289,10 @@ class LocalCommandExecutor(private val context: Context) {
         }.trim().trimEnd('.', '!', '?').take(180)
         if (rawTitle.isBlank()) return "Назови событие, которое нужно добавить в календарь."
         val parsedTime = RussianDateTimeParser.time(rawTitle)
-        val timePhrase = Regex("""(?i)(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)?\\s*(?:в|на)\\s+(?:\\d{1,2}[:.]\\d{2}|[а-я]+(?:\\s+(?:час(?:а|ов)?\\s*)?[а-я]+)?(?:\\s+минут(?:у|ы)?)?)""")
+        val timePhrase = Regex("""(?i)(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)?\s*(?:в|на)\s+(?:\d{1,2}[:.]\d{2}|[а-я]+(?:\s+(?:час(?:а|ов)?\s*)?[а-я]+)?(?:\s+минут(?:у|ы)?)?)""")
             .find(rawTitle)
         val title = rawTitle.replace(timePhrase?.value.orEmpty(), "")
-            .replace(Regex("""(?i)\\b(?:сегодня|завтра|послезавтра)\\b"""), "")
+            .replace(Regex("""(?i)\b(?:сегодня|завтра|послезавтра)\b"""), "")
             .trim().trim(',', '-', ' ')
         val beginAt = parsedTime?.let { (hour, minute) ->
             if (hour !in 0..23 || minute !in 0..59) return "Укажи корректное время события."
