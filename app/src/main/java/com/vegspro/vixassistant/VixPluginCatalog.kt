@@ -52,7 +52,8 @@ data class VixPluginDefinition(
     val category: String,
     val icon: ImageVector,
     val path: String,
-    val ownerRepo: String = "anthropics/skills"
+    val ownerRepo: String = "anthropics/skills",
+    val remoteSizeBytes: Long? = null
 ) {
     val downloadUrl: String get() = "https://raw.githubusercontent.com/$ownerRepo/main/$path"
     val repositoryUrl: String get() = "https://github.com/$ownerRepo/tree/main/${path.substringBeforeLast('/')}"
@@ -162,7 +163,9 @@ suspend fun fetchOpenAiPluginCatalog(): List<VixPluginDefinition> = withContext(
         val tree = JSONObject(payload).getJSONArray("tree")
         buildList {
             for (index in 0 until tree.length()) {
-                val path = tree.getJSONObject(index).optString("path")
+                val fileEntry = tree.getJSONObject(index)
+                val path = fileEntry.optString("path")
+                val fileSize = fileEntry.optLong("size", -1L).takeIf { it > 0L }
                 if (!path.startsWith("plugins/") || !path.endsWith("/SKILL.md")) continue
                 val parts = path.removePrefix("plugins/").removeSuffix("/SKILL.md").split("/")
                 if (parts.size < 2) continue
@@ -185,7 +188,7 @@ suspend fun fetchOpenAiPluginCatalog(): List<VixPluginDefinition> = withContext(
                     else -> Icons.Default.Extension
                 }
                 val title = skill.split("-").joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
-                add(VixPluginDefinition(id, title, "Навык из пакета " + pack + ". Инструкция расширяет знания ИИ по теме «" + title + "».", category, icon, path, "openai/plugins"))
+                add(VixPluginDefinition(id, title, "Навык из пакета " + pack + ". Инструкция расширяет знания ИИ по теме «" + title + "».", category, icon, path, "openai/plugins", fileSize))
             }
         }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
     } finally { connection.disconnect() }
@@ -305,7 +308,7 @@ fun VixPluginCatalogScreen() {
                         }
                         Column(Modifier.weight(1f).padding(start = 13.dp)) {
                             Text(plugin.name, color = Color(0xFFF1F6FF), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (isInstalled) store.sizeLabel(plugin.id) else "Размер уточнится после скачивания", color = Color(0xFF7F91AA), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            Text(if (isInstalled) store.sizeLabel(plugin.id) else plugin.remoteSizeBytes?.let { formatPluginSize(it) } ?: "Размер неизвестен", color = Color(0xFF7F91AA), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         }
                         Surface(color = Color(0xFF172B45), shape = RoundedCornerShape(10.dp)) {
                             Text(plugin.category, color = Color(0xFF8CC4FF), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
