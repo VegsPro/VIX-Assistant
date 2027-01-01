@@ -123,7 +123,7 @@ class RuleBasedPlanner {
         // Natural-language scheduling requests must be interpreted by the model first.
         // The offline keyword router cannot reliably resolve relative dates, spoken
         // number words, or conversational context and previously returned rigid prompts.
-        val needsSchedulingReasoning = listOf("будильник", "разбуди меня", "напомин", "таймер", "календар", "событи").any(normalized::contains)
+        val needsSchedulingReasoning = listOf("напомин", "календар", "событи").any(normalized::contains) || (listOf("будильник", "разбуди меня").any(normalized::contains) && !Regex("""\\b\\d{1,2}[:.]\\d{2}\\b""").containsMatchIn(normalized))
         if (needsSchedulingReasoning) return TaskPlan(emptyList(), requiresModelReasoning = true)
 
         val supportedLocal = listOf(
