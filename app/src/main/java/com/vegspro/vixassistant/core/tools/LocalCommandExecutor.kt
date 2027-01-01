@@ -52,8 +52,8 @@ class LocalCommandExecutor(private val context: Context) {
                     return result
                 }
                 "timer_pause" -> { val result = TimerStore(context).pause(payload.optString("label").takeIf { it.isNotBlank() }); return result }
-                "timer_resume" -> { val result = TimerStore(context).resume(payload.optString("label").takeIf { it.isNotBlank() }); VixIslandOverlay.showTimer(context); return result }
-                "timer_cancel" -> { val result = TimerStore(context).cancel(payload.optString("label").takeIf { it.isNotBlank() }); VixIslandOverlay.showTimer(context); return result }
+                "timer_resume" -> { val result = TimerStore(context).resume(payload.optString("label").takeIf { it.isNotBlank() }); return result }
+                "timer_cancel" -> { val result = TimerStore(context).cancel(payload.optString("label").takeIf { it.isNotBlank() }); return result }
                 "timer_list" -> return TimerStore(context).all().joinToString("\n") { timer ->
                     val left = if (timer.paused) timer.remainingMs else (timer.deadline - System.currentTimeMillis()).coerceAtLeast(0L)
                     "${timer.label}: ${formatTimerDuration(left)}${if (timer.paused) " (пауза)" else ""}"
