@@ -150,7 +150,7 @@ class StartupSplashActivity : Activity() {
     }
 
     private fun releasePlayer() {
-        player?.runCatching { it.setSurface(null); it.release() }
+        player?.let { media -> runCatching { media.setSurface(null); media.release() } }
         player = null
         videoSurface?.release()
         videoSurface = null
