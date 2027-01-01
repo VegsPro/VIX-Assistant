@@ -17,6 +17,7 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
 import com.vegspro.vixassistant.core.voice.ScheduledReminderStore
@@ -60,8 +61,10 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("поставь таймер") || command.contains("таймер на") || command.startsWith("засеки ") || command.startsWith("отсчитай ") -> setTimer(command)
             command.contains("секундомер") -> stopwatch(command)
             command.startsWith("добавь в календарь ") || command.startsWith("создай событие ") || command.startsWith("запиши в календарь ") -> addCalendarEvent(originalCommand)
-            command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") -> dialNumber(originalCommand)
-            command.startsWith("отправь sms ") || command.startsWith("напиши sms ") || command.startsWith("отправь смс ") || command.startsWith("напиши смс ") -> composeSms(originalCommand)
+            command.startsWith("позвони ") || command.startsWith("набери номер ") || command.startsWith("позвони по номеру ") || command.startsWith("позвони контакту ") -> dialNumber(originalCommand)
+            command.startsWith("найди контакт ") || command.startsWith("найди человека ") || command.startsWith("поищи контакт ") || command == "найди контакт" -> findContact(originalCommand)
+            command.contains("прочитай входящие") || command.contains("прочитай сообщения") || command.contains("есть ли сообщения") || command.contains("новые сообщения") -> readIncomingMessages()
+            command.startsWith("отправь sms ") || command.startsWith("напиши sms ") || command.startsWith("отправь смс ") || command.startsWith("напиши смс ") || command.startsWith("отправь сообщение ") || command.startsWith("напиши сообщение ") -> composeSms(originalCommand)
             command.startsWith("напиши письмо на ") || command.startsWith("создай письмо на ") -> composeEmail(originalCommand)
             command.startsWith("построй маршрут до ") || command.startsWith("проложи маршрут до ") || command.startsWith("найди адрес ") || command.startsWith("навигация до ") -> openNavigation(originalCommand)
             command.contains("открой настройки") || command == "настройки" -> openSystem(Settings.ACTION_SETTINGS, "Открываю настройки.")
@@ -224,41 +227,101 @@ class LocalCommandExecutor(private val context: Context) {
         } catch (e: Exception) { "Не удалось открыть приложение карт. Проверь, установлено ли оно." }
     }
 
+    private fun hasContactsPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+    private fun findContactNumber(query: String): Pair<String, String>? {
+        if (!hasContactsPermission()) return null
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$query%"),
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty()
+        }
+        return null
+    }
+
+    private fun openContactSearch(query: String): String = try {
+        val uri = ContactsContract.Contacts.CONTENT_FILTER_URI.buildUpon().appendPath(query).build()
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        "Открыл поиск контактов «$query». Выбери нужного человека."
+    } catch (e: Exception) { "Не удалось открыть контакты." }
+
+    private fun findContact(command: String): String {
+        val query = command.substringAfter("контакт", "").trim().ifBlank {
+            command.substringAfter("человека", "").trim()
+        }
+        if (query.isBlank()) return "Назови имя или фамилию контакта."
+        if (!hasContactsPermission()) return openContactSearch(query)
+        val matches = runCatching {
+            val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+            context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$query%"),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC")?.use { cursor ->
+                buildList { while (cursor.moveToNext() && size < 8) add(cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty()) }
+            }.orEmpty()
+        }.getOrElse { return "Не удалось прочитать контакты: ${it.message ?: "ошибка доступа"}" }
+        if (matches.isEmpty()) return "Контакт «$query» не найден."
+        return matches.distinct().joinToString("\n") { (name, number) -> "$name: $number" }
+    }
+
     private fun dialNumber(command: String): String {
         val normalized = command.lowercase(Locale("ru"))
         val prefix = when {
             normalized.startsWith("позвони по номеру ") -> "позвони по номеру "
+            normalized.startsWith("позвони контакту ") -> "позвони контакту "
             normalized.startsWith("набери номер ") -> "набери номер "
             else -> "позвони "
         }
         val target = command.drop(prefix.length).trim()
         val number = target.replace(Regex("""[^+0-9*#]"""), "")
-        if (number.count { it.isDigit() } < 3) {
-            if (target.isBlank()) return "Назови контакт или номер телефона."
-            return try {
-                val contactUri = ContactsContract.Contacts.CONTENT_FILTER_URI.buildUpon().appendPath(target).build()
-                context.startActivity(Intent(Intent.ACTION_VIEW, contactUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                "Открыл контакты по запросу «$target». Выбери нужного человека и номер для звонка."
-            } catch (e: Exception) { "Не удалось открыть поиск контактов." }
-        }
+        val resolved = if (number.count { it.isDigit() } >= 3) number else findContactNumber(target)?.second
+        if (resolved.isNullOrBlank()) return if (hasContactsPermission()) "Не нашёл контакт «$target»." else openContactSearch(target)
         return try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открыл номер $number в звонилке. Проверь номер и нажми кнопку вызова."
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$resolved")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл звонок для ${if (number.count { it.isDigit() } >= 3) resolved else target} в звонилке. Проверь номер и нажми кнопку вызова."
         } catch (e: Exception) { "Не удалось открыть приложение телефона." }
     }
 
     private fun composeSms(command: String): String {
         val match = Regex("""^(?:отправь|напиши) (?:sms|смс) на номер ([+0-9() -]+) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
-            ?: return "Скажи: «Напиши SMS на номер [номер], текст [сообщение]»."
-        val number = match.groupValues[1].replace(Regex("""[^+0-9]"""), "")
-        val body = match.groupValues[2].trim()
+        val contactMatch = Regex("""^(?:отправь|напиши) (?:сообщение|sms|смс) (?:контакту )?(.+?) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
+        val number: String
+        val body: String
+        if (match != null) {
+            number = match.groupValues[1].replace(Regex("""[^+0-9]"""), "")
+            body = match.groupValues[2].trim()
+        } else if (contactMatch != null) {
+            val target = contactMatch.groupValues[1].trim()
+            val found = findContactNumber(target) ?: return if (hasContactsPermission()) "Не нашёл контакт «$target»." else openContactSearch(target)
+            number = found.second.replace(Regex("""[^+0-9]"""), "")
+            body = contactMatch.groupValues[2].trim()
+        } else return "Скажи: «Напиши SMS на номер [номер], текст [сообщение]» или «Напиши сообщение [имя], текст [сообщение]»."
         if (number.count { it.isDigit() } < 3 || body.isBlank()) return "Не получилось распознать номер или текст сообщения."
         return try {
             context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
-                .putExtra("sms_body", body)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открыл SMS с готовым текстом для $number. Проверь сообщение и нажми «Отправить»."
+                .putExtra("sms_body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл SMS с готовым текстом. Проверь получателя и нажми «Отправить»."
         } catch (e: Exception) { "Не удалось открыть приложение сообщений." }
+    }
+
+    private fun readIncomingMessages(): String {
+        if (!VixNotificationListenerService.isConnected()) {
+            return "Чтобы читать входящие сообщения, включи доступ VIX к уведомлениям в настройках Android."
+        }
+        val recent = NotificationHistoryStore(context).read()
+            .filter { it.postedAt >= System.currentTimeMillis() - 24L * 60L * 60L * 1000L }
+            .sortedByDescending { it.postedAt }.take(12)
+        if (recent.isEmpty()) return "За последние 24 часа сохранённых уведомлений с сообщениями нет."
+        return recent.joinToString("\n") { entry ->
+            val app = runCatching {
+                val info = context.packageManager.getApplicationInfo(entry.packageName, 0)
+                context.packageManager.getApplicationLabel(info).toString()
+            }.getOrDefault(entry.packageName)
+            "$app: ${entry.title.ifBlank { "Сообщение" }}. ${entry.text}".take(500)
+        }
     }
 
     private fun composeEmail(command: String): String {
