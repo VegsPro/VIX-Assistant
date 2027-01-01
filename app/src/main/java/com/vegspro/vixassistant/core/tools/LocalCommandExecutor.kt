@@ -19,6 +19,8 @@ import android.provider.MediaStore
 import android.provider.Settings
 import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.notifications.VixNotificationListenerService
+import com.vegspro.vixassistant.core.voice.ScheduledReminderStore
+import com.vegspro.vixassistant.core.voice.RussianDateTimeParser
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -166,20 +168,21 @@ class LocalCommandExecutor(private val context: Context) {
     }
 
     private fun setAlarm(command: String): String {
-        val match = Regex("""(?:будильник(?: на)?|разбуди меня в)\s*(\d{1,2})(?::(\d{2}))?""", RegexOption.IGNORE_CASE).find(command)
-            ?: return "Скажи время, например: «Поставь будильник на 7:30»."
-        val hour = match.groupValues[1].toIntOrNull() ?: return "Не распознал час будильника."
-        val minute = match.groupValues[2].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+        val parsed = RussianDateTimeParser.time(command)
+            ?: return "Не смог разобрать время. Например: «Поставь будильник сегодня в семь пятьдесят девять»."
+        val (hour, minute) = parsed
         if (hour !in 0..23 || minute !in 0..59) return "Укажи время от 00:00 до 23:59."
+        val target = RussianDateTimeParser.dateCalendar(command, hour, minute)?.timeInMillis
+            ?: return "Не смог определить дату будильника."
+        val label = command.substringAfter("будильник", "").trim()
+            .replace(Regex("""(?i)^(?:на|в)\\s*"""), "")
+            .replace(Regex("""(?i)\\b(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)\\b"""), "")
+            .trim().ifBlank { "Пора просыпаться" }
         return try {
-            context.startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
-                .putExtra(AlarmClock.EXTRA_HOUR, hour)
-                .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, "Будильник от VIX")
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открыл установку будильника на %02d:%02d. Проверь и подтверди в приложении часов.".format(Locale.ROOT, hour, minute)
-        } catch (e: Exception) { "Не удалось открыть приложение часов." }
+            ScheduledReminderStore(context).addAlarm(label, target)
+        } catch (e: Exception) {
+            "Не удалось поставить будильник: ${e.message ?: "ошибка Android"}"
+        }
     }
 
     private fun setTimer(command: String): String {
