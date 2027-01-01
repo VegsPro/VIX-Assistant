@@ -101,7 +101,7 @@ class LocalCommandExecutor(private val context: Context) {
             command.contains("открой видеокамеру") || command.contains("запусти видеокамеру") -> openSystem(MediaStore.INTENT_ACTION_VIDEO_CAMERA, "Открываю видеокамеру.")
             command.contains("включи музыку") || command.contains("запусти музыку") || command.contains("открой музыку") || command.contains("музыкальное приложение") -> openMusic()
             command.startsWith("открой ") || command.startsWith("запусти ") -> openApp(command.substringAfter(' ').trim())
-            else -> "Пока не умею выполнять эту команду офлайн. Попробуй: «открой настройки», «включи фонарик», «громче» или «поставь таймер на 5 минут»."
+            else -> "Не удалось выполнить это действие локально. Попробую понять запрос через выбранную языковую модель."
         }
     }
 
