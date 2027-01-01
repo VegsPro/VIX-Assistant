@@ -112,7 +112,8 @@ class AssistantEngine(
             val preferredMusicApp = com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore(context).get()?.label
                 ?: "не выбрано"
             val musicAppContext = "СОХРАНЁННОЕ МУЗЫКАЛЬНОЕ ПРИЛОЖЕНИЕ: $preferredMusicApp. Если пользователь просит открыть музыку или запустить воспроизведение, используй именно это приложение; не подменяй его другим плеером. Если приложение не выбрано, скажи об этом и предложи выбрать его в настройках."
-            val context = listOf(currentDateTimeContext, musicAppContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext).filter { it.isNotBlank() }.joinToString("\n\n")
+            val pluginInstructions = com.vegspro.vixassistant.VixPluginStore(context).activeInstructions()
+            val context = listOf(currentDateTimeContext, musicAppContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext, pluginInstructions).filter { it.isNotBlank() }.joinToString("\n\n")
             val availableTools = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }
             runCatching { modelPlanner.plan(request, configuration, availableTools, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
