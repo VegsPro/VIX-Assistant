@@ -39,6 +39,28 @@ class LocalCommandExecutor(private val context: Context) {
         val originalCommand = rawCommand.trim().replace(Regex("""[!?.,]+$"""), "")
         val command = originalCommand.lowercase(Locale("ru"))
         if (command.isBlank()) return "Я слушаю. Что сделать?"
+        if (originalCommand.startsWith("{")) {
+            val payload = runCatching { org.json.JSONObject(originalCommand) }.getOrNull()
+                ?: return "Не удалось разобрать параметры действия."
+            when (payload.optString("operation")) {
+                "timer_start" -> {
+                    val duration = payload.optLong("duration_ms", 0L)
+                    if (duration <= 0L) return "Не удалось определить длительность таймера."
+                    return TimerStore(context).add(duration, payload.optString("label", "Таймер"))
+                }
+                "timer_pause" -> return TimerStore(context).pause(payload.optString("label").takeIf { it.isNotBlank() })
+                "timer_resume" -> return TimerStore(context).resume(payload.optString("label").takeIf { it.isNotBlank() })
+                "timer_cancel" -> return TimerStore(context).cancel(payload.optString("label").takeIf { it.isNotBlank() })
+                "timer_list" -> return TimerStore(context).all().joinToString("\\n") { timer ->
+                    val left = if (timer.paused) timer.remainingMs else (timer.deadline - System.currentTimeMillis()).coerceAtLeast(0L)
+                    "${timer.label}: ${formatTimerDuration(left)}${if (timer.paused) " (пауза)" else ""}"
+                }.ifBlank { "Активных таймеров нет." }
+                "find_contact" -> return findContacts(payload.optString("query"))
+                "call_contact" -> return callContact(payload.optString("query"))
+                "prepare_sms" -> return prepareSms(payload.optString("recipient"), payload.optString("body"))
+                "read_messages" -> return readIncomingMessages()
+            }
+        }
         return when {
             command in listOf("привет", "здравствуй", "доброе утро", "добрый день") -> "Привет! Я Векс. Работаю локально."
             command.contains("который час") || command == "время" || command.contains("сколько времени") ->
@@ -230,81 +252,130 @@ class LocalCommandExecutor(private val context: Context) {
     private fun hasContactsPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
-    private fun findContactNumber(query: String): Pair<String, String>? {
-        if (!hasContactsPermission()) return null
-        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
-        context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection,
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$query%"),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) return cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty()
+    private data class ContactMatch(val name: String, val number: String, val score: Double)
+
+    private fun normalizeContactName(value: String): String = value.lowercase(Locale.ROOT)
+        .replace('ё', 'е').replace(Regex("[^\\p{L}\\p{N}]"), "")
+
+    private fun levenshtein(a: String, b: String): Int {
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        var previous = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            val current = IntArray(b.length + 1); current[0] = i + 1
+            for (j in b.indices) current[j + 1] = minOf(current[j] + 1, previous[j + 1] + 1, previous[j] + if (a[i] == b[j]) 0 else 1)
+            previous = current
         }
-        return null
+        return previous[b.length]
     }
+
+    private fun findContactMatches(query: String): List<ContactMatch> {
+        if (!hasContactsPermission()) return emptyList()
+        val wanted = normalizeContactName(query)
+        if (wanted.isBlank()) return emptyList()
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+        val rows = mutableListOf<ContactMatch>()
+        context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, null)?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext() && rows.size < 1200) {
+                val name = cursor.getString(nameIndex).orEmpty()
+                val number = cursor.getString(numberIndex).orEmpty()
+                val candidate = normalizeContactName(name)
+                val distance = levenshtein(wanted, candidate)
+                val score = when {
+                    candidate == wanted -> 1.0
+                    candidate.startsWith(wanted) || candidate.contains(wanted) -> 0.94
+                    wanted.startsWith(candidate) || wanted.contains(candidate) -> 0.88
+                    else -> 1.0 - distance.toDouble() / maxOf(wanted.length, candidate.length, 1)
+                }
+                if (score >= 0.55) rows += ContactMatch(name, number, score)
+            }
+        }
+        return rows.sortedByDescending { it.score }.distinctBy { it.name.lowercase(Locale.ROOT) to it.number }.take(8)
+    }
+
+    private fun findContacts(query: String): String {
+        if (query.isBlank()) return "Не удалось определить имя контакта."
+        if (!hasContactsPermission()) return "Требуется разрешение: contacts"
+        val matches = findContactMatches(query)
+        if (matches.isEmpty()) return "Не нашёл контакт «$query»."
+        return matches.joinToString("\\n") { "${it.name}: ${it.number}" }
+    }
+
+    private fun callContact(query: String): String {
+        if (query.isBlank()) return "Не удалось определить, кому позвонить."
+        if (!hasContactsPermission()) return "Требуется разрешение: contacts"
+        val matches = findContactMatches(query)
+        if (matches.isEmpty()) return "Не нашёл контакт «$query»."
+        val first = matches.first()
+        val second = matches.getOrNull(1)
+        if (first.score < 0.82 || (second != null && first.score - second.score < 0.12)) {
+            return "Нашёл несколько подходящих контактов:\\n" + matches.take(5).joinToString("\\n") { "${it.name}: ${it.number}" } + "\\nУточни, кому именно позвонить."
+        }
+        return try {
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${first.number.replace(Regex("""[^+0-9*#]"""), "")}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл номер ${first.number} для контакта ${first.name}."
+        } catch (e: Exception) { "Не удалось открыть приложение телефона." }
+    }
+
+    private fun prepareSms(recipient: String, body: String): String {
+        if (recipient.isBlank() || body.isBlank()) return "Не хватает получателя или текста сообщения."
+        val number = recipient.replace(Regex("""[^+0-9]"""), "")
+        val resolved = if (number.count { it.isDigit() } >= 3) ContactMatch(recipient, number, 1.0) else {
+            if (!hasContactsPermission()) return "Требуется разрешение: contacts"
+            val matches = findContactMatches(recipient)
+            if (matches.isEmpty()) return "Не нашёл контакт «$recipient»."
+            val first = matches.first(); val second = matches.getOrNull(1)
+            if (first.score < 0.82 || (second != null && first.score - second.score < 0.12)) {
+                return "Нашёл несколько контактов:\\n" + matches.take(5).joinToString("\\n") { "${it.name}: ${it.number}" } + "\\nУточни получателя сообщения."
+            }
+            first
+        }
+        return try {
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${resolved.number.replace(Regex("""[^+0-9]"""), "")}"))
+                .putExtra("sms_body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Открыл сообщение для ${resolved.name} с готовым текстом. Нажми «Отправить» в приложении сообщений."
+        } catch (e: Exception) { "Не удалось открыть приложение сообщений." }
+    }
+
+    private fun formatTimerDuration(ms: Long): String {
+        val total = (ms.coerceAtLeast(0L) + 999L) / 1000L
+        val h = total / 3600L; val m = (total % 3600L) / 60L; val sec = total % 60L
+        return when { h > 0 -> "${h} ч ${m} мин"; m > 0 -> "${m} мин ${sec} сек"; else -> "${sec} сек" }
+    }
+
+    private fun findContactNumber(query: String): Pair<String, String>? =
+        findContactMatches(query).firstOrNull()?.let { it.name to it.number }
 
     private fun openContactSearch(query: String): String = try {
         val uri = ContactsContract.Contacts.CONTENT_FILTER_URI.buildUpon().appendPath(query).build()
         context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        "Открыл поиск контактов «$query». Выбери нужного человека."
+        "Открыл поиск контактов «$query»."
     } catch (e: Exception) { "Не удалось открыть контакты." }
 
     private fun findContact(command: String): String {
-        val query = command.substringAfter("контакт", "").trim().ifBlank {
-            command.substringAfter("человека", "").trim()
-        }
-        if (query.isBlank()) return "Назови имя или фамилию контакта."
-        if (!hasContactsPermission()) return openContactSearch(query)
-        val matches = runCatching {
-            val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
-            context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection,
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$query%"),
-                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC")?.use { cursor ->
-                buildList { while (cursor.moveToNext() && size < 8) add(cursor.getString(0).orEmpty() to cursor.getString(1).orEmpty()) }
-            }.orEmpty()
-        }.getOrElse { return "Не удалось прочитать контакты: ${it.message ?: "ошибка доступа"}" }
-        if (matches.isEmpty()) return "Контакт «$query» не найден."
-        return matches.distinct().joinToString("\n") { (name, number) -> "$name: $number" }
+        val query = command.substringAfter("контакт", "").trim().ifBlank { command.substringAfter("человека", "").trim() }
+        return findContacts(query)
     }
 
     private fun dialNumber(command: String): String {
-        val normalized = command.lowercase(Locale("ru"))
-        val prefix = when {
-            normalized.startsWith("позвони по номеру ") -> "позвони по номеру "
-            normalized.startsWith("позвони контакту ") -> "позвони контакту "
-            normalized.startsWith("набери номер ") -> "набери номер "
-            else -> "позвони "
+        val target = command.substringAfterLast(" ").trim()
+        val digits = target.replace(Regex("""[^+0-9*#]"""), "")
+        if (digits.count { it.isDigit() } >= 3) {
+            return try {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$digits")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Открыл номер $digits в звонилке."
+            } catch (e: Exception) { "Не удалось открыть приложение телефона." }
         }
-        val target = command.drop(prefix.length).trim()
-        val number = target.replace(Regex("""[^+0-9*#]"""), "")
-        val resolved = if (number.count { it.isDigit() } >= 3) number else findContactNumber(target)?.second
-        if (resolved.isNullOrBlank()) return if (hasContactsPermission()) "Не нашёл контакт «$target»." else openContactSearch(target)
-        return try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$resolved")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открыл звонок для ${if (number.count { it.isDigit() } >= 3) resolved else target} в звонилке. Проверь номер и нажми кнопку вызова."
-        } catch (e: Exception) { "Не удалось открыть приложение телефона." }
+        return callContact(target)
     }
 
     private fun composeSms(command: String): String {
-        val match = Regex("""^(?:отправь|напиши) (?:sms|смс) на номер ([+0-9() -]+) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
-        val contactMatch = Regex("""^(?:отправь|напиши) (?:сообщение|sms|смс) (?:контакту )?(.+?) текст (.+)$""", RegexOption.IGNORE_CASE).find(command)
-        val number: String
-        val body: String
-        if (match != null) {
-            number = match.groupValues[1].replace(Regex("""[^+0-9]"""), "")
-            body = match.groupValues[2].trim()
-        } else if (contactMatch != null) {
-            val target = contactMatch.groupValues[1].trim()
-            val found = findContactNumber(target) ?: return if (hasContactsPermission()) "Не нашёл контакт «$target»." else openContactSearch(target)
-            number = found.second.replace(Regex("""[^+0-9]"""), "")
-            body = contactMatch.groupValues[2].trim()
-        } else return "Скажи: «Напиши SMS на номер [номер], текст [сообщение]» или «Напиши сообщение [имя], текст [сообщение]»."
-        if (number.count { it.isDigit() } < 3 || body.isBlank()) return "Не получилось распознать номер или текст сообщения."
-        return try {
-            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
-                .putExtra("sms_body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Открыл SMS с готовым текстом. Проверь получателя и нажми «Отправить»."
-        } catch (e: Exception) { "Не удалось открыть приложение сообщений." }
+        val target = command.substringAfter("сообщение").substringBefore(" текст ").trim()
+        val body = command.substringAfter(" текст ", "").trim()
+        if (target.isBlank() || body.isBlank()) return "Не удалось определить получателя и текст сообщения."
+        return prepareSms(target, body)
     }
 
     private fun readIncomingMessages(): String {
