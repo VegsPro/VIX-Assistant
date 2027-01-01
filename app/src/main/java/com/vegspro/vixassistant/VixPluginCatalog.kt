@@ -148,6 +148,47 @@ class VixPluginStore(private val context: Context) {
     }
 }
 
+suspend fun fetchOpenAiPluginCatalog(): List<VixPluginDefinition> = withContext(Dispatchers.IO) {
+    val connection = URL("https://api.github.com/repos/openai/plugins/git/trees/main?recursive=1").openConnection() as HttpURLConnection
+    connection.connectTimeout = 15000
+    connection.readTimeout = 25000
+    connection.setRequestProperty("Accept", "application/vnd.github+json")
+    connection.setRequestProperty("User-Agent", "VIX-Assistant-PluginCatalog")
+    try {
+        check(connection.responseCode == 200) { "Не удалось получить каталог OpenAI Plugins" }
+        val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024 * 1024) }
+        val tree = JSONObject(payload).getJSONArray("tree")
+        buildList {
+            for (index in 0 until tree.length()) {
+                val path = tree.getJSONObject(index).optString("path")
+                if (!path.startsWith("plugins/") || !path.endsWith("/SKILL.md")) continue
+                val parts = path.removePrefix("plugins/").removeSuffix("/SKILL.md").split("/")
+                if (parts.size < 2) continue
+                val pack = parts.first()
+                val skill = parts.last()
+                val slug = (pack + "-" + parts.drop(1).joinToString("-")).lowercase().replace(Regex("[^a-z0-9-]"), "-")
+                val id = ("oa-" + slug.take(43) + "-" + path.hashCode().toUInt().toString(16)).take(64)
+                val category = when {
+                    listOf("adobe", "canva", "figma", "design", "creative", "magicpath").any { pack.contains(it) } -> "Дизайн"
+                    listOf("build", "android", "ios", "web", "expo", "vercel", "cloudflare", "stripe", "twilio", "circleci").any { pack.contains(it) } -> "Разработка"
+                    listOf("data", "analytics", "investing", "life-science", "ngs", "research").any { pack.contains(it) } -> "Данные"
+                    listOf("notion", "dropbox", "drive", "zotero", "airtable").any { pack.contains(it) } -> "Документы"
+                    else -> "Инструменты"
+                }
+                val icon = when (category) {
+                    "Дизайн" -> Icons.Default.Palette
+                    "Разработка" -> Icons.Default.Code
+                    "Данные" -> Icons.Default.Terminal
+                    "Документы" -> Icons.Default.Description
+                    else -> Icons.Default.Extension
+                }
+                val title = skill.split("-").joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+                add(VixPluginDefinition(id, title, "Навык из пакета " + pack + ". Инструкция расширяет знания ИИ по теме «" + title + "».", category, icon, path, "openai/plugins"))
+            }
+        }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
+    } finally { connection.disconnect() }
+}
+
 private fun formatPluginSize(bytes: Long): String = when {
     bytes <= 0L -> "Размер неизвестен"
     bytes < 1024L -> "$bytes Б"
