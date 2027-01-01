@@ -46,11 +46,13 @@ class LocalCommandExecutor(private val context: Context) {
                 "timer_start" -> {
                     val duration = payload.optLong("duration_ms", 0L)
                     if (duration <= 0L) return "Не удалось определить длительность таймера."
-                    return TimerStore(context).add(duration, payload.optString("label", "Таймер"))
+                    val result = TimerStore(context).add(duration, payload.optString("label", "Таймер"))
+                    VixIslandOverlay.showTimer(context)
+                    return result
                 }
-                "timer_pause" -> return TimerStore(context).pause(payload.optString("label").takeIf { it.isNotBlank() })
-                "timer_resume" -> return TimerStore(context).resume(payload.optString("label").takeIf { it.isNotBlank() })
-                "timer_cancel" -> return TimerStore(context).cancel(payload.optString("label").takeIf { it.isNotBlank() })
+                "timer_pause" -> { val result = TimerStore(context).pause(payload.optString("label").takeIf { it.isNotBlank() }); VixIslandOverlay.showTimer(context); return result }
+                "timer_resume" -> { val result = TimerStore(context).resume(payload.optString("label").takeIf { it.isNotBlank() }); VixIslandOverlay.showTimer(context); return result }
+                "timer_cancel" -> { val result = TimerStore(context).cancel(payload.optString("label").takeIf { it.isNotBlank() }); VixIslandOverlay.showTimer(context); return result }
                 "timer_list" -> return TimerStore(context).all().joinToString("\n") { timer ->
                     val left = if (timer.paused) timer.remainingMs else (timer.deadline - System.currentTimeMillis()).coerceAtLeast(0L)
                     "${timer.label}: ${formatTimerDuration(left)}${if (timer.paused) " (пауза)" else ""}"
