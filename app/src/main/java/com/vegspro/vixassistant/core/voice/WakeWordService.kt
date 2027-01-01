@@ -56,6 +56,7 @@ class WakeWordService : Service() {
         }
     }
     private var listening = false
+    private var externalSessionActive = false
     @Volatile private var micReleaseInProgress = false
     private var stopped = false
     private var textToSpeech: TextToSpeech? = null
@@ -408,6 +409,11 @@ class WakeWordService : Service() {
 
     private fun handleWakePhrase(phrase: String): Boolean {
         val settings = WakeListenerSettings(this)
+        val isExternalWake = !getSharedPreferences("vix_app_state", MODE_PRIVATE).getBoolean("foreground", false)
+        if (isExternalWake && WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) {
+            externalSessionActive = true
+            VixVoiceInteractionService.show(this, "Слушаю…")
+        }
         val addressedCommand = if (WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) {
             WakePhraseParser.extractCommand(phrase, settings.wakePhrase)
         } else null
@@ -445,8 +451,10 @@ class WakeWordService : Service() {
             val directResult = runBackgroundAppCommand(phrase)
             if (directResult != null) {
                 showWakeNotification(phrase, directResult, true)
+                updateExternalSession("Готово", directResult)
                 speakAndResume(directResult)
             } else {
+                hideExternalSession()
                 // A follow-up utterance belongs to VIX even when it is not a direct OS command.
                 // Bring the assistant UI forward and pass the exact command to its planner.
                 openVixForFollowUp(phrase)
@@ -470,12 +478,26 @@ class WakeWordService : Service() {
         val directResult = runBackgroundAppCommand(command)
         if (directResult != null) {
             showWakeNotification(phrase, directResult, true)
+            updateExternalSession("Готово", directResult)
             speakAndResume(directResult)
-        } else showWakeNotification(phrase)
+        } else {
+            hideExternalSession()
+            showWakeNotification(phrase)
+        }
         return true
     }
 
+    private fun updateExternalSession(status: String, detail: String? = null) {
+        if (externalSessionActive) VixVoiceInteractionService.update(this, status, detail)
+    }
+
+    private fun hideExternalSession() {
+        if (externalSessionActive) VixVoiceInteractionService.hide(this)
+        externalSessionActive = false
+    }
+
     private fun enterQuietMode() {
+        hideExternalSession()
         val settings = WakeListenerSettings(this)
         settings.silenced = true
         awaitingFollowUpCommand = false
@@ -499,9 +521,10 @@ class WakeWordService : Service() {
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)) }
+            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)); updateExternalSession("Говорю…", message.take(100)) }
             override fun onDone(utteranceId: String?) {
                 updateNotification("Ответил. Снова слушаю команду…")
+                updateExternalSession("Слушаю…")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 450)
@@ -509,6 +532,7 @@ class WakeWordService : Service() {
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
                 updateNotification("Ответил. Снова слушаю команду…")
+                updateExternalSession("Слушаю…")
                 awaitingFollowUpCommand = true
                 followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
                 handler.postDelayed({ startListening() }, 700)
@@ -584,6 +608,7 @@ class WakeWordService : Service() {
     }
 
     private fun openVixForFollowUp(command: String) {
+        hideExternalSession()
         awaitingFollowUpCommand = false
         val open = Intent(this, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_WAKE_UTTERANCE, command)
@@ -646,6 +671,7 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        hideExternalSession()
         stopped = true
         handler.removeCallbacks(suppressionMonitor)
         handler.removeCallbacksAndMessages(null)
