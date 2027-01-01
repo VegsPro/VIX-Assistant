@@ -1128,6 +1128,19 @@ fun AssistantHome(
                                     label = { Text("Например: Викс, Vex, Эй компьютер") }
                                 )
                                 Text("Для «Викс» также понимаются варианты «Векс», «Vix» и «Vex». Для другой фразы введи её здесь. KWS-модель должна быть обучена именно на выбранной фразе.", color = muted, fontSize = 10.sp)
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent("android.settings.VOICE_INPUT_SETTINGS")
+                                        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                            .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Assistant, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Назначить VIX системным ассистентом")
+                                }
+                                Text("Это включает настоящий системный экран Android поверх других приложений. Без назначения VIX ассистентом системная анимация не появится.", color = muted, fontSize = 10.sp)
                                 Text("Ответ после пробуждения", color = fg, fontWeight = FontWeight.SemiBold)
                                 OutlinedTextField(
                                     value = wakeResponse,
