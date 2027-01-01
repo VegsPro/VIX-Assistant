@@ -52,7 +52,7 @@ object RussianDateTimeParser {
                 val weekdays = listOf("понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскрес")
                 val target = weekdays.indexOfFirst { value.contains(it) }
                 if (target >= 0) {
-                    val calendarDay = target + 2
+                    val calendarDay = if (target == 6) Calendar.SUNDAY else target + 2
                     var delta = (calendarDay - cal.get(Calendar.DAY_OF_WEEK) + 7) % 7
                     if (delta == 0) delta = 7
                     cal.add(Calendar.DAY_OF_YEAR, delta)
