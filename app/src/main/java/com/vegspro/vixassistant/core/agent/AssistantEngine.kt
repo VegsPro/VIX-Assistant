@@ -66,7 +66,7 @@ class AssistantEngine(
         }
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
-        timers.handleCommand(request)?.let { return rememberAnswer(it) }
+        // Timers are intentionally not intercepted here. The model decides whether to call the timer tool.
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
         if (assistantSettings.memoryEnabled) memory.append("user", originalRequest.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         // Chat attachments are copied into VIX-Worker by the document picker.
