@@ -21,7 +21,7 @@ object RussianDateTimeParser {
             val m = it.groupValues[2].toIntOrNull() ?: return@let
             if (h in 0..23 && m in 0..59) return h to m
         }
-        val words = Regex("""(?:в|на|к)\s+([а-я]+)(?:\s+(?:час(?:а|ов)?\s*)?([а-я]+)(?:\s+минут(?:у|ы)?)?)?""")
+        val words = Regex("""(?:в|на|к)\s+([а-я]+)(?:\s+(?:час(?:а|ов)?\s*)?([а-я]+(?:[ -][а-я]+)?)(?:\s+минут(?:у|ы)?)?)?""")
             .findAll(value).toList().lastOrNull()
         if (words != null) {
             val h = number(words.groupValues[1]) ?: return null
@@ -29,7 +29,7 @@ object RussianDateTimeParser {
             val m = if (mToken.isBlank()) 0 else number(mToken) ?: return null
             if (h in 0..23 && m in 0..59) return h to m
         }
-        val explicit = Regex("""([а-я]+)\s+час(?:а|ов)?(?:\s+([а-я]+)\s+минут(?:у|ы)?)?""").find(value)
+        val explicit = Regex("""([а-я]+)\s+час(?:а|ов)?(?:\s+([а-я]+(?:[ -][а-я]+)?)\s+минут(?:у|ы)?)?""").find(value)
         if (explicit != null) {
             val h = number(explicit.groupValues[1]) ?: return null
             val m = explicit.groupValues[2].takeIf { it.isNotBlank() }?.let(::number) ?: 0
