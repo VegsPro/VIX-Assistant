@@ -320,7 +320,7 @@ fun VixPluginCatalogScreen() {
             }
         }
 
-        if (search.isBlank()) {
+        if (search.isBlank() && filtered.isEmpty()) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D1726)).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
