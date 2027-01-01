@@ -202,14 +202,22 @@ fun VixPluginCatalogScreen() {
     val store = remember { VixPluginStore(context) }
     val scope = rememberCoroutineScope()
     var installed by remember { mutableStateOf(store.installedIds()) }
+    var catalog by remember { mutableStateOf(VixPluginCatalog) }
+    var loadingCatalog by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf<VixPluginDefinition?>(null) }
     var search by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Все") }
     var busyId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
-    val categories = listOf("Все", "Дизайн", "Разработка", "Документы", "Коммуникации", "ИИ-инструменты", "Обучение")
-    val filtered = remember(search, category) {
-        VixPluginCatalog.filter { plugin ->
+    val categories = remember(catalog) { listOf("Все") + catalog.map { it.category }.distinct().sorted() }
+    LaunchedEffect(Unit) {
+        runCatching { fetchOpenAiPluginCatalog() }
+            .onSuccess { remote -> catalog = (VixPluginCatalog + remote).distinctBy { it.id }; status = "Каталог обновлён: " + remote.size + " навыков OpenAI Plugins" }
+            .onFailure { status = "Онлайн-каталог временно недоступен. Показаны встроенные навыки." }
+        loadingCatalog = false
+    }
+    val filtered = remember(search, category, catalog) {
+        catalog.filter { plugin ->
             (category == "Все" || plugin.category == category) &&
                 (search.isBlank() || plugin.name.contains(search, true) || plugin.description.contains(search, true) || plugin.category.contains(search, true))
         }
@@ -248,7 +256,7 @@ fun VixPluginCatalogScreen() {
             } else {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     installed.sorted().forEach { id ->
-                        val plugin = VixPluginCatalog.firstOrNull { it.id == id } ?: return@forEach
+                        val plugin = catalog.firstOrNull { it.id == id } ?: return@forEach
                         Column(
                             Modifier.width(72.dp).clip(RoundedCornerShape(15.dp))
                                 .background(Color(0xFF172A43)).clickable { selected = plugin }
@@ -278,7 +286,7 @@ fun VixPluginCatalogScreen() {
             }
         }
         Text("КАТАЛОГ • ${filtered.size} НАВЫКОВ", color = Color(0xFF83B9F5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        filtered.forEachIndexed { index, plugin ->
+        filtered.take(80).forEachIndexed { index, plugin ->
             val isInstalled = plugin.id in installed
             AnimatedVisibility(visible = true, enter = fadeIn(tweenSafe(180 + index * 18)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tweenOffsetSafe(220))) {
                 Column(
@@ -302,7 +310,7 @@ fun VixPluginCatalogScreen() {
                     }
                     Text(plugin.description, color = Color(0xFFB4C0D1), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("GitHub • anthropics/skills", color = Color(0xFF7287A2), fontSize = 9.sp, modifier = Modifier.weight(1f))
+                        Text("GitHub • " + plugin.sourceLabel, color = Color(0xFF7287A2), fontSize = 9.sp, modifier = Modifier.weight(1f))
                         if (isInstalled) {
                             OutlinedButton(onClick = { selected = plugin }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp), modifier = Modifier.height(34.dp)) {
                                 Icon(Icons.Default.Settings, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp)); Text("Настроить", fontSize = 10.sp)
@@ -339,7 +347,7 @@ fun VixPluginCatalogScreen() {
         if (status.isNotBlank()) {
             Text(status, color = if (status.startsWith("Установлен")) Color(0xFF70D0A7) else Color(0xFFFF9B9B), fontSize = 11.sp)
         }
-        Text("Источник: Anthropic Agent Skills • Файлы Markdown проверяются перед установкой. Исполняемый код из репозиториев не запускается.", color = Color(0xFF72839A), fontSize = 9.sp, lineHeight = 13.sp)
+        Text("Каталог OpenAI Plugins и Anthropic Skills • Файлы Markdown проверяются перед установкой. Исполняемый код из репозиториев не запускается.", color = Color(0xFF72839A), fontSize = 9.sp, lineHeight = 13.sp)
     }
 
     selected?.let { plugin ->
