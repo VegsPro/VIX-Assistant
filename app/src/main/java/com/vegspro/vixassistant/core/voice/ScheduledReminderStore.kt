@@ -100,6 +100,23 @@ class ScheduledReminderStore(private val context: Context) {
         }
         val cancel = Regex("""^(?:отмени|удали) напоминание(?: на)? (.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (cancel != null) return cancel(cancel.groupValues[1])
+        val naturalTimed = Regex("""^(?:напомни|поставь напоминание|создай напоминание)(?: мне)?\\s+(.+)$""", RegexOption.IGNORE_CASE).find(command)
+        if (naturalTimed != null) {
+            val phrase = naturalTimed.groupValues[1]
+            val parsedTime = RussianDateTimeParser.time(phrase)
+            val hasDate = listOf("сегодня", "завтра", "послезавтра", "понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскрес").any(phrase.lowercase(Locale.ROOT)::contains)
+            if (parsedTime != null && hasDate) {
+                val (hour, minute) = parsedTime
+                val target = RussianDateTimeParser.dateCalendar(phrase, hour, minute)?.timeInMillis
+                    ?: return "Не смог определить дату напоминания."
+                val text = phrase
+                    .replace(Regex("""(?i)\\b(?:сегодня|завтра|послезавтра|понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье)\\b"""), "")
+                    .replace(Regex("""(?i)\\b(?:в|на)\\s+(?:\\d{1,2}[:.]\\d{2}|[а-я]+(?:\\s+(?:час(?:а|ов)?\\s*)?[а-я]+)?(?:\\s+минут(?:у|ы)?)?)"""), "")
+                    .trim().trim(',', '.', ' ')
+                if (text.isBlank()) return "О чём напомнить?"
+                return add(text, target)
+            }
+        }
         val recurring = Regex("""^(?:напоминай|напомни|поставь напоминание)(?: мне)?\s+(?:каждый день|ежедневно|каждую неделю)\s+в\s+(\d{1,2}):(\d{2})\s+(?:что\s+)?(.+)$""", RegexOption.IGNORE_CASE).find(command)
         if (recurring != null) {
             val hour = recurring.groupValues[1].toIntOrNull() ?: return null
