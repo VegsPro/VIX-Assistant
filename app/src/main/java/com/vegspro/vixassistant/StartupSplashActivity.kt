@@ -49,7 +49,14 @@ class StartupSplashActivity : Activity() {
 
         texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
-                startVideo(surfaceTexture, width, height)
+                // Wait for the splash view to enter a visible frame before playback.
+                texture.post {
+                    texture.postOnAnimation {
+                        if (!handedOff && texture.isAttachedToWindow && texture.width > 0 && texture.height > 0) {
+                            startVideo(surfaceTexture, texture.width, texture.height)
+                        }
+                    }
+                }
             }
 
             override fun onSurfaceTextureSizeChanged(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
@@ -146,7 +153,7 @@ class StartupSplashActivity : Activity() {
         })
         finish()
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        overridePendingTransition(0, R.anim.splash_exit_right)
     }
 
     private fun releasePlayer() {
