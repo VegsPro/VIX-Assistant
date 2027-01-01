@@ -973,6 +973,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        getSharedPreferences("vix_app_state", MODE_PRIVATE).edit().putBoolean("foreground", true).apply()
+        com.vegspro.vixassistant.core.voice.VixVoiceInteractionService.hide(this)
         if (Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) {
             statusText = "Доступ к общим файлам устройства включён."
         }
@@ -1000,7 +1002,13 @@ class MainActivity : ComponentActivity() {
         }, 700L)
     }
 
+    override fun onPause() {
+        getSharedPreferences("vix_app_state", MODE_PRIVATE).edit().putBoolean("foreground", false).apply()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        getSharedPreferences("vix_app_state", MODE_PRIVATE).edit().putBoolean("foreground", false).apply()
         waitingForWakeMicRelease = false
         mainHandler.removeCallbacks(wakeMicReleaseTimeout)
         runCatching { unregisterReceiver(wakeMicReleasedReceiver) }
