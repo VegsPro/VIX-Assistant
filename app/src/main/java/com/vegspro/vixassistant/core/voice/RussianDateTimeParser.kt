@@ -32,7 +32,16 @@ object RussianDateTimeParser {
             val tokens = tail.split(Regex("""\s+""")).filter { it.isNotBlank() }
             if (tokens.isNotEmpty()) {
                 val h = number(tokens[0])
-                val m = tokens.getOrNull(1)?.let(::number) ?: if (tokens.size == 1) 0 else null
+                val firstMinutePart = tokens.getOrNull(1)?.let(::number)
+                val secondMinutePart = tokens.getOrNull(2)?.let(::number)
+                // Spoken compound minutes are commonly split into tens and ones:
+                // "семь пятьдесят девять" means 07:59, not 07:50.
+                val m = when {
+                    firstMinutePart == null -> if (tokens.size == 1) 0 else null
+                    firstMinutePart in 20..50 && secondMinutePart != null && secondMinutePart in 1..9 ->
+                        firstMinutePart + secondMinutePart
+                    else -> firstMinutePart
+                }
                 if (h != null && m != null && h in 0..23 && m in 0..59) return h to m
             }
         }
