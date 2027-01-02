@@ -1039,12 +1039,13 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Ассистент")
                                 Text("Поведение VIX, память, голосовые функции и инструменты.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Музыка", "ИИ и автономность", "Сценарии").forEach { label ->
+                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Звуки", "Музыка", "ИИ и автономность", "Сценарии").forEach { label ->
                                     SettingsNavigationCard(label = label, description = when (label) {
                                         "Параметры ассистента" -> "Имя, характер, контекст и память диалогов"
                                         "Библиотека памяти" -> "Факты и заметки, доступные VIX"
                                         "Задачи" -> "Список дел, статусы и напоминания"
                                         "Голос" -> "Распознавание, пробуждение и озвучивание"
+                                        "Звуки" -> "Отдельные сигналы для слушания, мышления и речи"
                                         "Музыка" -> "Выбор проигрывателя, который VIX будет открывать и управлять им"
                                         "ИИ и автономность" -> "Модели, инструменты и рабочая область"
                                         else -> "Автоматизация и голосовые сценарии"
@@ -1094,6 +1095,30 @@ fun AssistantHome(
                                         Text(app.label, color = fg, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
                                         if (selected) Icon(Icons.Default.CheckCircle, null, tint = accentColor)
                                     }
+                                }
+                            }
+                            "Звуки" -> {
+                                Text("Звуки VIX", color = fg, fontWeight = FontWeight.SemiBold)
+                                Text("Сигналы работают и в обычном приложении, и при фоновой активации плиткой. Для каждого состояния можно выбрать свой MP3 или встроенный сигнал.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                listOf(
+                                    VoiceCuePlayer.LISTENING to "Слушаю",
+                                    VoiceCuePlayer.THINKING to "Думаю",
+                                    VoiceCuePlayer.REASONING to "Размышляю",
+                                    VoiceCuePlayer.SPEAKING to "Говорю"
+                                ).forEach { (key, title) ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(title, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Text(if (VoiceCuePlayer.imported(context, key) != null) "Импортированный звук" else "Встроенный сигнал", color = muted, fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = { VoiceCuePlayer.play(context, key) }) { Text("Тест") }
+                                        TextButton(onClick = { activeCueImportKey = key; voiceCuePicker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Text("Импорт") }
+                                        TextButton(onClick = { VoiceCuePlayer.setImported(context, key, null) }) { Text("Сброс") }
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Звуковые сигналы включены", color = fg, modifier = Modifier.weight(1f))
+                                    Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) })
                                 }
                             }
                             "Голос" -> {
