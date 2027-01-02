@@ -70,7 +70,10 @@ class AssistantEngine(
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         // Timers are intentionally not intercepted here. The model decides whether to call the timer tool.
-        taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
+        val taskPermissionMode = if (agentMode) ActionPermissionsStore.Mode.AGENT else ActionPermissionsStore.Mode.DIALOG
+        if (actionPermissions.isAllowed(taskPermissionMode, "android.tasks")) {
+            taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
+        }
         val previousConversationEntry = if (assistantSettings.memoryEnabled) memory.read().lastOrNull() else null
         val requestStartedAt = System.currentTimeMillis()
         val conversationGapMs = previousConversationEntry?.let { (requestStartedAt - it.timestamp).coerceAtLeast(0L) }
