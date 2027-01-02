@@ -925,9 +925,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speakWithSystemTts(message: String) {
+        // Sanitize again here because every fallback and queued TTS path enters this method.
+        val spokenMessage = message
+            .replace(Regex("[\\uD83C-\\uDBFF][\\uDC00-\\uDFFF]"), " ")
+            .replace(Regex("[\\u2600-\\u27BF\\uFE0F\\u200D]"), " ")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
+        if (spokenMessage.isBlank()) {
+            ttsSpeaking = false
+            resumeBackgroundWakeIfIdle()
+            return
+        }
         if (voiceSettings.spokenResponses && !ttsReady) {
             if (!ttsInitializationComplete) {
-                pendingSpeech = message
+                pendingSpeech = spokenMessage
                 statusText = "Подготавливаю голос..."
             } else {
                 pendingSpeech = null
