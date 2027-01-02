@@ -669,12 +669,8 @@ class WakeWordService : Service() {
             WakePhraseParser.extractCommand(phrase, settings.wakePhrase)
         } else null
 
-        if (WakePhraseParser.isSilenceCommand(phrase) ||
-            (!addressedCommand.isNullOrBlank() && WakePhraseParser.isSilenceCommand(addressedCommand))) {
-            enterQuietMode()
-            return true
-        }
-
+        // Natural-language stop requests are deliberately sent to the model.
+        // The model chooses voice.stop_listening from conversational intent.
         if (settings.silenced) {
             if (!WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) return true
             settings.silenced = false
