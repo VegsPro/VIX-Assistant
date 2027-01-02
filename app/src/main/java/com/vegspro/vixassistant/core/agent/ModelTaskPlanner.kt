@@ -83,6 +83,7 @@ class ModelTaskPlanner(private val client: ModelClient = ModelClient()) {
     /** Never trust a model-supplied safety label for privileged tools. */
     private fun inferCategory(toolId: String, input: String, proposed: ActionCategory): ActionCategory {
         return when (toolId) {
+            "voice.stop_listening" -> ActionCategory.REVERSIBLE_SETTING
             "android.apps" -> ActionCategory.NAVIGATE_OR_OPEN_APP
             "android.termux" -> ActionCategory.UNKNOWN
             "android.screen_accessibility" -> runCatching {
