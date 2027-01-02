@@ -1,6 +1,7 @@
 package com.vegspro.vixassistant
 
-import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -9,16 +10,40 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.vegspro.vixassistant.core.voice.WakeWordService
-import com.vegspro.vixassistant.core.voice.VixVoiceInteractionService
 
 class VixQuickSettingsTile : TileService() {
+    private fun enlargedTileIcon(): Icon {
+        val source = BitmapFactory.decodeResource(resources, R.drawable.ic_vix_tile)
+            ?: return Icon.createWithResource(this, R.drawable.ic_vix_tile)
+        var left = source.width
+        var top = source.height
+        var right = -1
+        var bottom = -1
+        for (y in 0 until source.height) for (x in 0 until source.width) {
+            if (android.graphics.Color.alpha(source.getPixel(x, y)) > 8) {
+                left = minOf(left, x); top = minOf(top, y)
+                right = maxOf(right, x); bottom = maxOf(bottom, y)
+            }
+        }
+        if (right < left || bottom < top) return Icon.createWithResource(this, R.drawable.ic_vix_tile)
+        val padX = ((right - left + 1) * 0.035f).toInt()
+        val padY = ((bottom - top + 1) * 0.035f).toInt()
+        val cropLeft = (left - padX).coerceAtLeast(0)
+        val cropTop = (top - padY).coerceAtLeast(0)
+        val cropRight = (right + padX + 1).coerceAtMost(source.width)
+        val cropBottom = (bottom + padY + 1).coerceAtMost(source.height)
+        val cropped = Bitmap.createBitmap(source, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop)
+        if (cropped !== source) source.recycle()
+        return Icon.createWithBitmap(cropped)
+    }
+
     override fun onStartListening() {
         super.onStartListening()
         val active = getSharedPreferences("vix_tile", MODE_PRIVATE).getBoolean("active", false)
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             label = "VIX Assistant"
-            icon = Icon.createWithResource(this@VixQuickSettingsTile, R.drawable.ic_vix_tile)
+            icon = enlargedTileIcon()
             contentDescription = "Запустить голосовой разговор с VIX"
             if (Build.VERSION.SDK_INT >= 29) subtitle = if (active) "Остановить разговор" else "Начать разговор"
             updateTile()
@@ -35,7 +60,7 @@ class VixQuickSettingsTile : TileService() {
         prefs.edit().putBoolean("active", !active).apply()
         qsTile?.apply {
             state = if (active) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-            icon = Icon.createWithResource(this@VixQuickSettingsTile, R.drawable.ic_vix_tile)
+            icon = enlargedTileIcon()
             if (Build.VERSION.SDK_INT >= 29) subtitle = if (active) "Начать разговор" else "Остановить разговор"
             updateTile()
         }
