@@ -20,6 +20,7 @@ import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
 import com.vegspro.vixassistant.core.voice.WakeListenerSettings
 import com.vegspro.vixassistant.core.voice.WakeWordService
+import com.vegspro.vixassistant.core.voice.VoiceCuePlayer
 import com.vegspro.vixassistant.core.voice.TaskStore
 import com.vegspro.vixassistant.core.voice.TimerStore
 import kotlinx.coroutines.delay
@@ -252,6 +253,13 @@ fun AssistantHome(
     var showWakeModelPrompt by remember { mutableStateOf(false) }
     var wakeModelStatus by remember { mutableStateOf("") }
     var wakeModelBusy by remember { mutableStateOf(false) }
+    var activeCueImportKey by remember { mutableStateOf(VoiceCuePlayer.LISTENING) }
+    val voiceCuePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            VoiceCuePlayer.setImported(context, activeCueImportKey, uri)
+        }
+    }
     val wakeModelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val keyword = wakeModelStore.importBundle(uri)
@@ -1093,6 +1101,24 @@ fun AssistantHome(
                                 Text("Используется системный русский голос Android. Дополнительный голос можно подключить через ElevenLabs ниже.", color = muted, fontSize = 12.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Озвучивать ответы", color = fg, modifier = Modifier.weight(1f)); Switch(speech, { speech = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SPEECH, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
+                                Text("Звуки фонового режима", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                                Text("Для каждого состояния можно оставить встроенный сигнал или импортировать свой аудиофайл с устройства.", color = muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                listOf(
+                                    VoiceCuePlayer.LISTENING to "Слушаю",
+                                    VoiceCuePlayer.THINKING to "Думаю",
+                                    VoiceCuePlayer.REASONING to "Размышляю",
+                                    VoiceCuePlayer.SPEAKING to "Говорю"
+                                ).forEach { (key, title) ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(title, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                            Text(if (VoiceCuePlayer.imported(context, key) != null) "Свой звук выбран" else "Встроенный сигнал", color = muted, fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = { VoiceCuePlayer.play(context, key) }) { Text("Тест") }
+                                        TextButton(onClick = { activeCueImportKey = key; voiceCuePicker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Text("MP3") }
+                                        TextButton(onClick = { VoiceCuePlayer.setImported(context, key, null) }) { Text("Сброс") }
+                                    }
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
                                 OutlinedButton(onClick = { context.startActivity(Intent(context, VixLiveActivity::class.java).putExtra("vix_context", messages.takeLast(16).joinToString("\\n") { (if (it.role == "user") "Пользователь: " else "VIX: ") + it.text })) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.GraphicEq, null); Spacer(Modifier.width(7.dp)); Text("VIX Live • Живой разговор") }
