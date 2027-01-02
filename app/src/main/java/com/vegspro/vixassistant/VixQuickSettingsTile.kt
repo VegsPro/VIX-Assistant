@@ -36,8 +36,7 @@ class VixQuickSettingsTile : TileService() {
         val active = prefs.getBoolean("visible", false)
         val action = if (active) VixAssistantOverlayService.ACTION_HIDE else VixAssistantOverlayService.ACTION_SHOW
         val serviceIntent = Intent(this, VixAssistantOverlayService::class.java).setAction(action)
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
-        else startService(serviceIntent)
+        startService(serviceIntent)
 
         qsTile?.apply {
             state = if (active) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
