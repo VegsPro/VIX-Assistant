@@ -141,8 +141,16 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     }
 
     override fun onHide() {
-        // Android may hide the assistant surface after hand-off. Keep the
-        // foreground microphone service alive and let it finish in background.
+        // Hiding/minimizing the assistant surface ends this interactive session.
+        // ACTION_ASSISTANT_CANCEL stops capture, speech and pending work; the
+        // service may return to wake-phrase-only listening if that feature is enabled.
+        if (ownsAssistantMic) {
+            runCatching {
+                context.startService(
+                    Intent(context, WakeWordService::class.java).setAction(WakeWordService.ACTION_ASSISTANT_CANCEL)
+                )
+            }
+        }
         ownsAssistantMic = false
         pulse?.cancel()
         sphereView?.apply { scaleX = 1f; scaleY = 1f; translationY = 0f; alpha = 1f }
