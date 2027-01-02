@@ -37,7 +37,7 @@ jobs:
         run: gradle testDebugUnitTest lintDebug
 
   build-signed-release-apk:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[no-apk]')
     needs: validate
     runs-on: ubuntu-latest
     env:
