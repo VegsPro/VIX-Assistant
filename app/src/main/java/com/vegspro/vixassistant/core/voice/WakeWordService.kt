@@ -247,6 +247,9 @@ class WakeWordService : Service() {
             assistantInvocationActive = false
             awaitingFollowUpCommand = false
             followUpExpiresAt = 0L
+            backgroundTaskGeneration++
+            backgroundTaskRunning = false
+            backgroundAssistantEngine?.cancelCurrentTask()
             speechGeneration++
             stopBackgroundSpeech()
             stopCurrentListening()
