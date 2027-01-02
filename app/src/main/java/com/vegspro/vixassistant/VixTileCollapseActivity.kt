@@ -3,7 +3,7 @@ package com.vegspro.vixassistant
 import android.app.Activity
 import android.os.Bundle
 
-/** Invisible trampoline used only to collapse Quick Settings after the start action. */
+/** Invisible, isolated trampoline used only to collapse Quick Settings. */
 class VixTileCollapseActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
