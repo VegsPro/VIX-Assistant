@@ -31,6 +31,7 @@ class VixAssistantOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_HIDE) {
+            getSharedPreferences("vix_overlay", MODE_PRIVATE).edit().putBoolean("visible", false).apply()
             removeOverlay()
             stopSelf()
             return START_NOT_STICKY
@@ -39,7 +40,10 @@ class VixAssistantOverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (overlay == null) showOverlay()
+        if (overlay == null) {
+            showOverlay()
+            getSharedPreferences("vix_overlay", MODE_PRIVATE).edit().putBoolean("visible", true).apply()
+        }
         return START_NOT_STICKY
     }
 
