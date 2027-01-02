@@ -34,7 +34,7 @@ class TaskStore(private val context: Context) {
         val task = Task(System.currentTimeMillis(), clean, System.currentTimeMillis(), false)
         items.add(task)
         save(items)
-        return "Записал задачу №${items.size}: «${task.text}»."
+        return "Сохранено в списке задач: «${task.text}»."
     }
 
     @Synchronized
@@ -45,7 +45,7 @@ class TaskStore(private val context: Context) {
         if (items[index].done) return "Эта задача уже отмечена выполненной."
         items[index] = items[index].copy(done = true)
         save(items)
-        return "Готово. Зачеркнул задачу: «${items[index].text}»."
+        return "Задача отмечена выполненной: «${items[index].text}»."
     }
 
     @Synchronized
