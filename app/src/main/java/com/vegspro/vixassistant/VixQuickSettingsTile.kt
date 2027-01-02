@@ -1,13 +1,13 @@
 package com.vegspro.vixassistant
 
+import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.vegspro.vixassistant.core.voice.VixVoiceInteractionService
 
 /**
- * Quick Settings entry point for the native Android voice-interaction session.
- * It deliberately does not launch MainActivity: the system-owned VIX assistant
- * surface is shown over the current app instead.
+ * Ask Android to invoke the currently selected VoiceInteractionService.
+ * ACTION_ASSIST is routed by the OS to the default assistant and does not
+ * bring VIX's launcher Activity to the foreground.
  */
 class VixQuickSettingsTile : TileService() {
     override fun onStartListening() {
@@ -15,17 +15,25 @@ class VixQuickSettingsTile : TileService() {
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
             label = "VIX Assistant"
-            contentDescription = "Вызвать голосовой ассистент VIX"
-            if (android.os.Build.VERSION.SDK_INT >= 29) subtitle = "Открыть ассистента"
+            contentDescription = "Вызвать голосового ассистента"
+            if (android.os.Build.VERSION.SDK_INT >= 29) subtitle = "Слушать"
             updateTile()
         }
     }
 
     override fun onClick() {
         super.onClick()
-        // VoiceInteractionService receives this package-scoped broadcast and
-        // calls showSession(), which displays the native assistant UI in place.
-        VixVoiceInteractionService.show(this, "Слушаю…")
+        val assist = Intent(Intent.ACTION_ASSIST).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            startActivityAndCollapse(android.app.PendingIntent.getActivity(
+                this, 0, assist, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            ))
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(assist)
+        }
         qsTile?.apply {
             state = Tile.STATE_ACTIVE
             updateTile()
