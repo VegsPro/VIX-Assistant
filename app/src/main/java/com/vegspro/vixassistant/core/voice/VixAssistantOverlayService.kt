@@ -1,0 +1,104 @@
+package com.vegspro.vixassistant.core.voice
+
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.app.Service
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.ImageView
+import android.widget.TextView
+import com.vegspro.vixassistant.R
+
+/**
+ * Lightweight visual assistant surface shown by the Quick Settings tile.
+ * It intentionally uses the Android overlay permission rather than launching
+ * ACTION_ASSIST, which can display a chooser when several assistants exist.
+ */
+class VixAssistantOverlayService : Service() {
+    private var windowManager: WindowManager? = null
+    private var overlay: View? = null
+    private var animator: AnimatorSet? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_HIDE) {
+            removeOverlay()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (overlay == null) showOverlay()
+        return START_NOT_STICKY
+    }
+
+    private fun showOverlay() {
+        val view = LayoutInflater.from(this).inflate(R.layout.vix_voice_interaction_session, null, false)
+        val status = view.findViewById<TextView>(R.id.vixSessionStatus)
+        val detail = view.findViewById<TextView>(R.id.vixSessionDetail)
+        status.text = "Слушаю…"
+        detail.visibility = View.GONE
+
+        val orb = view.findViewById<ImageView>(R.id.vixSessionOrb)
+        val halo = view.findViewById<View>(R.id.vixSessionHalo)
+        val ring = view.findViewById<View>(R.id.vixSessionRing)
+        val pulse = AnimatorSet()
+        pulse.playTogether(
+            ObjectAnimator.ofFloat(orb, View.SCALE_X, 1f, 1.055f, 1f).apply { duration = 1500; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() },
+            ObjectAnimator.ofFloat(orb, View.SCALE_Y, 1f, 1.055f, 1f).apply { duration = 1500; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() },
+            ObjectAnimator.ofFloat(halo, View.ALPHA, .34f, .72f, .34f).apply { duration = 1900; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() },
+            ObjectAnimator.ofFloat(ring, View.SCALE_X, .94f, 1.13f, .94f).apply { duration = 1900; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() },
+            ObjectAnimator.ofFloat(ring, View.SCALE_Y, .94f, 1.13f, .94f).apply { duration = 1900; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
+        )
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        runCatching { windowManager?.addView(view, params) }.onSuccess {
+            overlay = view
+            animator = pulse
+            pulse.start()
+        }.onFailure {
+            stopSelf()
+        }
+    }
+
+    private fun removeOverlay() {
+        animator?.cancel()
+        animator = null
+        overlay?.let { view -> runCatching { windowManager?.removeView(view) } }
+        overlay = null
+        windowManager = null
+    }
+
+    override fun onDestroy() {
+        removeOverlay()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_SHOW = "com.vegspro.vixassistant.voice.OVERLAY_SHOW"
+        const val ACTION_HIDE = "com.vegspro.vixassistant.voice.OVERLAY_HIDE"
+    }
+}
