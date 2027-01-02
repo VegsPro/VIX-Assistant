@@ -170,6 +170,7 @@ fun AssistantHome(
         settingsStack = listOf("root")
     }
     var agentMode by remember { mutableStateOf(initialAgentMode) }
+    var showModeSwitcher by remember { mutableStateOf(prefs.getBoolean("show_mode_switcher", true)) }
     val preferredMediaStore = remember { PreferredMediaAppStore(context) }
     var preferredMusicApp by remember { mutableStateOf(preferredMediaStore.get()) }
     var musicAppSearch by remember { mutableStateOf("") }
@@ -568,6 +569,7 @@ fun AssistantHome(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        if (showModeSwitcher) {
                         Row(
                             Modifier.widthIn(max = 184.dp).fillMaxWidth().height(30.dp)
                                 .clip(RoundedCornerShape(11.dp)).background(cardSurface)
@@ -609,6 +611,7 @@ fun AssistantHome(
                                     }
                                 }
                             }
+                        }
                         }
                         androidx.compose.animation.AnimatedContent(
                             targetState = agentMode,
@@ -1316,6 +1319,16 @@ fun AssistantHome(
                             "Внешний вид" -> {
                                 Text("Тёмная тема", color = fg, fontWeight = FontWeight.SemiBold)
                                 Text("Единая тёмная палитра. Светлая тема отключена.", color = muted, fontSize = 11.sp)
+                                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Показывать переключатель режима", color = fg, fontWeight = FontWeight.SemiBold)
+                                        Text("Отображать на главном экране выбор «Диалог / Агент». Скрытие не меняет текущий режим.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                    }
+                                    Switch(checked = showModeSwitcher, onCheckedChange = { enabled ->
+                                        showModeSwitcher = enabled
+                                        prefs.edit().putBoolean("show_mode_switcher", enabled).apply()
+                                    })
+                                }
                                 Text("Акцентный цвет", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
                                 val accentOptions = listOf("#438FFF" to "Синий", "#8B78FF" to "Фиолетовый", "#19BFA5" to "Бирюзовый", "#E05C9D" to "Розовый", "#E0A83B" to "Золотой", "#E34B4B" to "Красный")
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
