@@ -11,7 +11,7 @@ class ElevenLabsTtsClient {
     fun synthesize(context: Context, text: String, settings: ElevenLabsSettings): File =
         when (settings.provider.lowercase()) {
             "yandex" -> synthesizeYandex(context, text, settings)
-            "openai", "custom" -> synthesizeOpenAiCompatible(context, text, settings)
+            "openai", "custom", "api", "mishubaobao" -> synthesizeOpenAiCompatible(context, text, settings)
             else -> synthesizeElevenLabs(context, text, settings)
         }
 

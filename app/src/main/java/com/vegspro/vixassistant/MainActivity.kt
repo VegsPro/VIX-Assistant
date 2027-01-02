@@ -308,7 +308,9 @@ class MainActivity : ComponentActivity() {
         }
         ensureBackgroundWakeRunning()
         handleWakeIntent(intent)
-        if (intent?.action == ACTION_OPEN_VOICE_FROM_TILE) mainHandler.postDelayed({ startOfflineListening() }, 500)
+        if (intent?.action == ACTION_OPEN_VOICE_FROM_TILE || intent?.action == ACTION_OPEN_VOICE_FROM_ASSIST) {
+            mainHandler.postDelayed({ startOfflineListening() }, 500)
+        }
     }
 
 
@@ -389,7 +391,9 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWakeIntent(intent)
-        if (intent.action == ACTION_OPEN_VOICE_FROM_TILE) mainHandler.postDelayed({ startOfflineListening() }, 300)
+        if (intent.action == ACTION_OPEN_VOICE_FROM_TILE || intent.action == ACTION_OPEN_VOICE_FROM_ASSIST) {
+            mainHandler.postDelayed({ startOfflineListening() }, 300)
+        }
     }
 
     companion object {
@@ -397,6 +401,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_WAKE_ALREADY_EXECUTED = "com.vegspro.vixassistant.extra.WAKE_ALREADY_EXECUTED"
         const val EXTRA_WAKE_RESULT = "com.vegspro.vixassistant.extra.WAKE_RESULT"
         const val ACTION_OPEN_VOICE_FROM_TILE = "com.vix.assistant.ms.OPEN_VOICE_FROM_TILE"
+        const val ACTION_OPEN_VOICE_FROM_ASSIST = "com.vix.assistant.ms.OPEN_VOICE_FROM_ASSIST"
     }
 
     private fun cancelCurrentTask() { engine.cancelCurrentTask(); resolveActionApproval(false); statusText = "Останавливаю задачу..." }

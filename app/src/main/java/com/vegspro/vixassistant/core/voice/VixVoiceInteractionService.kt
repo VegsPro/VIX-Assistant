@@ -19,6 +19,7 @@ class VixVoiceInteractionService : VoiceInteractionService() {
                 ACTION_SHOW -> {
                     val args = Bundle().apply {
                         putString(EXTRA_STATUS, intent.getStringExtra(EXTRA_STATUS) ?: "Слушаю…")
+                        putBoolean(EXTRA_START_LISTENING, intent.getBooleanExtra(EXTRA_START_LISTENING, false))
                     }
                     showSession(args, 0)
                 }
@@ -55,11 +56,16 @@ class VixVoiceInteractionService : VoiceInteractionService() {
         const val ACTION_HIDE = "com.vegspro.vixassistant.voice.HIDE_SYSTEM_SESSION"
         const val ACTION_SESSION_HIDE = "com.vegspro.vixassistant.voice.SESSION_HIDE"
         const val EXTRA_STATUS = "status"
+        const val EXTRA_START_LISTENING = "start_listening"
         const val EXTRA_DETAIL = "detail"
         const val EXTRA_LEVEL = "audio_level"
 
-        fun show(context: Context, status: String = "Слушаю…") {
-            context.sendBroadcast(Intent(ACTION_SHOW).setPackage(context.packageName).putExtra(EXTRA_STATUS, status))
+        fun show(context: Context, status: String = "Слушаю…", startListening: Boolean = false) {
+            context.sendBroadcast(
+                Intent(ACTION_SHOW).setPackage(context.packageName)
+                    .putExtra(EXTRA_STATUS, status)
+                    .putExtra(EXTRA_START_LISTENING, startListening)
+            )
         }
 
         fun update(context: Context, status: String, detail: String? = null, level: Float? = null) {

@@ -1,16 +1,12 @@
 package com.vegspro.vixassistant.core.voice
 
 import android.content.Context
-import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.ToneGenerator
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 
 /**
- * Background-safe cue player. Imported files are persisted as content URIs.
- * Test playback can explicitly bypass the automatic-cues master switch.
+ * Plays the original bundled VIX sounds or a user-imported replacement.
+ * Imported files are persisted as content URIs; tests may bypass the master switch.
  */
 object VoiceCuePlayer {
     const val LISTENING = "listening"
@@ -31,12 +27,9 @@ object VoiceCuePlayer {
     fun play(context: Context, key: String, force: Boolean = false) {
         if (key !in keys) return
         if (!force && !VoiceInteractionSettings(context).soundCues) return
-
         val uri = imported(context, key)
         if (!uri.isNullOrBlank()) {
-            val player = runCatching {
-                MediaPlayer.create(context.applicationContext, Uri.parse(uri))
-            }.getOrNull()
+            val player = runCatching { MediaPlayer.create(context.applicationContext, Uri.parse(uri)) }.getOrNull()
             if (player != null) {
                 runCatching {
                     player.setOnCompletionListener { it.release() }
@@ -53,19 +46,19 @@ object VoiceCuePlayer {
     }
 
     private fun playBuiltIn(context: Context, key: String) {
-        val tone = when (key) {
-            LISTENING -> ToneGenerator.TONE_PROP_ACK
-            THINKING -> ToneGenerator.TONE_PROP_BEEP
-            REASONING -> ToneGenerator.TONE_PROP_PROMPT
-            else -> ToneGenerator.TONE_PROP_NACK
+        val resource = when (key) {
+            LISTENING -> com.vegspro.vixassistant.R.raw.vix_wake
+            THINKING -> com.vegspro.vixassistant.R.raw.vix_thinking
+            REASONING -> com.vegspro.vixassistant.R.raw.vix_confirmation
+            else -> com.vegspro.vixassistant.R.raw.vix_confirmation
         }
         runCatching {
-            val generator = ToneGenerator(AudioManager.STREAM_MUSIC, 78)
-            if (!generator.startTone(tone, 230)) {
-                generator.release()
-                return
+            MediaPlayer.create(context.applicationContext, resource)?.apply {
+                setVolume(0.82f, 0.82f)
+                setOnCompletionListener { it.release() }
+                setOnErrorListener { player, _, _ -> player.release(); true }
+                start()
             }
-            Handler(Looper.getMainLooper()).postDelayed({ runCatching { generator.release() } }, 500L)
         }
     }
 }

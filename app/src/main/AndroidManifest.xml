@@ -81,7 +81,11 @@
         <service
             android:name=".core.voice.VixVoiceInteractionSessionService"
             android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionSessionService" />
+            </intent-filter>
+        </service>
         <service
             android:name=".core.voice.VixRecognitionService"
             android:label="VIX Assistant speech recognition"

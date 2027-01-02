@@ -1,91 +1,180 @@
 package com.vegspro.vixassistant
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
 
+private const val MISHU_TTS_ENDPOINT = "https://tts.mishubaobao.com/v1"
+private const val MISHU_TTS_MODEL = "tts-1"
+private const val MISHU_VOICE_DMITRY = "ru-RU-DmitryNeural"
+private const val MISHU_VOICE_SVETLANA = "ru-RU-SvetlanaNeural"
+
 @Composable
 fun ElevenLabsSettingsDialog(initial: ElevenLabsSettings, onDismiss: () -> Unit, onSave: (ElevenLabsSettings) -> Unit) {
-    var enabled by remember { mutableStateOf(initial.enabled) }
-    var provider by remember { mutableStateOf(initial.provider) }
-    var apiKey by remember { mutableStateOf(initial.apiKey) }
-    var voiceId by remember { mutableStateOf(initial.voiceId) }
-    var baseUrl by remember { mutableStateOf(initial.baseUrl) }
-    var model by remember { mutableStateOf(initial.model) }
-    var folderId by remember { mutableStateOf(initial.folderId) }
-    val providerName = when (provider) {
-        "yandex" -> "Yandex SpeechKit"
-        "openai" -> "OpenAI TTS"
-        "custom" -> "Совместимый TTS API"
-        else -> "ElevenLabs"
+    var mode by remember {
+        mutableStateOf(
+            when {
+                !initial.enabled || initial.provider == "android" -> "android"
+                initial.provider == "mishubaobao" -> "mishubaobao"
+                else -> "api"
+            }
+        )
     }
+    var apiKey by remember { mutableStateOf(initial.apiKey) }
+    var voiceId by remember {
+        mutableStateOf(
+            initial.voiceId.takeIf { it == MISHU_VOICE_DMITRY || it == MISHU_VOICE_SVETLANA }
+                ?: MISHU_VOICE_DMITRY
+        )
+    }
+    var baseUrl by remember {
+        mutableStateOf(if (initial.provider == "mishubaobao") "https://api.openai.com/v1" else initial.baseUrl)
+    }
+    var model by remember { mutableStateOf(initial.model.ifBlank { "tts-1" }) }
+    var apiVoice by remember { mutableStateOf(initial.voiceId.ifBlank { "alloy" }) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Голосовой движок") },
+        title = { Text("Настройка голоса") },
         text = {
-            Column {
-                Text("Выбери облачный голосовой сервис. Если он недоступен, VIX автоматически использует системный голос Android.", modifier = Modifier.padding(bottom = 8.dp))
-                RowSwitch(enabled, { enabled = it })
-                Text("Провайдер", modifier = Modifier.padding(top = 8.dp))
-                listOf("elevenlabs" to "ElevenLabs", "yandex" to "Yandex SpeechKit", "openai" to "OpenAI TTS", "custom" to "Совместимый API").forEach { (key, label) ->
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = provider == key, onClick = { provider = key })
-                        Text(label)
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("Выбери, каким голосом VIX будет отвечать.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = mode == "android", onClick = { mode = "android" })
+                    Column {
+                        Text("Встроенный Android")
+                        Text("Системная озвучка телефона. Без ключей и дополнительных настроек.")
                     }
                 }
-                OutlinedTextField(apiKey, { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                when (provider) {
-                    "yandex" -> {
-                        OutlinedTextField(folderId, { folderId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Yandex Folder ID") }, singleLine = true)
-                        OutlinedTextField(voiceId, { voiceId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Голос (например, filipp или jane)") }, singleLine = true)
-                        Text("Для Yandex Cloud нужен API key сервисного аккаунта и Folder ID.", modifier = Modifier.padding(top = 6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = mode == "api", onClick = { mode = "api" })
+                    Column {
+                        Text("Подключение API")
+                        Text("Свой OpenAI-совместимый TTS-сервис и собственный голос.")
                     }
-                    "openai", "custom" -> {
-                        OutlinedTextField(baseUrl, { baseUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Base URL") }, singleLine = true)
-                        OutlinedTextField(model, { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("TTS model") }, singleLine = true)
-                        OutlinedTextField(voiceId, { voiceId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Voice") }, singleLine = true)
-                        Text("Используется OpenAI-совместимый endpoint /audio/speech.", modifier = Modifier.padding(top = 6.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = mode == "mishubaobao", onClick = { mode = "mishubaobao" })
+                    Column {
+                        Text("Microsoft Neural • Mishubaobao")
+                        Text("Два русских нейроголоса Microsoft, модель tts-1.")
                     }
-                    else -> {
-                        OutlinedTextField(voiceId, { voiceId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ElevenLabs Voice ID") }, singleLine = true)
-                        Text("Voice ID находится в разделе Voices ElevenLabs.", modifier = Modifier.padding(top = 6.dp))
+                }
+
+                if (mode == "api") {
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("API key") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    OutlinedTextField(
+                        value = baseUrl,
+                        onValueChange = { baseUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Base URL") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { model = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Модель") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = apiVoice,
+                        onValueChange = { apiVoice = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Voice ID / имя голоса") },
+                        singleLine = true
+                    )
+                    Text("VIX отправляет запрос на /audio/speech. У сервиса должен быть OpenAI-совместимый TTS API.")
+                } else if (mode == "mishubaobao") {
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("API token Mishubaobao") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    Text("Сервер: $MISHU_TTS_ENDPOINT")
+                    Text("Модель: $MISHU_TTS_MODEL")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = voiceId == MISHU_VOICE_DMITRY, onClick = { voiceId = MISHU_VOICE_DMITRY })
+                        Column {
+                            Text("Дмитрий • мужской")
+                            Text(MISHU_VOICE_DMITRY)
+                        }
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = voiceId == MISHU_VOICE_SVETLANA, onClick = { voiceId = MISHU_VOICE_SVETLANA })
+                        Column {
+                            Text("Светлана • женский")
+                            Text(MISHU_VOICE_SVETLANA)
+                        }
+                    }
+                    Text("Для облачного режима нужен токен провайдера. Аккаунт и токен оформляются на стороне сервиса.")
                 }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(ElevenLabsSettings(enabled, apiKey.trim(), voiceId.trim(), provider, baseUrl.trim(), model.trim(), folderId.trim())) },
-                enabled = !enabled || (apiKey.isNotBlank() && when (provider) {
-                    "yandex" -> voiceId.isNotBlank() && folderId.isNotBlank()
-                    else -> voiceId.isNotBlank()
-                })
+                onClick = {
+                    val updated = when (mode) {
+                        "android" -> initial.copy(enabled = false, provider = "android")
+                        "api" -> initial.copy(
+                            enabled = true,
+                            apiKey = apiKey.trim(),
+                            voiceId = apiVoice.trim(),
+                            provider = "custom",
+                            baseUrl = baseUrl.trim(),
+                            model = model.trim()
+                        )
+                        else -> initial.copy(
+                            enabled = true,
+                            apiKey = apiKey.trim(),
+                            voiceId = voiceId,
+                            provider = "mishubaobao",
+                            baseUrl = MISHU_TTS_ENDPOINT,
+                            model = MISHU_TTS_MODEL
+                        )
+                    }
+                    onSave(updated)
+                },
+                enabled = mode == "android" || (
+                    apiKey.isNotBlank() && if (mode == "api") {
+                        baseUrl.isNotBlank() && model.isNotBlank() && apiVoice.isNotBlank()
+                    } else voiceId.isNotBlank()
+                )
             ) { Text("Сохранить") }
         },
         dismissButton = { Button(onClick = onDismiss) { Text("Отмена") } }
     )
-}
-
-@Composable
-private fun RowSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text("Использовать облачный голос", modifier = Modifier.weight(1f))
-        Switch(checked, onChange)
-    }
 }

@@ -1169,12 +1169,28 @@ fun AssistantHome(
                             }
                             "Голос" -> {
                                 Text("Голос ассистента", color = fg, fontWeight = FontWeight.SemiBold)
-                                Text("Используется системный русский голос Android. Дополнительный голос можно подключить через ElevenLabs ниже.", color = muted, fontSize = 12.sp)
+                                Text("Выбери встроенный голос Android, внешний TTS API или Microsoft Neural.", color = muted, fontSize = 12.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Озвучивать ответы", color = fg, modifier = Modifier.weight(1f)); Switch(speech, { speech = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SPEECH, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
                                 OutlinedButton(onClick = { context.startActivity(Intent(context, VixLiveActivity::class.java).putExtra("vix_context", messages.takeLast(16).joinToString("\\n") { (if (it.role == "user") "Пользователь: " else "VIX: ") + it.text })) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.GraphicEq, null); Spacer(Modifier.width(7.dp)); Text("VIX Live • Живой разговор") }
-                                OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text(if (elevenLabsSettings.enabled) "Настроить ElevenLabs" else "Подключить голос ElevenLabs") }
+                                OutlinedButton(onClick = { showElevenLabs = true }, modifier = Modifier.fillMaxWidth()) { Text("Настройка голоса") }
+                                OutlinedButton(
+                                    onClick = {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                            val manager = context.getSystemService(android.app.role.RoleManager::class.java)
+                                            if (manager != null && manager.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+                                                context.startActivity(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT))
+                                            } else {
+                                                runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+                                            }
+                                        } else {
+                                            runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Назначить VIX системным ассистентом") }
+                                Text("Нужно для системного жеста. На Android обычно вызывай ассистента свайпом внутрь от нижнего угла экрана. Свайп вверх по центру открывает главный экран.", color = muted, fontSize = 10.sp, lineHeight = 14.sp)
                                 OutlinedButton(onClick = { showSpeechModels = true }, modifier = Modifier.fillMaxWidth()) { Text(if (initialCloudEnabled) "Облачное STT • " + initialCloudModel else "Локальное STT • " + if (selectedSttModelName == "ANDROID_RUSSIAN") "Android • Русский" else when (selectedSttModel) { SttModel.PARAKEET_EOU -> "Parakeet EOU"; SttModel.PARAKEET -> "Parakeet TDT v3"; SttModel.NEMOTRON_MULTILINGUAL -> "Nemotron multilingual"; else -> selectedSttModel.name }) }
                                 Divider(color = accentSoftBorder, modifier = Modifier.padding(vertical = 7.dp))
                                 Text("Режим фонового распознавания", color = fg, fontWeight = FontWeight.SemiBold)

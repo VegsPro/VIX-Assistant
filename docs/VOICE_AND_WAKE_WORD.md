@@ -52,3 +52,20 @@ A dedicated on-device keyword spotter should replace continuous general speech r
 - https://github.com/msnilsen/openwakeword-android
 
 Its bundled models currently target English phrases (Hey Jarvis, Alexa, Hey Mycroft). A separate custom ONNX model trained for the Russian wake phrase «Викс» is required before this runtime can reliably detect VIX. Reusing an English model and simply renaming it would be misleading and would not make it recognize «Викс».
+
+
+## Системный жест Android Assistant
+
+VIX регистрируется через Android VoiceInteractionService. Чтобы свайп вызывал VIX:
+
+1. В настройках Android открой **Приложения → Приложения по умолчанию → Цифровой помощник**.
+2. Выбери **VIX Assistant** как приложение цифрового помощника. В VIX это же действие доступно в **Настройки → Ассистент → Голос → Назначить VIX системным ассистентом**.
+3. Включи жестовую навигацию, если она выключена.
+4. На стандартной Android-навигации ассистент вызывается свайпом внутрь от нижнего левого или правого угла. Свайп вверх от центра нижнего края обычно выполняет действие «Домой», а не запускает ассистента.
+5. Разреши VIX доступ к микрофону. При системном вызове VoiceInteractionSession запускает foreground microphone service, который использует существующий распознаватель VIX и передаёт распознанную фразу в обработчик команд.
+
+### Infinix / XOS
+
+На Infinix названия пунктов могут различаться между версиями XOS. В приложении **Настройки** используй поиск по словам **«Цифровой помощник»**, **«Приложения по умолчанию»** или **«Assistant»**. Для жестовой навигации обычно: **Система → Системная навигация → Жесты**. Затем выбери VIX в качестве цифрового помощника Android.
+
+Если нижний свайп по центру просто возвращает на главный экран, попробуй свайп от нижнего угла внутрь: центр и углы обрабатываются Android по-разному.

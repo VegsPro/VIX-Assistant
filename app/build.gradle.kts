@@ -11,8 +11,8 @@ android {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
-        versionCode = 52
-        versionName = "0.27.3" // Background tile surface and dedicated sound settings
+        versionCode = 53
+        versionName = "0.27.4" // System assistant gesture, TTS selector and restored VIX sounds
     }
     signingConfigs {
         create("release") {

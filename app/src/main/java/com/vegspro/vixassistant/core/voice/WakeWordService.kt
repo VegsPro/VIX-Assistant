@@ -57,6 +57,9 @@ class WakeWordService : Service() {
     }
     private var listening = false
     private var externalSessionActive = false
+    private var assistantInvocationActive = false
+    private var cloudTtsPlayer: android.media.MediaPlayer? = null
+    @Volatile private var speechGeneration = 0
     @Volatile private var micReleaseInProgress = false
     private var stopped = false
     private var textToSpeech: TextToSpeech? = null
@@ -137,6 +140,41 @@ class WakeWordService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SYSTEM_ASSIST) {
+            micReleaseInProgress = false
+            assistantInvocationActive = true
+            externalSessionActive = true
+            awaitingFollowUpCommand = true
+            followUpExpiresAt = Long.MAX_VALUE
+            WakeListenerSettings(this).silenced = false
+            stopCurrentListening()
+            listening = false
+            if (useSystemRussian && systemRecognizer == null) initializeSystemRecognizer()
+            updateNotification("Системный вызов VIX • слушаю команду")
+            updateExternalSession("Слушаю…")
+            handler.postDelayed({
+                if (!stopped && assistantInvocationActive) startListening()
+            }, 450L)
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_ASSISTANT_CANCEL) {
+            assistantInvocationActive = false
+            awaitingFollowUpCommand = false
+            followUpExpiresAt = 0L
+            speechGeneration++
+            stopBackgroundSpeech()
+            stopCurrentListening()
+            listening = false
+            externalSessionActive = false
+            startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
+            val settings = WakeListenerSettings(this)
+            if (settings.enabled && settings.backgroundAllowed && !stopped) {
+                handler.postDelayed({ startListening() }, 300L)
+            } else {
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_TILE_START) {
             if (!WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) {
                 updateNotification("Сначала включи фоновое прослушивание и разреши работу в фоне в настройках VIX.")
@@ -244,12 +282,13 @@ class WakeWordService : Service() {
             return
         }
         if (!awaitingFollowUpCommand && ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
+        val settings = WakeListenerSettings(this)
+        if (micReleaseInProgress || listening || stopped ||
+            (!assistantInvocationActive && (!settings.enabled || !settings.backgroundAllowed))) return
         VoiceCuePlayer.play(this, VoiceCuePlayer.LISTENING)
         listeningSuppressed = false
-        if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         partialWakeHandled = false
         listening = true
-        val settings = WakeListenerSettings(this)
         if (settings.silenced) awaitingFollowUpCommand = false
         if (!awaitingFollowUpCommand && settings.wakeMode == WakeListenerSettings.MODE_FAST && settings.preferKeywordModel) {
             val store = WakeModelStore(this)
@@ -585,6 +624,9 @@ class WakeWordService : Service() {
     }
 
     private fun enterQuietMode() {
+        assistantInvocationActive = false
+        speechGeneration++
+        stopBackgroundSpeech()
         hideExternalSession()
         startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
         getSharedPreferences("vix_tile", MODE_PRIVATE).edit().putBoolean("active", false).apply()
@@ -607,34 +649,115 @@ class WakeWordService : Service() {
 
     private fun speakAndResume(message: String) {
         if (WakeListenerSettings(this).silenced) return
+        val generation = ++speechGeneration
         awaitingFollowUpCommand = true
-        followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+        followUpExpiresAt = if (assistantInvocationActive) Long.MAX_VALUE
+            else SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
         stopCurrentListening()
-        if (!ttsReady || textToSpeech == null || stopped) {
-            awaitingFollowUpCommand = true
-            followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-            handler.postDelayed({ startListening() }, 700)
+        if (!VoiceInteractionSettings(this).spokenResponses) {
+            updateExternalSession("Готово", message.take(120))
+            handler.postDelayed({ resumeAfterSpeech(generation) }, 300L)
+            return
+        }
+        val voice = ElevenLabsSettingsStore(this).load()
+        if (voice.enabled && voice.apiKey.isNotBlank() && voice.voiceId.isNotBlank()) {
+            updateNotification("Готовлю голосовой ответ…")
+            updateExternalSession("Готовлю голос…", message.take(100))
+            Thread({
+                val audio = runCatching { ElevenLabsTtsClient().synthesize(this@WakeWordService, message, voice) }
+                handler.post {
+                    if (generation != speechGeneration || stopped) return@post
+                    audio.onSuccess { file -> startCloudSpeech(file, message, generation) }
+                        .onFailure { speakWithAndroidTts(message, generation) }
+                }
+            }, "VIX-Background-TTS").start()
+            return
+        }
+        speakWithAndroidTts(message, generation)
+    }
+
+    private fun startCloudSpeech(file: java.io.File, message: String, generation: Int) {
+        runCatching {
+            cloudTtsPlayer?.release()
+            cloudTtsPlayer = android.media.MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                setOnPreparedListener { player ->
+                    if (generation != speechGeneration || stopped) {
+                        player.release()
+                        return@setOnPreparedListener
+                    }
+                    VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.SPEAKING)
+                    updateNotification("Говорю: " + message.take(90))
+                    updateExternalSession("Говорю…", message.take(100))
+                    player.start()
+                }
+                setOnCompletionListener { player ->
+                    player.release()
+                    if (cloudTtsPlayer === player) cloudTtsPlayer = null
+                    if (generation == speechGeneration) resumeAfterSpeech(generation)
+                }
+                setOnErrorListener { player, _, _ ->
+                    player.release()
+                    if (cloudTtsPlayer === player) cloudTtsPlayer = null
+                    if (generation == speechGeneration) speakWithAndroidTts(message, generation)
+                    true
+                }
+                prepareAsync()
+            }
+        }.onFailure {
+            stopCloudTtsPlayer()
+            if (generation == speechGeneration) speakWithAndroidTts(message, generation)
+        }
+    }
+
+    private fun speakWithAndroidTts(message: String, generation: Int) {
+        if (generation != speechGeneration || stopped) return
+        if (!ttsReady || textToSpeech == null) {
+            updateExternalSession("Ответ готов", message.take(120))
+            handler.postDelayed({ resumeAfterSpeech(generation) }, 700L)
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.SPEAKING); updateNotification("Говорю: " + message.take(90)); updateExternalSession("Говорю…", message.take(100)) }
+            override fun onStart(utteranceId: String?) {
+                if (generation != speechGeneration) return
+                VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.SPEAKING)
+                updateNotification("Говорю: " + message.take(90))
+                updateExternalSession("Говорю…", message.take(100))
+            }
             override fun onDone(utteranceId: String?) {
-                updateNotification("Ответил. Снова слушаю команду…")
-                updateExternalSession("Слушаю…")
-                awaitingFollowUpCommand = true
-                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-                handler.postDelayed({ startListening() }, 450)
+                handler.post { if (generation == speechGeneration) resumeAfterSpeech(generation) }
             }
             @Deprecated("Deprecated in Android")
             override fun onError(utteranceId: String?) {
-                updateNotification("Ответил. Снова слушаю команду…")
-                updateExternalSession("Слушаю…")
-                awaitingFollowUpCommand = true
-                followUpExpiresAt = SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
-                handler.postDelayed({ startListening() }, 700)
+                handler.post { if (generation == speechGeneration) resumeAfterSpeech(generation) }
             }
         })
-        textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-background-response")
+        val result = textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-background-response")
+            ?: TextToSpeech.ERROR
+        if (result == TextToSpeech.ERROR) handler.postDelayed({ resumeAfterSpeech(generation) }, 700L)
+    }
+
+    private fun resumeAfterSpeech(generation: Int) {
+        if (generation != speechGeneration || stopped) return
+        updateNotification("Ответил. Снова слушаю команду…")
+        updateExternalSession("Слушаю…")
+        awaitingFollowUpCommand = true
+        followUpExpiresAt = if (assistantInvocationActive) Long.MAX_VALUE
+            else SystemClock.elapsedRealtime() + FOLLOW_UP_WINDOW_MS
+        handler.postDelayed({
+            if (generation == speechGeneration && !stopped) startListening()
+        }, 450L)
+    }
+
+    private fun stopCloudTtsPlayer() {
+        runCatching { cloudTtsPlayer?.stop() }
+        runCatching { cloudTtsPlayer?.release() }
+        cloudTtsPlayer = null
+    }
+
+    private fun stopBackgroundSpeech() {
+        textToSpeech?.stop()
+        stopCloudTtsPlayer()
     }
 
     private fun runBackgroundAppCommand(command: String): String? {
@@ -767,6 +890,9 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        assistantInvocationActive = false
+        speechGeneration++
+        stopBackgroundSpeech()
         hideExternalSession()
         stopped = true
         handler.removeCallbacks(suppressionMonitor)
@@ -787,6 +913,8 @@ class WakeWordService : Service() {
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
         const val ACTION_TILE_START = "com.vegspro.vixassistant.action.TILE_START_CONVERSATION"
+        const val ACTION_SYSTEM_ASSIST = "com.vegspro.vixassistant.action.SYSTEM_ASSIST_INVOCATION"
+        const val ACTION_ASSISTANT_CANCEL = "com.vegspro.vixassistant.action.CANCEL_SYSTEM_ASSIST"
         const val ACTION_TILE_STOP = "com.vegspro.vixassistant.action.TILE_STOP_CONVERSATION"
         const val ACTION_QUIET = "com.vegspro.vixassistant.action.QUIET_UNTIL_WAKE_PHRASE"
         const val ACTION_RELEASE_MIC = "com.vegspro.vixassistant.action.RELEASE_WAKE_MIC"
