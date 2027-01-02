@@ -138,8 +138,16 @@ class WakeWordService : Service() {
             VixVoiceInteractionService.show(this, "Слушаю…")
             stopCurrentListening()
             listening = false
-            handler.postDelayed({ startListening() }, 350)
-            updateNotification("Голосовой разговор запущен. Слушаю команду…")
+            updateNotification("Голосовой разговор запущен.")
+            val listenerSettings = WakeListenerSettings(this)
+            if (listenerSettings.tileSpeakResponse && listenerSettings.wakeResponse.isNotBlank()) {
+                updateExternalSession("Говорю…", listenerSettings.wakeResponse)
+                speakAndResume(listenerSettings.wakeResponse)
+            } else {
+                updateExternalSession("Слушаю…")
+                handler.postDelayed({ startListening() }, 350)
+                updateNotification("Голосовой разговор запущен. Слушаю команду…")
+            }
             return START_STICKY
         }
         if (intent?.action == ACTION_TILE_STOP) {
