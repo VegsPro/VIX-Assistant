@@ -125,6 +125,33 @@ class WakeWordService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_TILE_START) {
+            if (!WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) {
+                updateNotification("Сначала включи фоновое прослушивание и разреши работу в фоне в настройках VIX.")
+                showWakeNotification("Открой VIX и включи фоновое прослушивание в настройках голоса.")
+                return START_NOT_STICKY
+            }
+            micReleaseInProgress = false
+            awaitingFollowUpCommand = true
+            followUpExpiresAt = Long.MAX_VALUE
+            externalSessionActive = true
+            VixVoiceInteractionService.show(this, "Слушаю…")
+            stopCurrentListening()
+            listening = false
+            handler.postDelayed({ startListening() }, 350)
+            updateNotification("Голосовой разговор запущен. Слушаю команду…")
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_TILE_STOP) {
+            awaitingFollowUpCommand = false
+            followUpExpiresAt = 0L
+            hideExternalSession()
+            stopCurrentListening()
+            listening = false
+            handler.postDelayed({ startListening() }, 250)
+            updateNotification("Фоновое ожидание имени ассистента возобновлено.")
+            return START_STICKY
+        }
         if (intent?.action == ACTION_RELEASE_MIC) {
             // Block late recognizer callbacks from restarting capture during ownership transfer.
             micReleaseInProgress = true
@@ -690,6 +717,8 @@ class WakeWordService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
+        const val ACTION_TILE_START = "com.vegspro.vixassistant.action.TILE_START_CONVERSATION"
+        const val ACTION_TILE_STOP = "com.vegspro.vixassistant.action.TILE_STOP_CONVERSATION"
         const val ACTION_RELEASE_MIC = "com.vegspro.vixassistant.action.RELEASE_WAKE_MIC"
         const val ACTION_MIC_RELEASED = "com.vegspro.vixassistant.action.WAKE_MIC_RELEASED"
         const val ACTION_ACK_WAKE = "com.vegspro.vixassistant.action.ACK_WAKE"
