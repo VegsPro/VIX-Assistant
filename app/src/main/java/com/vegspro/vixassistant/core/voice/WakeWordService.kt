@@ -137,6 +137,9 @@ class WakeWordService : Service() {
 
     private fun runBackgroundAssistantCommand(command: String) {
         if (command.isBlank()) return
+        stopAfterCurrentReply = false
+        getSharedPreferences(VoiceSessionControlTool.PREFS, MODE_PRIVATE).edit()
+            .remove(VoiceSessionControlTool.KEY_STOP_AFTER_REPLY).apply()
         if (backgroundTaskRunning) {
             speakAndResume("Я ещё выполняю предыдущую задачу. Дай мне немного времени.")
             return
