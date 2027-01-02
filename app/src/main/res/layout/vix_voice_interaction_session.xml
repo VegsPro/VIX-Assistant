@@ -41,7 +41,7 @@
                 android:layout_width="176dp"
                 android:layout_height="152dp"
                 android:layout_marginTop="8dp"
-                android:background="@android:color/transparent" />FrameLayout>
+                android:background="@android:color/transparent" />
         </LinearLayout>
 
         <TextView
