@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="360dp"
     android:background="@android:color/transparent">
+
+    <ImageButton
+        android:id="@+id/vixSessionStop"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="18dp"
+        android:background="@drawable/vix_voice_stop_button"
+        android:contentDescription="Остановить разговор и ждать фразу пробуждения"
+        android:padding="10dp"
+        android:src="@android:drawable/ic_menu_close_clear_cancel"
+        android:tint="#D8E9FF" />
 
     <View
         android:layout_width="match_parent"
