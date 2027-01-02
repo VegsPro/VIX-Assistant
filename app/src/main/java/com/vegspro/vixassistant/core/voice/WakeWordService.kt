@@ -780,6 +780,7 @@ class WakeWordService : Service() {
         const val ACTION_STOP = "com.vegspro.vixassistant.action.STOP_WAKE_LISTENER"
         const val ACTION_TILE_START = "com.vegspro.vixassistant.action.TILE_START_CONVERSATION"
         const val ACTION_TILE_STOP = "com.vegspro.vixassistant.action.TILE_STOP_CONVERSATION"
+        const val ACTION_QUIET = "com.vegspro.vixassistant.action.QUIET_UNTIL_WAKE_PHRASE"
         const val ACTION_RELEASE_MIC = "com.vegspro.vixassistant.action.RELEASE_WAKE_MIC"
         const val ACTION_MIC_RELEASED = "com.vegspro.vixassistant.action.WAKE_MIC_RELEASED"
         const val ACTION_ACK_WAKE = "com.vegspro.vixassistant.action.ACK_WAKE"
