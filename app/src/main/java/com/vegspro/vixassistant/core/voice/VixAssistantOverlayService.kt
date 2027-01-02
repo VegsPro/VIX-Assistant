@@ -19,8 +19,7 @@ import com.slaviboy.sirianimation.SiriAnimationView
 import com.vegspro.vixassistant.R
 
 /**
- * Floating assistant surface. The VIX mascot and Siri Orbis are two separate
- * views: the mascot keeps its own gentle pulse while Orbis renders below it.
+ * Floating assistant surface rendered as a single audio-reactive Siri Orbis.
  */
 class VixAssistantOverlayService : Service() {
     private var windowManager: WindowManager? = null
