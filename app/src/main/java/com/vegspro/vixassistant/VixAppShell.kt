@@ -1145,6 +1145,17 @@ fun AssistantHome(
                                     singleLine = true,
                                     label = { Text("Например: Слушаю") }
                                 )
+                                var tileSpeakResponse by remember { mutableStateOf(wakeSettings.tileSpeakResponse) }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Произносить фразу при нажатии плитки", color = fg, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                        Text(if (tileSpeakResponse) "VIX скажет заданную фразу и начнёт слушать." else "VIX сразу начнёт слушать без голосовой фразы.", color = muted, fontSize = 10.sp)
+                                    }
+                                    Switch(checked = tileSpeakResponse, onCheckedChange = {
+                                        tileSpeakResponse = it
+                                        wakeSettings.tileSpeakResponse = it
+                                    })
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Локальная модель пробуждения", color = fg, fontWeight = FontWeight.SemiBold)
