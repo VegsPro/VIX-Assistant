@@ -47,11 +47,14 @@ fun ElevenLabsSettingsDialog(initial: ElevenLabsSettings, onDismiss: () -> Unit,
                 ?: MISHU_VOICE_DMITRY
         )
     }
+    val hasGenericApiConfig = initial.provider == "custom" || initial.provider == "openai"
     var baseUrl by remember {
-        mutableStateOf(if (initial.provider == "mishubaobao") "https://api.openai.com/v1" else initial.baseUrl)
+        mutableStateOf(if (hasGenericApiConfig) initial.baseUrl else "https://api.openai.com/v1")
     }
-    var model by remember { mutableStateOf(initial.model.ifBlank { "tts-1" }) }
-    var apiVoice by remember { mutableStateOf(initial.voiceId.ifBlank { "alloy" }) }
+    var model by remember { mutableStateOf(if (hasGenericApiConfig) initial.model.ifBlank { "tts-1" } else "tts-1") }
+    var apiVoice by remember {
+        mutableStateOf(if (hasGenericApiConfig && initial.voiceId.isNotBlank()) initial.voiceId else "alloy")
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
