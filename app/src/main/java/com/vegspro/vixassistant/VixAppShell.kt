@@ -674,39 +674,6 @@ fun AssistantHome(
                                 }
                             }
                         }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = status.isNotBlank() && status !in setOf("Готов", "Готов к активации"),
-                            enter = fadeIn(tween(160)) + androidx.compose.animation.expandVertically(tween(190)),
-                            exit = fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(150))
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)
-                                    .clip(RoundedCornerShape(13.dp)).background(cardSurface)
-                                    .border(1.dp, accentSoftBorder, RoundedCornerShape(13.dp))
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                if (isPreparing || isThinking) {
-                                    androidx.compose.material3.CircularProgressIndicator(
-                                        modifier = Modifier.size(13.dp), strokeWidth = 1.7.dp, color = accentColor
-                                    )
-                                } else {
-                                    Icon(
-                                        if (isListening) Icons.Default.Mic else if (isResponding) Icons.Default.VolumeUp else Icons.Default.Info,
-                                        contentDescription = null, tint = accentColor, modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    status,
-                                    color = fg.copy(alpha = 0.88f),
-                                    fontSize = 10.sp,
-                                    maxLines = 2,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                        }
                         Spacer(Modifier.weight(1f))
                         Box(
                             Modifier.fillMaxWidth().heightIn(min = 390.dp, max = 400.dp),
@@ -779,7 +746,7 @@ fun AssistantHome(
                             }
                         }
                         Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 420f)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            val hasAgentActivity = taskRunning || agentLog.isNotEmpty()
+                            val hasAgentActivity = taskRunning || agentLog.isNotEmpty() || isPreparing || isThinking
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = hasAgentActivity && (orbState == SiriAnimationState.THINKING || showAgentThoughts),
                                 enter = androidx.compose.animation.fadeIn(tween(180)),
@@ -794,7 +761,7 @@ fun AssistantHome(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    if (orbState == SiriAnimationState.THINKING) Text("Думаю…", color = Color(0xFF9AA3AF).copy(alpha = 0.68f), fontSize = 11.sp)
+                                    if (orbState == SiriAnimationState.THINKING) Text(status.ifBlank { "Думаю…" }, color = Color(0xFF9AA3AF).copy(alpha = 0.82f), fontSize = 11.sp)
                                     if (showAgentThoughts && taskRunning && response.isNotBlank()) Text(response.take(220), color = Color(0xFFA6AFBA).copy(alpha = 0.72f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     if (showAgentThoughts && taskRunning && transcript.isNotBlank()) Text("Ты: " + transcript.take(90), color = Color(0xFFA6AFBA).copy(alpha = 0.52f), fontSize = 9.sp, maxLines = 1)
                                     if (showAgentThoughts) agentLog.takeLast(2).forEach { line ->
