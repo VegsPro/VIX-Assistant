@@ -339,6 +339,7 @@ class WakeWordService : Service() {
                 override fun onRmsChanged(rmsdB: Float) {
                     val level = ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
                     VixVoiceInteractionService.update(this@WakeWordService, "Слушаю…", null, level)
+                    VixAssistantOverlayService.update(this@WakeWordService, "Слушаю…", null, level)
                 }
                 override fun onError(error: Int) {
                     if (micReleaseInProgress) return
@@ -535,7 +536,10 @@ class WakeWordService : Service() {
     }
 
     private fun updateExternalSession(status: String, detail: String? = null) {
-        if (externalSessionActive) VixVoiceInteractionService.update(this, status, detail)
+        if (externalSessionActive) {
+            VixVoiceInteractionService.update(this, status, detail)
+            VixAssistantOverlayService.update(this, status, detail)
+        }
     }
 
     private fun hideExternalSession() {
