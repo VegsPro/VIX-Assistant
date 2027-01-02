@@ -432,15 +432,13 @@ fun AssistantHome(
             streamingAssistantTime = 0L
         }
     }
-    LaunchedEffect(page, messages.size) {
+    val chatImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    // Follow new messages, streamed tokens, and keyboard opening.
+    LaunchedEffect(page, messages.size, messages.lastOrNull()?.text, chatImeVisible) {
         if (page == "chat" && messages.isNotEmpty()) {
+            if (chatImeVisible) delay(100L)
+            withFrameNanos { }
             chatListState.animateScrollToItem(messages.lastIndex)
-        }
-    }
-    // Keep the newest streaming text in view even when the list size does not change.
-    LaunchedEffect(page, messages.lastOrNull()?.text) {
-        if (page == "chat" && messages.isNotEmpty()) {
-            chatListState.scrollToItem(messages.lastIndex)
         }
     }
     val useDarkTheme = true
@@ -853,11 +851,7 @@ fun AssistantHome(
                                                 .padding(horizontal = 11.dp, vertical = 8.dp)
                                         ) {
                                             if (m.text.isBlank() && taskRunning && m.role == "assistant") {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text("${assistantName} формирует ответ…", color = muted, fontSize = 12.sp)
-                                                    Spacer(Modifier.width(7.dp))
-                                                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = accentColor)
-                                                }
+                                                VixThinkingIndicator(accent = accentColor, muted = muted, assistantName = assistantName)
                                             } else {
                                                 SelectionContainer { MarkdownMessageText(m.text, fg, accentColor) }
                                             }
@@ -1850,6 +1844,34 @@ fun AssistantHome(
     }
 }
 
+
+@Composable
+private fun VixThinkingIndicator(accent: Color, muted: Color, assistantName: String) {
+    val transition = rememberInfiniteTransition(label = "vix-thinking")
+    val pulse by transition.animateFloat(initialValue = 0.78f, targetValue = 1.16f,
+        animationSpec = infiniteRepeatable(tween(720), RepeatMode.Reverse), label = "vix-thinking-pulse")
+    val travel by transition.animateFloat(initialValue = -4f, targetValue = 4f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "vix-thinking-travel")
+    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = 0.22f }
+                .background(Brush.radialGradient(listOf(accent, Color.Transparent)), CircleShape))
+            Box(Modifier.size(13.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                .background(Brush.linearGradient(listOf(accent, Color(0xFF8A7BFF))), CircleShape))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("$assistantName думает", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Подбираю ответ", color = muted, fontSize = 10.sp)
+                repeat(3) { index ->
+                    Box(Modifier.offset(y = (travel + index * 2f).dp).size(3.dp)
+                        .background(accent.copy(alpha = 0.58f + index * 0.12f), CircleShape))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun MarkdownMessageText(value: String, color: Color, accent: Color) {
