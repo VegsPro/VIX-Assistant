@@ -80,6 +80,18 @@
             android:name=".core.voice.VixVoiceInteractionSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".core.voice.VixRecognitionService"
+            android:label="VIX Assistant speech recognition"
+            android:permission="android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/vix_recognition_service" />
+        </service>
         <service android:name=".core.termux.TermuxResultService" android:exported="false" />
         <service android:name=".core.voice.VixAssistantOverlayService" android:exported="false" />
         <service android:name=".VixQuickSettingsTile" android:label="VIX Assistant" android:icon="@drawable/ic_vix_qs" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
