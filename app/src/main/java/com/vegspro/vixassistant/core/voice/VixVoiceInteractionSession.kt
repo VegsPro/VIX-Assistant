@@ -165,7 +165,6 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     }
 
     override fun onDestroy() {
-        pulse?.cancel()
         siriOrbView?.pause()
         if (receiverRegistered) runCatching { context.unregisterReceiver(stateReceiver) }
         receiverRegistered = false
