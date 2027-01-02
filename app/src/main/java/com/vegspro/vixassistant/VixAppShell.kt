@@ -110,6 +110,12 @@ private val UiMuted = Color(0xFF91A6C5)
 
 private data class UiMessage(val role: String, val text: String, val time: Long)
 private data class UiConversation(val id: Long, val title: String, val updated: Long, val messages: List<UiMessage>)
+private data class VoiceCueOption(
+    val key: String,
+    val title: String,
+    val description: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1117,11 +1123,15 @@ fun AssistantHome(
                                     Switch(checked = sounds, onCheckedChange = { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) })
                                 }
                                 listOf(
-                                    Triple(VoiceCuePlayer.LISTENING, "Слушаю", "VIX начал слушать тебя", Icons.Default.Mic),
-                                    Triple(VoiceCuePlayer.THINKING, "Думаю", "Ассистент обрабатывает запрос", Icons.Default.Psychology),
-                                    Triple(VoiceCuePlayer.REASONING, "Размышляю", "Ассистент выполняет этап анализа", Icons.Default.AutoAwesome),
-                                    Triple(VoiceCuePlayer.SPEAKING, "Говорю", "Начинается голосовой ответ", Icons.Default.RecordVoiceOver)
-                                ).forEach { (key, title, description, icon) ->
+                                    VoiceCueOption(VoiceCuePlayer.LISTENING, "Слушаю", "VIX начал слушать тебя", Icons.Default.Mic),
+                                    VoiceCueOption(VoiceCuePlayer.THINKING, "Думаю", "Ассистент обрабатывает запрос", Icons.Default.AutoAwesome),
+                                    VoiceCueOption(VoiceCuePlayer.REASONING, "Размышляю", "Ассистент выполняет этап анализа", Icons.Default.GraphicEq),
+                                    VoiceCueOption(VoiceCuePlayer.SPEAKING, "Говорю", "Начинается голосовой ответ", Icons.Default.MusicNote)
+                                ).forEach { option ->
+                                    val key = option.key
+                                    val title = option.title
+                                    val description = option.description
+                                    val icon = option.icon
                                     Column(
                                         Modifier.fillMaxWidth().padding(vertical = 5.dp)
                                             .clip(RoundedCornerShape(19.dp)).background(cardSurface)
@@ -1147,9 +1157,9 @@ fun AssistantHome(
                                                 onClick = { activeCueImportKey = key; voiceCuePicker.launch(arrayOf("audio/*")) },
                                                 modifier = Modifier.weight(1f),
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)
-                                            ) { Icon(Icons.Default.FileUpload, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Выбрать", fontSize = 11.sp) }
+                                            ) { Icon(Icons.Default.AttachFile, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Выбрать", fontSize = 11.sp) }
                                             IconButton(onClick = { VoiceCuePlayer.setImported(context, key, null) }) {
-                                                Icon(Icons.Default.RestartAlt, "Сбросить звук", tint = muted)
+                                                Icon(Icons.Default.Refresh, "Сбросить звук", tint = muted)
                                             }
                                         }
                                         Text(if (VoiceCuePlayer.imported(context, key) != null) "Используется выбранный аудиофайл" else "Используется встроенный сигнал", color = muted, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
