@@ -1,8 +1,6 @@
 package com.vegspro.vixassistant.core.voice
 
 import android.Manifest
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,8 +11,6 @@ import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.LayoutInflater
 import android.view.View
-import android.view.animation.AccelerateDecelerateInterpolator
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.slaviboy.sirianimation.SiriAnimationConfig
@@ -29,9 +25,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     private var statusView: TextView? = null
     private var detailView: TextView? = null
     private var progressView: android.widget.ProgressBar? = null
-    private var mascotView: ImageView? = null
     private var siriOrbView: SiriAnimationView? = null
-    private var pulse: AnimatorSet? = null
     private var receiverRegistered = false
     private var ownsAssistantMic = false
 
@@ -60,7 +54,6 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         statusView = view.findViewById(R.id.vixSessionStatus)
         detailView = view.findViewById(R.id.vixSessionDetail)
         progressView = view.findViewById(R.id.vixSessionProgress)
-        val mascot = view.findViewById<ImageView>(R.id.vixSessionOrb)
         val siriOrb = view.findViewById<SiriAnimationView>(R.id.vixSessionSiriOrb).apply {
             style = SiriAnimationStyle.ORB
             config = SiriAnimationConfig(
@@ -76,20 +69,8 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
             setState(SiriAnimationState.IDLE, animate = false)
             setAudioLevel(0f)
         }
-        mascotView = mascot
         siriOrbView = siriOrb
 
-        val scaleX = ObjectAnimator.ofFloat(mascot, View.SCALE_X, 1f, 1.055f, 1f).apply {
-            duration = 1500
-            repeatCount = ObjectAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-        }
-        val scaleY = ObjectAnimator.ofFloat(mascot, View.SCALE_Y, 1f, 1.055f, 1f).apply {
-            duration = 1500
-            repeatCount = ObjectAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-        }
-        pulse = AnimatorSet().apply { playTogether(scaleX, scaleY) }
         return view
     }
 
@@ -107,7 +88,6 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") context.registerReceiver(stateReceiver, filter)
         receiverRegistered = true
-        pulse?.start()
 
         val shouldStartListening = args?.getBoolean(VixVoiceInteractionService.EXTRA_START_LISTENING, true) ?: true
         if (!shouldStartListening) return
@@ -141,16 +121,13 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
 
     private fun updateAudioLevel(rawLevel: Float) {
         val level = rawLevel.coerceIn(0f, 1f)
-        // Keep the VIX mascot's pulse independent from the separate Orbis below it.
-        mascotView?.translationY = -level * 5f * context.resources.displayMetrics.density
-        mascotView?.alpha = 0.78f + level * 0.22f
         siriOrbView?.setAudioLevel(level)
     }
 
     private fun animationStateFor(status: String): SiriAnimationState {
         val value = status.lowercase(java.util.Locale.ROOT)
         return when {
-            listOf("слуш", "распозн", "listening").any(value::contains) -> SiriAnimationState.LISTENING
+            listOf("слуш", "слыш", "распозн", "listening").any(value::contains) -> SiriAnimationState.LISTENING
             listOf("говор", "озвуч", "отвеч", "speaking").any(value::contains) -> SiriAnimationState.SPEAKING
             listOf("дума", "обрабаты", "планир", "выполня", "провер", "подготов", "подключ", "thinking").any(value::contains) -> SiriAnimationState.THINKING
             else -> SiriAnimationState.IDLE
@@ -169,9 +146,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
             }
         }
         ownsAssistantMic = false
-        pulse?.cancel()
         siriOrbView?.pause()
-        mascotView?.apply { translationY = 0f; alpha = 1f }
         siriOrbView?.setAudioLevel(0f)
         if (receiverRegistered) {
             runCatching { context.unregisterReceiver(stateReceiver) }
@@ -186,7 +161,6 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         if (receiverRegistered) runCatching { context.unregisterReceiver(stateReceiver) }
         receiverRegistered = false
         root = null
-        mascotView = null
         siriOrbView = null
         progressView = null
         super.onDestroy()
