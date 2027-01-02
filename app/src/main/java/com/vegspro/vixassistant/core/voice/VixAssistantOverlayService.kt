@@ -75,6 +75,9 @@ class VixAssistantOverlayService : Service() {
         val halo = view.findViewById<View>(R.id.vixSessionHalo)
         val ring = view.findViewById<View>(R.id.vixSessionRing)
         val sphere = view.findViewById<View>(R.id.vixSessionSphere)
+        view.findViewById<android.widget.ImageButton>(R.id.vixSessionStop).setOnClickListener {
+            startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_QUIET))
+        }
         statusView = status
         detailView = detail
         sphereView = sphere
@@ -90,12 +93,10 @@ class VixAssistantOverlayService : Service() {
         )
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
