@@ -5,10 +5,12 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 
 /**
- * Small background-safe cue player. User imports are persisted as content URIs;
- * built-in cues use Android's bundled notification tone generator.
+ * Background-safe cue player. Imported files are persisted as content URIs.
+ * Test playback can explicitly bypass the automatic-cues master switch.
  */
 object VoiceCuePlayer {
     const val LISTENING = "listening"
@@ -18,6 +20,7 @@ object VoiceCuePlayer {
     val keys = listOf(LISTENING, THINKING, REASONING, SPEAKING)
 
     fun setImported(context: Context, key: String, uri: Uri?) {
+        if (key !in keys) return
         context.getSharedPreferences("vix_voice_cues", Context.MODE_PRIVATE).edit()
             .putString("uri_$key", uri?.toString()).apply()
     }
@@ -25,20 +28,31 @@ object VoiceCuePlayer {
     fun imported(context: Context, key: String): String? =
         context.getSharedPreferences("vix_voice_cues", Context.MODE_PRIVATE).getString("uri_$key", null)
 
-    fun play(context: Context, key: String) {
-        if (!VoiceInteractionSettings(context).soundCues || key !in keys) return
+    fun play(context: Context, key: String, force: Boolean = false) {
+        if (key !in keys) return
+        if (!force && !VoiceInteractionSettings(context).soundCues) return
+
         val uri = imported(context, key)
         if (!uri.isNullOrBlank()) {
-            runCatching {
-                val player = MediaPlayer.create(context.applicationContext, Uri.parse(uri)) ?: return
-                player.setOnCompletionListener { it.release() }
-                player.setOnErrorListener { mp, _, _ -> mp.release(); true }
-                player.start()
-            }.onFailure { playBuiltIn(key) }
-        } else playBuiltIn(key)
+            val player = runCatching {
+                MediaPlayer.create(context.applicationContext, Uri.parse(uri))
+            }.getOrNull()
+            if (player != null) {
+                runCatching {
+                    player.setOnCompletionListener { it.release() }
+                    player.setOnErrorListener { mp, _, _ -> mp.release(); true }
+                    player.start()
+                }.onFailure {
+                    runCatching { player.release() }
+                    playBuiltIn(context, key)
+                }
+                return
+            }
+        }
+        playBuiltIn(context, key)
     }
 
-    private fun playBuiltIn(key: String) {
+    private fun playBuiltIn(context: Context, key: String) {
         val tone = when (key) {
             LISTENING -> ToneGenerator.TONE_PROP_ACK
             THINKING -> ToneGenerator.TONE_PROP_BEEP
@@ -46,9 +60,12 @@ object VoiceCuePlayer {
             else -> ToneGenerator.TONE_PROP_NACK
         }
         runCatching {
-            val generator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 58)
-            generator.startTone(tone, 180)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ generator.release() }, 350)
+            val generator = ToneGenerator(AudioManager.STREAM_MUSIC, 78)
+            if (!generator.startTone(tone, 230)) {
+                generator.release()
+                return
+            }
+            Handler(Looper.getMainLooper()).postDelayed({ runCatching { generator.release() } }, 500L)
         }
     }
 }
