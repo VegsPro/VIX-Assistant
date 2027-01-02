@@ -28,6 +28,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     private var siriOrbView: SiriAnimationView? = null
     private var receiverRegistered = false
     private var ownsAssistantMic = false
+    private var dismissedByBack = false
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -134,11 +135,19 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         }
     }
 
+    override fun onBackPressed() {
+        // A system back button or edge-swipe explicitly ends this voice session.
+        dismissedByBack = true
+        runCatching {
+            context.startService(Intent(context, WakeWordService::class.java).setAction(WakeWordService.ACTION_SESSION_DISMISS))
+        }
+        super.onBackPressed()
+    }
+
     override fun onHide() {
-        // Hiding/minimizing the assistant surface ends this interactive session.
-        // ACTION_ASSISTANT_CANCEL stops capture, speech and pending work; the
-        // service may return to wake-phrase-only listening if that feature is enabled.
-        if (ownsAssistantMic) {
+        // Programmatic hide may return to wake-phrase standby. Back is an explicit
+        // user stop and is handled separately without restarting any microphone.
+        if (ownsAssistantMic && !dismissedByBack) {
             runCatching {
                 context.startService(
                     Intent(context, WakeWordService::class.java).setAction(WakeWordService.ACTION_ASSISTANT_CANCEL)
