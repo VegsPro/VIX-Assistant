@@ -51,6 +51,9 @@ class VixRecognitionService : RecognitionService() {
                     override fun onPartialResults(partialResults: Bundle?) {
                         if (partialResults != null) callback.partialResults(partialResults)
                     }
+                    // RecognitionListener requires onEvent, but RecognitionService.Callback
+                    // has no matching event() method to forward to.
+                    override fun onEvent(eventType: Int, params: Bundle?) = Unit
                 })
                 recognizer.startListening(
                     intent ?: Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
