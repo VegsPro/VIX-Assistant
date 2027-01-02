@@ -11,8 +11,8 @@ android {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
-        versionCode = 51
-        versionName = "0.27.2" // Assistant discovery and recognition service fix
+        versionCode = 52
+        versionName = "0.27.3" // Background tile surface and dedicated sound settings
     }
     signingConfigs {
         create("release") {
