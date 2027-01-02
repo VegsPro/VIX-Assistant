@@ -293,6 +293,7 @@ class WakeWordService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_TILE_START) {
+            stopAfterCurrentReply = false
             if (!WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) {
                 updateNotification("Сначала включи фоновое прослушивание и разреши работу в фоне в настройках VIX.")
                 showWakeNotification("Открой VIX и включи фоновое прослушивание в настройках голоса.")
@@ -859,11 +860,9 @@ class WakeWordService : Service() {
             followUpExpiresAt = 0L
             stopCurrentListening()
             listening = false
-            externalSessionActive = false
-            hideExternalSession()
-            startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
             updateNotification("Голосовой сеанс завершён. Микрофон выключен.")
-            stopSelf()
+            updateExternalSession("Готово. Микрофон выключен.")
+            // Keep the result visible, but do not schedule any new recognition.
             return
         }
         updateNotification("Ответил. Снова слушаю команду…")
