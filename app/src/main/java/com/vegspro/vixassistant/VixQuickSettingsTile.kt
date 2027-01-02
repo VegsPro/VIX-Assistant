@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.content.Intent
+import android.app.PendingIntent
 import androidx.core.content.ContextCompat
 import com.vegspro.vixassistant.R
 import android.os.Build
@@ -63,6 +64,21 @@ class VixQuickSettingsTile : TileService() {
             icon = enlargedTileIcon()
             if (Build.VERSION.SDK_INT >= 29) subtitle = if (active) "Начать разговор" else "Остановить разговор"
             updateTile()
+        }
+        // Collapse the shade only on start. Stopping leaves Quick Settings open.
+        if (!active) {
+            val collapseIntent = Intent(this, VixTileCollapseActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            if (Build.VERSION.SDK_INT >= 34) {
+                val pending = PendingIntent.getActivity(
+                    this, 731, collapseIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                startActivityAndCollapse(pending)
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(collapseIntent)
+            }
         }
     }
 }
