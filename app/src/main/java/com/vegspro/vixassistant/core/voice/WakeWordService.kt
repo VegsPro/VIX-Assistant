@@ -146,16 +146,14 @@ class WakeWordService : Service() {
             micReleaseInProgress = false
             awaitingFollowUpCommand = true
             followUpExpiresAt = Long.MAX_VALUE
-            val appIsForeground = getSharedPreferences("vix_app_state", MODE_PRIVATE)
-                .getBoolean("foreground", false)
-            externalSessionActive = !appIsForeground
-            if (externalSessionActive && android.provider.Settings.canDrawOverlays(this)) {
+            // A deliberate tile tap always requests the floating voice surface,
+            // even when MainActivity was underneath the Quick Settings shade.
+            externalSessionActive = true
+            if (android.provider.Settings.canDrawOverlays(this)) {
                 startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_SHOW))
-                VixVoiceInteractionService.show(this, "Подключаю микрофон…")
-            } else {
-                startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
-                VixVoiceInteractionService.hide(this)
             }
+            // Keep the system voice session as a fallback on devices without overlay access.
+            VixVoiceInteractionService.show(this, "Подключаю микрофон…")
             stopCurrentListening()
             listening = false
             updateNotification("Запускаю микрофон…")
