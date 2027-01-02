@@ -878,6 +878,13 @@ class MainActivity : ComponentActivity() {
 
     private fun speak(message: String) {
         if (wakeSettings.silenced || message.isBlank() || isErrorMessage(message)) return
+        // Voice is a separate output channel: remove visual emoji without changing chat text.
+        val spokenMessage = message
+            .replace(Regex("[\\uD83C-\\uDBFF][\\uDC00-\\uDFFF]"), " ")
+            .replace(Regex("[\\u2600-\\u27BF\\uFE0F\\u200D]"), " ")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
+        if (spokenMessage.isBlank()) return
         recognitionRequested = false
         localSpeechEngine.stopListening()
         recognizer?.cancel()
@@ -886,13 +893,13 @@ class MainActivity : ComponentActivity() {
         interruptRecognizerActive = false
         interruptMonitorRetries = 0
         speechInterrupted = false
-        lastSpokenText = message
+        lastSpokenText = spokenMessage
         val eleven = elevenLabsSettingsStore.load()
         if (voiceSettings.spokenResponses && eleven.enabled && eleven.apiKey.isNotBlank() && eleven.voiceId.isNotBlank()) {
             ttsSpeaking = true
             statusText = "Готовлю голос ElevenLabs..."
             speechExecutor.execute {
-                val audio = runCatching { elevenLabsClient.synthesize(this, message, eleven) }
+                val audio = runCatching { elevenLabsClient.synthesize(this, spokenMessage, eleven) }
                 runOnUiThread {
                     if (audio.isSuccess) {
                         runCatching {
@@ -941,7 +948,7 @@ class MainActivity : ComponentActivity() {
                 @Deprecated("Deprecated in Android")
                 override fun onError(utteranceId: String?) { runOnUiThread { if (speechInterrupted) { speechInterrupted = false; return@runOnUiThread }; VixAudioVisualState.reset(); finishSpeech() } }
             })
-            textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
+            textToSpeech?.speak(spokenMessage, TextToSpeech.QUEUE_FLUSH, null, "vix-response")
         } else {
             ttsSpeaking = false
             if (continuousConversation && !textInteractionActive) mainHandler.postDelayed({ startOfflineListening() }, 250)
