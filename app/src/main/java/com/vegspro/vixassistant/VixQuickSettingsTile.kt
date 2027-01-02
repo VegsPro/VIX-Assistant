@@ -92,8 +92,4 @@ class VixQuickSettingsTile : TileService() {
         }
     }
 
-    override fun onStartListeningAgain() {
-        super.onStartListeningAgain()
-        onStartListening()
-    }
 }
