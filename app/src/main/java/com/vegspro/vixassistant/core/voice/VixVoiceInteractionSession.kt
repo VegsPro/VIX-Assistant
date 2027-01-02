@@ -12,6 +12,11 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.service.voice.VoiceInteractionSession
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -31,6 +36,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     private var detailView: TextView? = null
     private var pulse: AnimatorSet? = null
     private var receiverRegistered = false
+    private var speechRecognizer: SpeechRecognizer? = null
 
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -75,9 +81,11 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         else @Suppress("DEPRECATION") context.registerReceiver(stateReceiver, filter)
         receiverRegistered = true
         pulse?.start()
+        startListening()
     }
 
     override fun onHide() {
+        stopListening()
         pulse?.cancel()
         if (receiverRegistered) {
             runCatching { context.unregisterReceiver(stateReceiver) }
@@ -86,7 +94,83 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         super.onHide()
     }
 
+    private fun startListening() {
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            statusView?.text = "Нужен доступ к микрофону"
+            detailView?.text = "Разреши VIX доступ к микрофону в настройках приложения."
+            detailView?.visibility = View.VISIBLE
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            statusView?.text = "Распознавание недоступно"
+            detailView?.text = "На устройстве не найден системный сервис распознавания речи."
+            detailView?.visibility = View.VISIBLE
+            return
+        }
+        runCatching {
+            speechRecognizer?.destroy()
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).also { recognizer ->
+                recognizer.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        statusView?.text = "Слушаю…"
+                        detailView?.visibility = View.GONE
+                    }
+                    override fun onBeginningOfSpeech() { statusView?.text = "Слушаю…" }
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() { statusView?.text = "Думаю…" }
+                    override fun onError(error: Int) {
+                        statusView?.text = "Не удалось услышать"
+                        detailView?.text = when (error) {
+                            SpeechRecognizer.ERROR_AUDIO -> "Ошибка микрофона."
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на микрофон."
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Проблема с сетью распознавания."
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Речь не распознана. Нажми плитку и попробуй ещё раз."
+                            else -> "Ошибка распознавания речи ($error)."
+                        }
+                        detailView?.visibility = View.VISIBLE
+                    }
+                    override fun onResults(results: Bundle?) {
+                        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        statusView?.text = if (phrase.isBlank()) "Не расслышал" else "Распознано"
+                        detailView?.text = phrase
+                        detailView?.visibility = if (phrase.isBlank()) View.GONE else View.VISIBLE
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        if (phrase.isNotBlank()) {
+                            statusView?.text = "Слушаю…"
+                            detailView?.text = phrase
+                            detailView?.visibility = View.VISIBLE
+                        }
+                    }
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                }
+                recognizer.startListening(request)
+            }
+        }.onFailure {
+            statusView?.text = "Не удалось включить микрофон"
+            detailView?.text = it.message ?: "Неизвестная ошибка."
+            detailView?.visibility = View.VISIBLE
+        }
+    }
+
+    private fun stopListening() {
+        runCatching { speechRecognizer?.stopListening() }
+        runCatching { speechRecognizer?.cancel() }
+        runCatching { speechRecognizer?.destroy() }
+        speechRecognizer = null
+    }
+
     override fun onDestroy() {
+        stopListening()
         pulse?.cancel()
         if (receiverRegistered) runCatching { context.unregisterReceiver(stateReceiver) }
         receiverRegistered = false
