@@ -75,9 +75,6 @@ class VixAssistantOverlayService : Service() {
         val halo = view.findViewById<View>(R.id.vixSessionHalo)
         val ring = view.findViewById<View>(R.id.vixSessionRing)
         val sphere = view.findViewById<View>(R.id.vixSessionSphere)
-        view.findViewById<android.widget.ImageButton>(R.id.vixSessionStop).setOnClickListener {
-            startService(Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_QUIET))
-        }
         statusView = status
         detailView = detail
         sphereView = sphere
