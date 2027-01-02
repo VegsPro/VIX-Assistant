@@ -24,6 +24,7 @@ import com.vegspro.vixassistant.core.voice.AssistantPreferencesStore
 import com.vegspro.vixassistant.core.voice.ScenarioStore
 import com.vegspro.vixassistant.core.voice.TaskStore
 import com.vegspro.vixassistant.core.voice.TaskStoreTool
+import com.vegspro.vixassistant.core.voice.VoiceSessionControlTool
 
 class AssistantEngine(
     private val context: Context,
@@ -40,7 +41,7 @@ class AssistantEngine(
     private val observer: (AgentEvent) -> Unit = {}
 ) {
     private val memoryLibrary = MemoryLibraryStore(context)
-    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore, context), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary), TaskStoreTool(TaskStore(context))))
+    private val registry = ToolRegistry(listOf(LocalCommandTool(localExecutor), WorkspaceTool(workspaceManager), termuxTool, ScreenAccessibilityTool(), AndroidAppsTool(context), HttpsFetchTool(), NotificationHistoryTool(notificationStore, context), MediaControlsTool(), AssistantSettingsTool(assistantSettings), MemoryLibraryTool(memoryLibrary), TaskStoreTool(TaskStore(context)), VoiceSessionControlTool(context)))
     private val offlinePlanner = RuleBasedPlanner()
     private val modelPlanner = ModelTaskPlanner()
     private val scenarioStore = ScenarioStore(context)
@@ -69,11 +70,7 @@ class AssistantEngine(
         }
         personalOrganizer.handleCommand(request)?.let { return rememberAnswer(it) }
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
-        // Timers are intentionally not intercepted here. The model decides whether to call the timer tool.
-        val taskPermissionMode = if (agentMode) ActionPermissionsStore.Mode.AGENT else ActionPermissionsStore.Mode.DIALOG
-        if (actionPermissions.isAllowed(taskPermissionMode, "android.tasks") && autonomyStore.isToolEnabled("android.tasks")) {
-            taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
-        }
+        // Tasks are model-planned through android.tasks so the assistant can reply in its own conversational voice.
         val previousConversationEntry = if (assistantSettings.memoryEnabled) memory.read().lastOrNull() else null
         val requestStartedAt = System.currentTimeMillis()
         val conversationGapMs = previousConversationEntry?.let { (requestStartedAt - it.timestamp).coerceAtLeast(0L) }
