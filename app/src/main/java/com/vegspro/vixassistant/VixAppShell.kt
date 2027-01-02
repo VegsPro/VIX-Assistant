@@ -524,13 +524,15 @@ fun AssistantHome(
             ) { currentPage ->
                 when (currentPage) {
                 "voice" -> {
-                    val isListening = status.contains("слуш", true) || status.contains("распозн", true) || status.contains("подключаю микрофон", true) || status.contains("перезапускаю микрофон", true)
+                    val isPreparing = listOf("подготов", "загруж", "запуска", "освобожда", "подключаю микрофон", "инициализ").any { status.contains(it, true) }
+                    val isListening = status.contains("слуш", true) || status.contains("распозн", true) || status.contains("микрофон активен", true)
                     val isSpeaking = status.contains("говор", true)
                     val isResponding = isSpeaking || status.contains("отвеч", true) || status.contains("готовлю голос", true)
+                    val isThinking = status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) || status.contains("проверя", true)
                     val orbState = when {
+                        isPreparing || isThinking -> SiriAnimationState.THINKING
                         isListening -> SiriAnimationState.LISTENING
                         isResponding -> SiriAnimationState.SPEAKING
-                        status.contains("обрабаты", true) || status.contains("планир", true) || status.contains("выполня", true) -> SiriAnimationState.THINKING
                         else -> SiriAnimationState.IDLE
                     }
                     val orbMotion = rememberInfiniteTransition(label = "vix-home-orb")
@@ -670,6 +672,39 @@ fun AssistantHome(
                                 IconButton(onClick = { fileSwipeOffset = if (fileSwipeOffset < 0f) -1f else 1f; fileSwipeDismiss = true }, modifier = Modifier.size(34.dp)) {
                                     Icon(Icons.Default.Close, "Скрыть файл", tint = muted, modifier = Modifier.size(15.dp))
                                 }
+                            }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = status.isNotBlank() && status !in setOf("Готов", "Готов к активации"),
+                            enter = fadeIn(tween(160)) + androidx.compose.animation.expandVertically(tween(190)),
+                            exit = fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(tween(150))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)
+                                    .clip(RoundedCornerShape(13.dp)).background(cardSurface)
+                                    .border(1.dp, accentSoftBorder, RoundedCornerShape(13.dp))
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (isPreparing || isThinking) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp), strokeWidth = 1.7.dp, color = accentColor
+                                    )
+                                } else {
+                                    Icon(
+                                        if (isListening) Icons.Default.Mic else if (isResponding) Icons.Default.VolumeUp else Icons.Default.Info,
+                                        contentDescription = null, tint = accentColor, modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    status,
+                                    color = fg.copy(alpha = 0.88f),
+                                    fontSize = 10.sp,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
                             }
                         }
                         Spacer(Modifier.weight(1f))

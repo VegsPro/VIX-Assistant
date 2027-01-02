@@ -68,6 +68,17 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
+        <ProgressBar
+            android:id="@+id/vixSessionProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="112dp"
+            android:layout_height="3dp"
+            android:layout_marginTop="10dp"
+            android:indeterminate="true"
+            android:indeterminateTint="#438FFF"
+            android:progressTint="#438FFF"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/vixSessionDetail"
             android:layout_width="wrap_content"

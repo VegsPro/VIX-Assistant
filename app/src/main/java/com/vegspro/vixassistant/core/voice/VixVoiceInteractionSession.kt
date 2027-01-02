@@ -17,13 +17,13 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import com.vegspro.vixassistant.MainActivity
 import com.vegspro.vixassistant.R
 
 class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(context) {
     private var root: View? = null
     private var statusView: TextView? = null
     private var detailView: TextView? = null
+    private var progressView: android.widget.ProgressBar? = null
     private var sphereView: View? = null
     private var pulse: AnimatorSet? = null
     private var receiverRegistered = false
@@ -37,6 +37,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
                     val detail = intent.getStringExtra(VixVoiceInteractionService.EXTRA_DETAIL).orEmpty()
                     detailView?.text = detail
                     detailView?.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
+                    progressView?.visibility = if (isLoadingStatus(statusView?.text?.toString().orEmpty())) View.VISIBLE else View.GONE
                     val level = intent.getFloatExtra(VixVoiceInteractionService.EXTRA_LEVEL, -1f)
                     if (level >= 0f) {
                         val scale = 1f + level * 0.22f
@@ -55,6 +56,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         root = view
         statusView = view.findViewById(R.id.vixSessionStatus)
         detailView = view.findViewById(R.id.vixSessionDetail)
+        progressView = view.findViewById(R.id.vixSessionProgress)
         val orb = view.findViewById<ImageView>(R.id.vixSessionOrb)
         val halo = view.findViewById<View>(R.id.vixSessionHalo)
         val ring = view.findViewById<View>(R.id.vixSessionRing)
@@ -102,7 +104,8 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        statusView?.text = args?.getString(VixVoiceInteractionService.EXTRA_STATUS) ?: "Слушаю…"
+        statusView?.text = args?.getString(VixVoiceInteractionService.EXTRA_STATUS) ?: "Подготавливаю ассистента…"
+        progressView?.visibility = View.VISIBLE
         val filter = IntentFilter().apply {
             addAction(VixVoiceInteractionService.ACTION_UPDATE)
             addAction(VixVoiceInteractionService.ACTION_SESSION_HIDE)
@@ -116,14 +119,9 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         if (!shouldStartListening) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             statusView?.text = "Нужен доступ к микрофону"
-            detailView?.text = "Открой VIX и разреши доступ к микрофону. После этого системный жест начнёт слушать."
+            detailView?.text = "Один раз открой VIX вручную и разреши доступ к микрофону. После выдачи разрешения жест будет работать без перехода в приложение."
             detailView?.visibility = View.VISIBLE
-            runCatching {
-                context.startActivity(Intent(context, MainActivity::class.java).apply {
-                    action = MainActivity.ACTION_OPEN_VOICE_FROM_ASSIST
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                })
-            }
+            progressView?.visibility = View.GONE
             return
         }
         runCatching {
@@ -132,22 +130,22 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
                 Intent(context, WakeWordService::class.java).setAction(WakeWordService.ACTION_SYSTEM_ASSIST)
             )
             ownsAssistantMic = true
-            statusView?.text = "Слушаю…"
-            detailView?.visibility = View.GONE
+            statusView?.text = "Подключаю микрофон…"
+            detailView?.text = "Подготавливаю распознавание речи."
+            detailView?.visibility = View.VISIBLE
+            progressView?.visibility = View.VISIBLE
         }.onFailure {
             statusView?.text = "Не удалось включить микрофон"
             detailView?.text = it.message ?: "Android не разрешил запустить голосовой сеанс."
             detailView?.visibility = View.VISIBLE
+            progressView?.visibility = View.GONE
         }
     }
 
     override fun onHide() {
-        if (ownsAssistantMic) {
-            runCatching {
-                context.startService(Intent(context, WakeWordService::class.java).setAction(WakeWordService.ACTION_ASSISTANT_CANCEL))
-            }
-            ownsAssistantMic = false
-        }
+        // Android may hide the assistant surface after hand-off. Keep the
+        // foreground microphone service alive and let it finish in background.
+        ownsAssistantMic = false
         pulse?.cancel()
         sphereView?.apply { scaleX = 1f; scaleY = 1f; alpha = 1f }
         if (receiverRegistered) {
@@ -163,6 +161,12 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         receiverRegistered = false
         root = null
         sphereView = null
+        progressView = null
         super.onDestroy()
+    }
+
+    private fun isLoadingStatus(value: String): Boolean {
+        val text = value.lowercase(java.util.Locale.ROOT)
+        return listOf("подготов", "загруж", "запуск", "подключ", "обрабаты", "дума", "планир", "выполня", "проверя").any(text::contains)
     }
 }

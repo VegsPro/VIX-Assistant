@@ -22,6 +22,14 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import com.vegspro.vixassistant.MainActivity
 import com.vegspro.vixassistant.core.agent.AndroidAppsTool
+import com.vegspro.vixassistant.core.agent.ActionApproval
+import com.vegspro.vixassistant.core.agent.AssistantEngine
+import com.vegspro.vixassistant.core.memory.ConversationMemory
+import com.vegspro.vixassistant.core.models.ModelConfigStore
+import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
+import com.vegspro.vixassistant.core.workspace.WorkspaceManager
+import com.vegspro.vixassistant.core.termux.TermuxTool
+import com.vegspro.vixassistant.core.notifications.NotificationHistoryStore
 import com.vegspro.vixassistant.core.notifications.MediaControlsTool
 import com.vegspro.vixassistant.core.notifications.PreferredMediaAppStore
 import org.json.JSONObject
@@ -77,6 +85,83 @@ class WakeWordService : Service() {
     private var keywordThread: Thread? = null
     private val keywordDetection = DetectionLogic()
     private val localExecutor by lazy { LocalCommandExecutor(applicationContext) }
+    private val backgroundTaskExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "VIX-Background-Agent").apply { isDaemon = true }
+    }
+    @Volatile private var backgroundTaskRunning = false
+    @Volatile private var backgroundTaskGeneration = 0
+    @Volatile private var backgroundAssistantEngine: AssistantEngine? = null
+
+    private fun backgroundEngine(): AssistantEngine = backgroundAssistantEngine ?: synchronized(this) {
+        backgroundAssistantEngine ?: AssistantEngine(
+            context = applicationContext,
+            localExecutor = localExecutor,
+            memory = ConversationMemory(applicationContext),
+            modelConfig = ModelConfigStore(applicationContext),
+            autonomyStore = AutonomySettingsStore(applicationContext),
+            workspaceManager = WorkspaceManager(applicationContext),
+            termuxTool = TermuxTool(applicationContext),
+            notificationStore = NotificationHistoryStore(applicationContext),
+            assistantSettings = AssistantPreferencesStore(applicationContext),
+            approval = ActionApproval { action ->
+                handler.post {
+                    updateExternalSession("Нужно подтверждение", action.description)
+                    updateNotification("Нужно подтверждение действия: " + action.description.take(90))
+                }
+                false
+            },
+            onModelReply = { partial ->
+                handler.post {
+                    if (partial.isNotBlank()) updateExternalSession("Формирую ответ…", partial.take(180))
+                }
+            }
+        ) { event ->
+            val status = when (event.state) {
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.PLANNING -> "Планирую задачу…"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.WAITING_FOR_APPROVAL -> "Нужно подтверждение"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.RUNNING -> "Выполняю задачу…"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.VERIFYING -> "Проверяю результат…"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.SUCCEEDED -> "Шаг выполнен"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.FAILED -> "Ошибка выполнения"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.BLOCKED -> "Действие заблокировано"
+                com.vegspro.vixassistant.core.agent.AgentEvent.State.CANCELLED -> "Действие отменено"
+            }
+            val detail = listOf(event.description, event.detail.orEmpty()).filter { it.isNotBlank() }.joinToString(" • ")
+            handler.post {
+                updateNotification(status + ": " + detail.take(100))
+                updateExternalSession(status, detail.take(180))
+            }
+        }.also { backgroundAssistantEngine = it }
+    }
+
+    private fun runBackgroundAssistantCommand(command: String) {
+        if (command.isBlank()) return
+        if (backgroundTaskRunning) {
+            speakAndResume("Я ещё выполняю предыдущую задачу. Дай мне немного времени.")
+            return
+        }
+        backgroundTaskRunning = true
+        listening = false
+        awaitingFollowUpCommand = false
+        stopCurrentListening()
+        val generation = ++backgroundTaskGeneration
+        updateNotification("Передаю запрос голосовому ИИ…")
+        updateExternalSession("Думаю…", command.take(140))
+        backgroundTaskExecutor.execute {
+            val agentMode = getSharedPreferences("vix_assistant_ui", MODE_PRIVATE).getBoolean("agent_mode", false)
+            val answer = runCatching {
+                backgroundEngine().run(command, agentMode = agentMode, voiceRequest = true)
+            }.getOrElse { error ->
+                "Не удалось выполнить запрос в фоне: " + (error.message ?: "неизвестная ошибка")
+            }
+            handler.post {
+                if (stopped || generation != backgroundTaskGeneration) return@post
+                backgroundTaskRunning = false
+                updateExternalSession("Ответ готов", answer.take(180))
+                speakAndResume(answer)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -104,8 +189,9 @@ class WakeWordService : Service() {
                         updateNotification(value)
                         val visibleStatus = when {
                             value.contains("Слушаю", true) -> "Слушаю…"
-                            value.contains("Загружаю", true) -> "Подготавливаюсь…"
-                            value.contains("Собираю", true) -> "Думаю…"
+                            value.contains("Загружаю", true) -> "Загружаю модель речи…"
+                            value.contains("Подготавливаю", true) -> "Подготавливаю модель речи…"
+                            value.contains("Собираю", true) -> "Обрабатываю речь…"
                             else -> value
                         }
                         updateExternalSession(visibleStatus, value.takeIf { it != visibleStatus })
@@ -150,8 +236,8 @@ class WakeWordService : Service() {
             stopCurrentListening()
             listening = false
             if (useSystemRussian && systemRecognizer == null) initializeSystemRecognizer()
-            updateNotification("Системный вызов VIX • слушаю команду")
-            updateExternalSession("Слушаю…")
+            updateNotification("Системный вызов VIX • подготавливаю распознавание")
+            updateExternalSession("Подготавливаю распознавание…", "Запускаю выбранную модель и подключаю микрофон.")
             handler.postDelayed({
                 if (!stopped && assistantInvocationActive) startListening()
             }, 450L)
@@ -562,7 +648,7 @@ class WakeWordService : Service() {
                     showWakeNotification(phrase, directResult, true)
                     speakAndResume(directResult)
                 } else {
-                    openVixForFollowUp(addressedCommand)
+                    runBackgroundAssistantCommand(addressedCommand)
                 }
             }
             return true
@@ -578,10 +664,8 @@ class WakeWordService : Service() {
                 updateExternalSession("Готово", directResult)
                 speakAndResume(directResult)
             } else {
-                hideExternalSession()
-                // A follow-up utterance belongs to VIX even when it is not a direct OS command.
-                // Bring the assistant UI forward and pass the exact command to its planner.
-                openVixForFollowUp(phrase)
+                // Keep generic voice requests inside the background agent instead of launching MainActivity.
+                runBackgroundAssistantCommand(phrase)
             }
             return true
         }
@@ -605,8 +689,7 @@ class WakeWordService : Service() {
             updateExternalSession("Готово", directResult)
             speakAndResume(directResult)
         } else {
-            hideExternalSession()
-            showWakeNotification(phrase)
+            runBackgroundAssistantCommand(command)
         }
         return true
     }
@@ -891,6 +974,10 @@ class WakeWordService : Service() {
 
     override fun onDestroy() {
         assistantInvocationActive = false
+        backgroundTaskGeneration++
+        backgroundTaskExecutor.shutdownNow()
+        backgroundAssistantEngine?.cancelCurrentTask()
+        backgroundAssistantEngine = null
         speechGeneration++
         stopBackgroundSpeech()
         hideExternalSession()

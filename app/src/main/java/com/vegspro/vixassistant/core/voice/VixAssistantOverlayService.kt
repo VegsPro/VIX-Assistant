@@ -28,6 +28,7 @@ class VixAssistantOverlayService : Service() {
     private var animator: AnimatorSet? = null
     private var statusView: TextView? = null
     private var detailView: TextView? = null
+    private var progressView: android.widget.ProgressBar? = null
     private var sphereView: View? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -38,6 +39,7 @@ class VixAssistantOverlayService : Service() {
             val detail = intent.getStringExtra(EXTRA_DETAIL).orEmpty()
             detailView?.text = detail
             detailView?.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
+            progressView?.visibility = if (isLoadingStatus(statusView?.text?.toString().orEmpty())) View.VISIBLE else View.GONE
             val level = intent.getFloatExtra(EXTRA_LEVEL, -1f)
             if (level >= 0f) {
                 val scale = 1f + level * 0.22f
@@ -68,8 +70,11 @@ class VixAssistantOverlayService : Service() {
         val view = LayoutInflater.from(this).inflate(R.layout.vix_voice_interaction_session, null, false)
         val status = view.findViewById<TextView>(R.id.vixSessionStatus)
         val detail = view.findViewById<TextView>(R.id.vixSessionDetail)
-        status.text = "Слушаю…"
-        detail.visibility = View.GONE
+        val progress = view.findViewById<android.widget.ProgressBar>(R.id.vixSessionProgress)
+        status.text = "Подготавливаю ассистента…"
+        detail.text = "Запускаю распознавание и подключаю микрофон."
+        detail.visibility = View.VISIBLE
+        progress.visibility = View.VISIBLE
 
         val orb = view.findViewById<ImageView>(R.id.vixSessionOrb)
         val halo = view.findViewById<View>(R.id.vixSessionHalo)
@@ -77,6 +82,7 @@ class VixAssistantOverlayService : Service() {
         val sphere = view.findViewById<View>(R.id.vixSessionSphere)
         statusView = status
         detailView = detail
+        progressView = progress
         sphereView = sphere
         val pulse = AnimatorSet()
         pulse.playTogether(
@@ -116,6 +122,7 @@ class VixAssistantOverlayService : Service() {
         overlay = null
         statusView = null
         detailView = null
+        progressView = null
         sphereView = null
         windowManager = null
     }
@@ -123,6 +130,11 @@ class VixAssistantOverlayService : Service() {
     override fun onDestroy() {
         removeOverlay()
         super.onDestroy()
+    }
+
+    private fun isLoadingStatus(value: String): Boolean {
+        val text = value.lowercase(java.util.Locale.ROOT)
+        return listOf("подготов", "загруж", "запуск", "подключ", "обрабаты", "дума", "планир", "выполня", "проверя").any(text::contains)
     }
 
     companion object {

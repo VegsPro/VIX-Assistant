@@ -11,8 +11,8 @@ android {
         applicationId = "com.vix.assistant.ms"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "0.27.4" // System assistant gesture, TTS selector and restored VIX sounds
+        versionCode = 54
+        versionName = "0.27.5" // Voice startup indicator and headless background assistant execution
     }
     signingConfigs {
         create("release") {
