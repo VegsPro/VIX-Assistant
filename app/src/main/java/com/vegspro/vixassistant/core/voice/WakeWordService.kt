@@ -42,12 +42,12 @@ class WakeWordService : Service() {
         override fun run() {
             if (stopped) return
             val shouldPause = ListeningSuppression.shouldPause(this@WakeWordService)
-            if (shouldPause && !listeningSuppressed) {
+            if (shouldPause && !externalSessionActive && !listeningSuppressed) {
                 listeningSuppressed = true
                 stopCurrentListening()
                 listening = false
                 updateNotification("Фоновое прослушивание приостановлено: звук или выбранное приложение")
-            } else if (!shouldPause && listeningSuppressed) {
+            } else if ((!shouldPause || externalSessionActive) && listeningSuppressed) {
                 listeningSuppressed = false
                 updateNotification("Фоновое прослушивание возобновлено")
                 startListening()
@@ -97,10 +97,22 @@ class WakeWordService : Service() {
                 context = this,
                 initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
                 onStatus = { value ->
-                    if (value.contains("Слушаю", true)) updateNotification("Ожидаю имя «" + AssistantPreferencesStore(this).assistantName + "»")
-                    if (value.contains("Загружаю", true)) updateNotification(value)
+                    handler.post {
+                        updateNotification(value)
+                        val visibleStatus = when {
+                            value.contains("Слушаю", true) -> "Слушаю…"
+                            value.contains("Загружаю", true) -> "Подготавливаюсь…"
+                            value.contains("Собираю", true) -> "Думаю…"
+                            else -> value
+                        }
+                        updateExternalSession(visibleStatus, value.takeIf { it != visibleStatus })
+                    }
                 },
-                onPartial = { },
+                onPartial = { phrase ->
+                    handler.post {
+                        if (phrase.isNotBlank()) updateExternalSession("Слышу тебя…", phrase)
+                    }
+                },
                 onFinal = { phrase ->
                     handler.post {
                         if (micReleaseInProgress) return@post
@@ -116,7 +128,9 @@ class WakeWordService : Service() {
                     handler.post {
                         if (micReleaseInProgress) return@post
                         listening = false
-                        updateNotification("Ошибка распознавания: " + message.take(100))
+                        val errorText = "Ошибка распознавания: " + message.take(140)
+                        updateNotification(errorText)
+                        updateExternalSession("Микрофон не запустился", message.take(180))
                         if (!stopped) handler.postDelayed({ startListening() }, 1800)
                     }
                 }
@@ -134,25 +148,35 @@ class WakeWordService : Service() {
             micReleaseInProgress = false
             awaitingFollowUpCommand = true
             followUpExpiresAt = Long.MAX_VALUE
-            externalSessionActive = true
-            if (android.provider.Settings.canDrawOverlays(this)) {
+            val appIsForeground = getSharedPreferences("vix_app_state", MODE_PRIVATE)
+                .getBoolean("foreground", false)
+            externalSessionActive = !appIsForeground
+            if (externalSessionActive && android.provider.Settings.canDrawOverlays(this)) {
                 startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_SHOW))
+                VixVoiceInteractionService.show(this, "Подключаю микрофон…")
             } else {
-                showWakeNotification("Разреши VIX отображаться поверх других приложений, чтобы видеть фоновый экран.")
+                startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
+                VixVoiceInteractionService.hide(this)
             }
-            VixVoiceInteractionService.show(this, "Слушаю…")
             stopCurrentListening()
             listening = false
-            updateNotification("Голосовой разговор запущен.")
+            updateNotification("Запускаю микрофон…")
+            updateExternalSession("Подключаю микрофон…")
             val listenerSettings = WakeListenerSettings(this)
             if (listenerSettings.tileSpeakResponse && listenerSettings.wakeResponse.isNotBlank()) {
                 updateExternalSession("Говорю…", listenerSettings.wakeResponse)
                 speakAndResume(listenerSettings.wakeResponse)
             } else {
-                updateExternalSession("Слушаю…")
-                handler.postDelayed({ startListening() }, 350)
-                updateNotification("Голосовой разговор запущен. Слушаю команду…")
+                updateExternalSession("Подключаю микрофон…")
+                handler.postDelayed({
+                    if (!stopped) startListening()
+                }, 350)
+                updateNotification("Запускаю распознавание речи…")
             }
+            return START_STICKY
+        }
+        if (intent?.action == ACTION_QUIET) {
+            enterQuietMode()
             return START_STICKY
         }
         if (intent?.action == ACTION_TILE_STOP) {
@@ -217,7 +241,13 @@ class WakeWordService : Service() {
     }
 
     private fun startListening() {
-        if (ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            listening = false
+            updateNotification("Нет разрешения на микрофон. Открой VIX и разреши доступ.")
+            updateExternalSession("Нет доступа к микрофону", "Разреши VIX использовать микрофон в настройках Android.")
+            return
+        }
+        if (!externalSessionActive && ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
         VoiceCuePlayer.play(this, VoiceCuePlayer.LISTENING)
         listeningSuppressed = false
         if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
@@ -548,6 +578,14 @@ class WakeWordService : Service() {
 
     private fun enterQuietMode() {
         hideExternalSession()
+        startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
+        getSharedPreferences("vix_tile", MODE_PRIVATE).edit().putBoolean("active", false).apply()
+        runCatching {
+            android.service.quicksettings.TileService.requestListeningState(
+                this,
+                android.content.ComponentName(this, com.vegspro.vixassistant.VixQuickSettingsTile::class.java)
+            )
+        }
         val settings = WakeListenerSettings(this)
         settings.silenced = true
         awaitingFollowUpCommand = false
