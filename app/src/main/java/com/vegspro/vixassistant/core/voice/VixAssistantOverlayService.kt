@@ -42,10 +42,8 @@ class VixAssistantOverlayService : Service() {
             progressView?.visibility = if (isLoadingStatus(statusView?.text?.toString().orEmpty())) View.VISIBLE else View.GONE
             val level = intent.getFloatExtra(EXTRA_LEVEL, -1f)
             if (level >= 0f) {
-                val scale = 1f + level * 0.22f
-                sphereView?.scaleX = scale
-                sphereView?.scaleY = 1f + level * 0.15f
-                sphereView?.alpha = 0.62f + level * 0.38f
+                sphereView?.translationY = -level * 10f
+                sphereView?.alpha = 0.72f + level * 0.28f
             }
             return START_NOT_STICKY
         }
