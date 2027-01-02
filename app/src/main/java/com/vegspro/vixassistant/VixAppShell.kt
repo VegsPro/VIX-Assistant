@@ -159,10 +159,10 @@ fun AssistantHome(
             "android.apps" to "Поиск и запуск приложений",
             "android.workspace" to "Чтение и изменение файлов",
             "android.termux" to "Команды в Termux",
-            "android.screen" to "Чтение экрана и нажатия",
-            "android.https" to "Доступ к интернету и веб-страницам",
+            "android.screen_accessibility" to "Чтение экрана и нажатия",
+            "internet.https_get" to "Получение данных с веб-страниц",
             "android.notifications" to "Чтение уведомлений",
-            "android.media" to "Управление музыкой",
+            "android.media_controls" to "Управление музыкой",
             "android.assistant_settings" to "Изменение настроек ассистента",
             "memory.library" to "Чтение и изменение библиотеки памяти",
             "android.tasks" to "Создание и управление задачами"
