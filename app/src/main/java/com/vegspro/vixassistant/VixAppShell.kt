@@ -1706,9 +1706,9 @@ fun AssistantHome(
                                     FilterChip(selected = permissionMode == ActionPermissionsStore.Mode.AGENT, onClick = { permissionMode = ActionPermissionsStore.Mode.AGENT; permissionRevision++ }, label = { Text("Агент") })
                                 }
                                 Text(if (permissionMode == ActionPermissionsStore.Mode.DIALOG) "Разрешения обычного диалога" else "Разрешения автономного агента", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                                val currentPermissionRevision = permissionRevision
+                                val permissionSnapshot = remember(permissionRevision, permissionMode) { actionPermissionStore.snapshot(permissionMode, permissionOptions.map { it.first }) }
                                 permissionOptions.forEach { (toolId, label) ->
-                                    val allowed = actionPermissionStore.isAllowed(permissionMode, toolId)
+                                    val allowed = permissionSnapshot[toolId] == true
                                     Row(
                                         Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).padding(horizontal = 12.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically
