@@ -83,10 +83,10 @@
         <service
             android:name=".core.voice.VixRecognitionService"
             android:label="VIX Assistant speech recognition"
-            android:permission="android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <meta-data
                 android:name="android.speech"
