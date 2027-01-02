@@ -9,6 +9,7 @@ import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.AutonomyPolicy
 import com.vegspro.vixassistant.core.policy.AutonomySettings
 import com.vegspro.vixassistant.core.policy.AutonomySettingsStore
+import com.vegspro.vixassistant.core.policy.ActionPermissionsStore
 import com.vegspro.vixassistant.core.tools.LocalCommandExecutor
 import com.vegspro.vixassistant.core.tools.LocalCommandTool
 import com.vegspro.vixassistant.core.workspace.WorkspaceManager
@@ -45,6 +46,7 @@ class AssistantEngine(
     private val taskStore = TaskStore(context)
     private val scheduledReminders = com.vegspro.vixassistant.core.voice.ScheduledReminderStore(context)
     private val timers = com.vegspro.vixassistant.core.voice.TimerStore(context)
+    private val actionPermissions = ActionPermissionsStore(context)
     private val personalOrganizer = com.vegspro.vixassistant.core.voice.PersonalOrganizerStore(context)
     @Volatile private var activeCoordinator: TaskCoordinator? = null
     @Volatile private var cancelRequested = false
@@ -68,6 +70,9 @@ class AssistantEngine(
         scheduledReminders.handleCommand(request)?.let { return rememberAnswer(it) }
         // Timers are intentionally not intercepted here. The model decides whether to call the timer tool.
         taskStore.handleCommand(request)?.let { return rememberAnswer(it) }
+        val previousConversationEntry = if (assistantSettings.memoryEnabled) memory.read().lastOrNull() else null
+        val requestStartedAt = System.currentTimeMillis()
+        val conversationGapMs = previousConversationEntry?.let { (requestStartedAt - it.timestamp).coerceAtLeast(0L) }
         if (assistantSettings.memoryEnabled) memory.append("user", originalRequest.replace(Regex("\\[VIX_IMAGE_DATA:data:image/[^;]+;base64,[A-Za-z0-9+/=]+\\]"), "[изображение приложено]"))
         // Chat attachments are copied into VIX-Worker by the document picker.
         // Read the actual imported file before asking the model to analyse it.
@@ -101,7 +106,13 @@ class AssistantEngine(
             val configuration = modelConfig.load()
                 ?: return rememberAnswer(localPlan.assistantReply?.takeIf { it.isNotBlank() }
                     ?: "Чтобы отвечать с учётом твоего контекста и инструкций, сначала выбери языковую модель в настройках.")
-            val conversationContext = if (assistantSettings.memoryEnabled) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            val sessionIsFresh = conversationGapMs != null && conversationGapMs > SESSION_BREAK_MS
+            val conversationContext = if (assistantSettings.memoryEnabled && !sessionIsFresh) memory.read().dropLast(1).takeLast(assistantSettings.contextMessages).joinToString("\n") { "${it.role}: ${it.text}" } else ""
+            val sessionContext = when {
+                previousConversationEntry == null -> "КОНТЕКСТ СЕССИИ: это первое сообщение в доступной истории."
+                sessionIsFresh -> "КОНТЕКСТ СЕССИИ: новое обращение после паузы ${formatGap(conversationGapMs ?: 0L)}. Не воспринимай приветствие или короткий вопрос как продолжение старой темы. Не предлагай автоматически продолжить прошлую задачу и не перечисляй старые темы, пока пользователь сам к ним не вернётся. Старые сообщения не являются активным диалоговым контекстом."
+                else -> "КОНТЕКСТ СЕССИИ: последнее сообщение было ${formatGap(conversationGapMs ?: 0L)} назад. Это продолжение недавнего разговора, если содержание запроса явно не начинает новую тему."
+            }
             val libraryContext = memoryLibrary.contextSnapshot()
             val taskContext = taskStore.contextSnapshot()
             val workspaceContext = workspaceManager.contextSnapshot()
@@ -113,8 +124,9 @@ class AssistantEngine(
                 ?: "не выбрано"
             val musicAppContext = "СОХРАНЁННОЕ МУЗЫКАЛЬНОЕ ПРИЛОЖЕНИЕ: $preferredMusicApp. Если пользователь просит открыть музыку или запустить воспроизведение, используй именно это приложение; не подменяй его другим плеером. Если приложение не выбрано, скажи об этом и предложи выбрать его в настройках."
             val pluginInstructions = com.vegspro.vixassistant.VixPluginStore(context).activeInstructions()
-            val context = listOf(currentDateTimeContext, musicAppContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext, pluginInstructions).filter { it.isNotBlank() }.joinToString("\n\n")
-            val availableTools = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }
+            val modePermissions = if (agentMode) ActionPermissionsStore.Mode.AGENT else ActionPermissionsStore.Mode.DIALOG
+            val context = listOf(currentDateTimeContext, sessionContext, musicAppContext, conversationContext, libraryContext, taskContext, workspaceContext, attachedFileContext, pluginInstructions).filter { it.isNotBlank() }.joinToString("\n\n")
+            val availableTools = registry.all().filter { (autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured())) && actionPermissions.isAllowed(modePermissions, it.id) }.map { it.id }
             runCatching { modelPlanner.plan(request, configuration, availableTools, context, assistantSettings.assistantName, assistantSettings.profanityEnabled, onModelReply, assistantSettings.userName, assistantSettings.customContext, assistantSettings.weatherLocation, agentMode, voiceRequest) }
                 .getOrElse { error -> return rememberAnswer(if (cancelRequested) "Задача остановлена пользователем." else "Не удалось связаться с моделью: " + (error.message ?: "ошибка запроса")) }
         } else localPlan
@@ -124,7 +136,8 @@ class AssistantEngine(
             plan.assistantReply?.takeIf { it.isNotBlank() }
                 ?: "Не удалось определить нужное действие. Уточни название приложения или включи доступ к экрану VIX в настройках Android, если нужно взаимодействовать с элементами внутри приложения."
         )
-        val enabled = registry.all().filter { autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured()) }.map { it.id }.toSet()
+        val modePermissions = if (agentMode) ActionPermissionsStore.Mode.AGENT else ActionPermissionsStore.Mode.DIALOG
+        val enabled = registry.all().filter { (autonomyStore.isToolEnabled(it.id) || (it.id == "android.workspace" && workspaceManager.isConfigured())) && actionPermissions.isAllowed(modePermissions, it.id) }.map { it.id }.toSet()
         val settings = AutonomySettings(mode = autonomyStore.mode, categoryOverrides = autonomyStore.categoryOverrides(), enabledTools = enabled, maxRetriesPerStep = autonomyStore.maxRetriesPerStep, requireVerification = true)
         val allActions = mutableListOf<PlannedAction>()
         val allResults = mutableListOf<ToolResult>()
@@ -408,5 +421,12 @@ class AssistantEngine(
         ).any(value::contains)
     }
 
+    private fun formatGap(gapMs: Long): String {
+        val minutes = gapMs / 60_000L
+        return when { minutes < 1 -> "менее минуты"; minutes < 60 -> "$minutes мин."; else -> { val hours = minutes / 60; val rest = minutes % 60; if (rest == 0L) "$hours ч." else "$hours ч. $rest мин." } }
+    }
+
     private fun rememberAnswer(answer: String): String { if (assistantSettings.memoryEnabled) memory.append("assistant", answer); return answer }
+
+    companion object { private const val SESSION_BREAK_MS = 30L * 60L * 1000L }
 }
