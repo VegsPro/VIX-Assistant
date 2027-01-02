@@ -68,8 +68,15 @@ class VixQuickSettingsTile : TileService() {
         }
         // Collapse the shade only on start. Stopping leaves Quick Settings open.
         if (!active) {
+            // Use an isolated task affinity so finishing this invisible trampoline
+            // returns to Quick Settings instead of revealing MainActivity underneath.
             val collapseIntent = Intent(this, VixTileCollapseActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
             collapseQuickSettings(collapseIntent)
         }
     }
