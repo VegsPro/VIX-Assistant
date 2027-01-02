@@ -92,6 +92,7 @@ class WakeWordService : Service() {
     @Volatile private var backgroundTaskGeneration = 0
     @Volatile private var backgroundAssistantEngine: AssistantEngine? = null
     @Volatile private var stopAfterCurrentReply = false
+    @Volatile private var lastAudioLevelDispatchAt = 0L
 
     private fun backgroundEngine(): AssistantEngine = backgroundAssistantEngine ?: synchronized(this) {
         backgroundAssistantEngine ?: AssistantEngine(
@@ -192,7 +193,13 @@ class WakeWordService : Service() {
             localSpeechEngine = LocalSpeechEngine(
                 context = this,
                 initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
-                onAudioLevel = { level -> handler.post { updateExternalSession("Слушаю…", level = level) } },
+                onAudioLevel = { level ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastAudioLevelDispatchAt >= 50L) {
+                        lastAudioLevelDispatchAt = now
+                        handler.post { updateExternalSession("Слушаю…", level = level) }
+                    }
+                },
                 onStatus = { value ->
                     handler.post {
                         updateNotification(value)
