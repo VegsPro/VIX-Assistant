@@ -39,6 +39,7 @@ class LocalSpeechEngine(
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
     private val onModelProgress: (Long, Long) -> Unit = { _, _ -> },
+    private val onAudioLevel: (Float) -> Unit = {},
     initialSttModel: SttModel = SttModel.PARAKEET_EOU,
 ) : AutoCloseable {
     companion object {
@@ -119,6 +120,10 @@ class LocalSpeechEngine(
                 while (recording) {
                     val count = record.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
                     if (count > 0) {
+                        var energy = 0.0
+                        for (i in 0 until count) energy += frame[i] * frame[i]
+                        val rms = kotlin.math.sqrt(energy / count).toFloat()
+                        onAudioLevel((rms * 18f).coerceIn(0f, 1f))
                         if (count == frame.size) {
                             activePipeline.pushAudio(frame)
                         } else {
