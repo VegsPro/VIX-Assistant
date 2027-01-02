@@ -84,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.compositeOver
@@ -949,6 +950,7 @@ fun AssistantHome(
                                 onValueChange = { draft = it },
                                 modifier = Modifier.weight(1f).padding(horizontal = 7.dp),
                                 textStyle = TextStyle(color = fg, fontSize = 15.sp, lineHeight = 20.sp),
+                                cursorBrush = SolidColor(Color.White),
                                 maxLines = 4,
                                 decorationBox = { inner ->
                                     Box(Modifier.fillMaxWidth()) {
