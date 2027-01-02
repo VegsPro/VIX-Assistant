@@ -1,7 +1,5 @@
 package com.vegspro.vixassistant.core.voice
 
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -12,8 +10,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateDecelerateInterpolator
-import android.widget.ImageView
 import android.widget.TextView
 import com.slaviboy.sirianimation.SiriAnimationConfig
 import com.slaviboy.sirianimation.SiriAnimationPreset
@@ -29,8 +25,6 @@ import com.vegspro.vixassistant.R
 class VixAssistantOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlay: View? = null
-    private var mascotPulse: AnimatorSet? = null
-    private var mascotView: ImageView? = null
     private var siriOrbView: SiriAnimationView? = null
     private var statusView: TextView? = null
     private var detailView: TextView? = null
@@ -78,7 +72,6 @@ class VixAssistantOverlayService : Service() {
         detail.visibility = View.VISIBLE
         progress.visibility = View.VISIBLE
 
-        val mascot = view.findViewById<ImageView>(R.id.vixSessionOrb)
         val siriOrb = view.findViewById<SiriAnimationView>(R.id.vixSessionSiriOrb).apply {
             style = SiriAnimationStyle.ORB
             config = SiriAnimationConfig(
@@ -98,23 +91,8 @@ class VixAssistantOverlayService : Service() {
         statusView = status
         detailView = detail
         progressView = progress
-        mascotView = mascot
         siriOrbView = siriOrb
 
-        val pulse = AnimatorSet().apply {
-            playTogether(
-                ObjectAnimator.ofFloat(mascot, View.SCALE_X, 1f, 1.055f, 1f).apply {
-                    duration = 1500
-                    repeatCount = ObjectAnimator.INFINITE
-                    interpolator = AccelerateDecelerateInterpolator()
-                },
-                ObjectAnimator.ofFloat(mascot, View.SCALE_Y, 1f, 1.055f, 1f).apply {
-                    duration = 1500
-                    repeatCount = ObjectAnimator.INFINITE
-                    interpolator = AccelerateDecelerateInterpolator()
-                }
-            )
-        }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -128,8 +106,6 @@ class VixAssistantOverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         runCatching { windowManager?.addView(view, params) }.onSuccess {
             overlay = view
-            mascotPulse = pulse
-            pulse.start()
         }.onFailure {
             siriOrb.pause()
             stopSelf()
@@ -138,17 +114,13 @@ class VixAssistantOverlayService : Service() {
 
     private fun updateAudioLevel(rawLevel: Float) {
         val level = rawLevel.coerceIn(0f, 1f)
-        // The mascot reacts independently from Orbis. Translation/alpha do not
-        // compete with its continuous scale pulse animation.
-        mascotView?.translationY = -level * 5f * resources.displayMetrics.density
-        mascotView?.alpha = 0.78f + level * 0.22f
         siriOrbView?.setAudioLevel(level)
     }
 
     private fun animationStateFor(status: String): SiriAnimationState {
         val value = status.lowercase(java.util.Locale.ROOT)
         return when {
-            listOf("слуш", "распозн", "listening").any(value::contains) -> SiriAnimationState.LISTENING
+            listOf("слуш", "слыш", "распозн", "listening").any(value::contains) -> SiriAnimationState.LISTENING
             listOf("говор", "озвуч", "отвеч", "speaking").any(value::contains) -> SiriAnimationState.SPEAKING
             listOf("дума", "обрабаты", "планир", "выполня", "провер", "подготов", "подключ", "thinking").any(value::contains) -> SiriAnimationState.THINKING
             else -> SiriAnimationState.IDLE
@@ -156,13 +128,9 @@ class VixAssistantOverlayService : Service() {
     }
 
     private fun removeOverlay() {
-        mascotPulse?.cancel()
-        mascotPulse = null
         siriOrbView?.pause()
-        mascotView?.apply { translationY = 0f; alpha = 1f }
         overlay?.let { view -> runCatching { windowManager?.removeView(view) } }
         overlay = null
-        mascotView = null
         siriOrbView = null
         statusView = null
         detailView = null
