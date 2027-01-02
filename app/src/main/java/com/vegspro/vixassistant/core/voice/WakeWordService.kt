@@ -111,7 +111,6 @@ class WakeWordService : Service() {
                 }
                 false
             },
-            onAudioLevel = { level -> handler.post { updateExternalSession("Слушаю…", level = level) } },
             onModelReply = { partial ->
                 handler.post {
                     if (partial.isNotBlank()) updateExternalSession("Формирую ответ…", partial.take(180))
@@ -190,6 +189,7 @@ class WakeWordService : Service() {
             localSpeechEngine = LocalSpeechEngine(
                 context = this,
                 initialSttModel = SpeechRecognitionSettingsStore(this).sttModel,
+                onAudioLevel = { level -> handler.post { updateExternalSession("Слушаю…", level = level) } },
                 onStatus = { value ->
                     handler.post {
                         updateNotification(value)
