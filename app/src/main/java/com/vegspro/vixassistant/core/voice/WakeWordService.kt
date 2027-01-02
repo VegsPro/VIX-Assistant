@@ -212,6 +212,7 @@ class WakeWordService : Service() {
 
     private fun startListening() {
         if (ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
+        VoiceCuePlayer.play(this, VoiceCuePlayer.LISTENING)
         listeningSuppressed = false
         if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
         partialWakeHandled = false
@@ -328,7 +329,11 @@ class WakeWordService : Service() {
                 override fun onBeginningOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Микрофон активен • распознаю речь") }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…") }
+                override fun onEndOfSpeech() { VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.THINKING); updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…") }
+                override fun onRmsChanged(rmsdB: Float) {
+                    val level = ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
+                    VixVoiceInteractionService.update(this@WakeWordService, "Слушаю…", null, level)
+                }
                 override fun onError(error: Int) {
                     if (micReleaseInProgress) return
                     val message = when (error) {
@@ -443,6 +448,7 @@ class WakeWordService : Service() {
     }
 
     private fun handleWakePhrase(phrase: String): Boolean {
+        VoiceCuePlayer.play(this, VoiceCuePlayer.REASONING)
         val settings = WakeListenerSettings(this)
         val isExternalWake = !getSharedPreferences("vix_app_state", MODE_PRIVATE).getBoolean("foreground", false)
         if (isExternalWake && WakePhraseParser.isAddressedToVex(phrase, settings.wakePhrase)) {
@@ -556,7 +562,7 @@ class WakeWordService : Service() {
             return
         }
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { updateNotification("Говорю: " + message.take(90)); updateExternalSession("Говорю…", message.take(100)) }
+            override fun onStart(utteranceId: String?) { VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.SPEAKING); updateNotification("Говорю: " + message.take(90)); updateExternalSession("Говорю…", message.take(100)) }
             override fun onDone(utteranceId: String?) {
                 updateNotification("Ответил. Снова слушаю команду…")
                 updateExternalSession("Слушаю…")
