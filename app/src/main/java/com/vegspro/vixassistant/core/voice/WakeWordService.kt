@@ -333,7 +333,6 @@ class WakeWordService : Service() {
             systemRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { updateNotification("Микрофон активен • ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
                 override fun onBeginningOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Микрофон активен • распознаю речь") }
-                override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() { VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.THINKING); updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…") }
                 override fun onRmsChanged(rmsdB: Float) {
