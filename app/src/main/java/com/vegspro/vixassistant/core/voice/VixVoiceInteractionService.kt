@@ -56,14 +56,17 @@ class VixVoiceInteractionService : VoiceInteractionService() {
         const val ACTION_SESSION_HIDE = "com.vegspro.vixassistant.voice.SESSION_HIDE"
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETAIL = "detail"
+        const val EXTRA_LEVEL = "audio_level"
 
         fun show(context: Context, status: String = "Слушаю…") {
             context.sendBroadcast(Intent(ACTION_SHOW).setPackage(context.packageName).putExtra(EXTRA_STATUS, status))
         }
 
-        fun update(context: Context, status: String, detail: String? = null) {
-            context.sendBroadcast(Intent(ACTION_UPDATE).setPackage(context.packageName)
-                .putExtra(EXTRA_STATUS, status).putExtra(EXTRA_DETAIL, detail))
+        fun update(context: Context, status: String, detail: String? = null, level: Float? = null) {
+            val update = Intent(ACTION_UPDATE).setPackage(context.packageName)
+                .putExtra(EXTRA_STATUS, status).putExtra(EXTRA_DETAIL, detail)
+            if (level != null) update.putExtra(EXTRA_LEVEL, level.coerceIn(0f, 1f))
+            context.sendBroadcast(update)
         }
 
         fun hide(context: Context) {
