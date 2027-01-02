@@ -81,7 +81,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         else @Suppress("DEPRECATION") context.registerReceiver(stateReceiver, filter)
         receiverRegistered = true
         pulse?.start()
-        startListening()
+        // WakeWordService owns the microphone for this session; do not create a second recognizer.
     }
 
     override fun onHide() {
