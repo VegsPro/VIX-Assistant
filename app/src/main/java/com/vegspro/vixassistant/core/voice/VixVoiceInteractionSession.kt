@@ -69,6 +69,9 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         val halo = view.findViewById<View>(R.id.vixSessionHalo)
         val ring = view.findViewById<View>(R.id.vixSessionRing)
         val sphere = view.findViewById<View>(R.id.vixSessionSphere)
+        view.findViewById<android.widget.ImageButton>(R.id.vixSessionStop).setOnClickListener {
+            context.startService(Intent(context, WakeWordService::class.java).setAction(WakeWordService.ACTION_QUIET))
+        }
         sphereView = sphere
 
         val scaleX = ObjectAnimator.ofFloat(orb, View.SCALE_X, 1f, 1.055f, 1f).apply { duration = 1500; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
