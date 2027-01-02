@@ -36,31 +36,12 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_vix_voice_overlay" />
 
-            <FrameLayout
-                android:layout_width="148dp"
-                android:layout_height="148dp"
-                android:layout_marginTop="-4dp">
-
-                <View
-                    android:id="@+id/vixSessionHalo"
-                    android:layout_width="148dp"
-                    android:layout_height="148dp"
-                    android:background="@drawable/vix_voice_session_halo" />
-
-                <View
-                    android:id="@+id/vixSessionRing"
-                    android:layout_width="128dp"
-                    android:layout_height="128dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/vix_voice_session_ring" />
-
-                <View
-                    android:id="@+id/vixSessionSphere"
-                    android:layout_width="112dp"
-                    android:layout_height="112dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/vix_voice_session_sphere" />
-            </FrameLayout>
+            <com.slaviboy.sirianimation.SiriAnimationView
+                android:id="@+id/vixSessionSiriOrb"
+                android:layout_width="176dp"
+                android:layout_height="152dp"
+                android:layout_marginTop="8dp"
+                android:background="@android:color/transparent" />FrameLayout>
         </LinearLayout>
 
         <TextView
