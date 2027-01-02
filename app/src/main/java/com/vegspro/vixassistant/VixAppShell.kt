@@ -12,6 +12,7 @@ import com.vegspro.vixassistant.core.models.ModelConfiguration
 import com.vegspro.vixassistant.core.policy.AutonomyMode
 import com.vegspro.vixassistant.core.policy.ActionCategory
 import com.vegspro.vixassistant.core.policy.ActionPolicy
+import com.vegspro.vixassistant.core.policy.ActionPermissionsStore
 import com.vegspro.vixassistant.core.agent.PlannedAction
 import com.vegspro.vixassistant.core.voice.VoiceInteractionSettings
 import com.vegspro.vixassistant.core.voice.ElevenLabsSettings
@@ -151,6 +152,25 @@ fun AssistantHome(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("vix_assistant_ui", 0) }
+    val actionPermissionStore = remember { ActionPermissionsStore(context) }
+    val permissionOptions = remember {
+        listOf(
+            "android.local_command" to "Команды Android и телефона",
+            "android.apps" to "Поиск и запуск приложений",
+            "android.workspace" to "Чтение и изменение файлов",
+            "android.termux" to "Команды в Termux",
+            "android.screen" to "Чтение экрана и нажатия",
+            "android.https" to "Доступ к интернету и веб-страницам",
+            "android.notifications" to "Чтение уведомлений",
+            "android.media" to "Управление музыкой",
+            "android.assistant_settings" to "Изменение настроек ассистента",
+            "memory.library" to "Чтение и изменение библиотеки памяти",
+            "android.tasks" to "Создание и управление задачами"
+        )
+    }
+    var permissionMode by remember { mutableStateOf(ActionPermissionsStore.Mode.DIALOG) }
+    var permissionRevision by remember { mutableIntStateOf(0) }
+    var permissionCopyDialog by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf("voice") }
     var settingsStack by remember { mutableStateOf(listOf("root")) }
     val settingsPage = settingsStack.last()
@@ -1051,11 +1071,12 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Ассистент")
                                 Text("Поведение VIX, память, голосовые функции и инструменты.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Музыка", "ИИ и автономность", "Сценарии").forEach { label ->
+                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Разрешения", "Голос", "Музыка", "ИИ и автономность", "Сценарии").forEach { label ->
                                     SettingsNavigationCard(label = label, description = when (label) {
                                         "Параметры ассистента" -> "Имя, характер, контекст и память диалогов"
                                         "Библиотека памяти" -> "Факты и заметки, доступные VIX"
                                         "Задачи" -> "Список дел, статусы и напоминания"
+                                        "Разрешения" -> "Отдельные права для диалога и агента"
                                         "Голос" -> "Распознавание, пробуждение и озвучивание"
                                         "Музыка" -> "Выбор проигрывателя, который VIX будет открывать и управлять им"
                                         "ИИ и автономность" -> "Модели, инструменты и рабочая область"
@@ -1064,6 +1085,7 @@ fun AssistantHome(
                                         "Параметры ассистента" -> Icons.Default.Tune
                                         "Библиотека памяти" -> Icons.Default.Memory
                                         "Задачи" -> Icons.Default.TaskAlt
+                                        "Разрешения" -> Icons.Default.Security
                                         "Голос" -> Icons.Default.GraphicEq
                                         "Музыка" -> Icons.Default.MusicNote
                                         "ИИ и автономность" -> Icons.Default.SmartToy
@@ -1676,6 +1698,35 @@ fun AssistantHome(
                             "Каталог плагинов" -> {
                                 VixPluginCatalogScreen()
                             }
+                            "Разрешения" -> {
+                                SectionHeader(title = "Разрешения режимов")
+                                Text("Настраивай, какие инструменты доступны в каждом режиме. Запрет проверяется при планировании и перед выполнением действия.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = permissionMode == ActionPermissionsStore.Mode.DIALOG, onClick = { permissionMode = ActionPermissionsStore.Mode.DIALOG; permissionRevision++ }, label = { Text("Диалог") })
+                                    FilterChip(selected = permissionMode == ActionPermissionsStore.Mode.AGENT, onClick = { permissionMode = ActionPermissionsStore.Mode.AGENT; permissionRevision++ }, label = { Text("Агент") })
+                                }
+                                Text(if (permissionMode == ActionPermissionsStore.Mode.DIALOG) "Разрешения обычного диалога" else "Разрешения автономного агента", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                                val currentPermissionRevision = permissionRevision
+                                permissionOptions.forEach { (toolId, label) ->
+                                    val allowed = actionPermissionStore.isAllowed(permissionMode, toolId)
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(13.dp)).background(cardSurface).padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(label, color = fg, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Switch(checked = allowed, onCheckedChange = { enabled ->
+                                            actionPermissionStore.setAllowed(permissionMode, toolId, enabled)
+                                            permissionRevision++
+                                        })
+                                    }
+                                }
+                                OutlinedButton(onClick = { permissionCopyDialog = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.SyncAlt, null); Spacer(Modifier.width(6.dp)); Text("Сравнять разрешения") }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { actionPermissionStore.setAll(permissionMode, permissionOptions.map { it.first }, false); permissionRevision++ }, modifier = Modifier.weight(1f)) { Text("Забрать все") }
+                                    Button(onClick = { actionPermissionStore.setAll(permissionMode, permissionOptions.map { it.first }, true); permissionRevision++ }, modifier = Modifier.weight(1f)) { Text("Выдать все") }
+                                }
+                                Text("Эти переключатели управляют доступом к инструментам. Разрешения Android (микрофон, специальные возможности, файлы и другие системные доступы) настраиваются отдельно.", color = muted, fontSize = 10.sp, lineHeight = 14.sp)
+                            }
                             "ИИ и автономность" -> {
                                 Text(if (modelConfiguration == null) "Модель не настроена" else modelConfiguration.provider.displayName + " • " + modelConfiguration.model, color = fg)
                                 PrimaryGradientOutlinedButton(text = "Настройки ИИ-модели", onClick = { showModel = true }, modifier = Modifier.fillMaxWidth())
@@ -1728,6 +1779,29 @@ fun AssistantHome(
                     }
                 }
             }
+            }
+            if (permissionCopyDialog) {
+                AlertDialog(
+                    onDismissRequest = { permissionCopyDialog = false },
+                    containerColor = Color(0xFF111A28),
+                    title = { Text("Сравнять разрешения", color = fg) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Выбери, какой режим будет источником разрешений:", color = muted, fontSize = 12.sp)
+                            OutlinedButton(onClick = {
+                                actionPermissionStore.copy(ActionPermissionsStore.Mode.DIALOG, ActionPermissionsStore.Mode.AGENT, permissionOptions.map { it.first })
+                                permissionRevision++
+                                permissionCopyDialog = false
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Диалог → Агент") }
+                            OutlinedButton(onClick = {
+                                actionPermissionStore.copy(ActionPermissionsStore.Mode.AGENT, ActionPermissionsStore.Mode.DIALOG, permissionOptions.map { it.first })
+                                permissionRevision++
+                                permissionCopyDialog = false
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Агент → Диалог") }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { permissionCopyDialog = false }) { Text("Закрыть") } }
+                )
             }
             if (showProfileSettings) {
                 AlertDialog(
