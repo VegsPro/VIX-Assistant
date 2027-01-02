@@ -1,5 +1,6 @@
 package com.vegspro.vixassistant
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
@@ -69,16 +70,30 @@ class VixQuickSettingsTile : TileService() {
         if (!active) {
             val collapseIntent = Intent(this, VixTileCollapseActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            if (Build.VERSION.SDK_INT >= 34) {
-                val pending = PendingIntent.getActivity(
-                    this, 731, collapseIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                startActivityAndCollapse(pending)
-            } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(collapseIntent)
-            }
+            collapseQuickSettings(collapseIntent)
         }
+    }
+
+    /**
+     * API 34+ requires the PendingIntent overload. Older Android versions only
+     * expose the Intent overload, so suppress the matching Android Lint issue
+     * locally rather than suppressing Kotlin's unrelated deprecation warning.
+     */
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun collapseQuickSettings(intent: Intent) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val pending = PendingIntent.getActivity(
+                this, 731, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            startActivityAndCollapse(pending)
+        } else {
+            startActivityAndCollapse(intent)
+        }
+    }
+
+    override fun onStartListeningAgain() {
+        super.onStartListeningAgain()
+        onStartListening()
     }
 }
