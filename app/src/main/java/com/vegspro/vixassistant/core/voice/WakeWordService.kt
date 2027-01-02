@@ -91,6 +91,7 @@ class WakeWordService : Service() {
     @Volatile private var backgroundTaskRunning = false
     @Volatile private var backgroundTaskGeneration = 0
     @Volatile private var backgroundAssistantEngine: AssistantEngine? = null
+    @Volatile private var stopAfterCurrentReply = false
 
     private fun backgroundEngine(): AssistantEngine = backgroundAssistantEngine ?: synchronized(this) {
         backgroundAssistantEngine ?: AssistantEngine(
@@ -110,6 +111,7 @@ class WakeWordService : Service() {
                 }
                 false
             },
+            onAudioLevel = { level -> handler.post { updateExternalSession("Слушаю…", level = level) } },
             onModelReply = { partial ->
                 handler.post {
                     if (partial.isNotBlank()) updateExternalSession("Формирую ответ…", partial.take(180))
@@ -154,9 +156,13 @@ class WakeWordService : Service() {
             }.getOrElse { error ->
                 "Не удалось выполнить запрос в фоне: " + (error.message ?: "неизвестная ошибка")
             }
+            val controlPrefs = getSharedPreferences(VoiceSessionControlTool.PREFS, MODE_PRIVATE)
+            val stopAfterReply = controlPrefs.getBoolean(VoiceSessionControlTool.KEY_STOP_AFTER_REPLY, false)
+            controlPrefs.edit().remove(VoiceSessionControlTool.KEY_STOP_AFTER_REPLY).apply()
             handler.post {
                 if (stopped || generation != backgroundTaskGeneration) return@post
                 backgroundTaskRunning = false
+                stopAfterCurrentReply = stopAfterReply
                 updateExternalSession("Ответ готов", answer.take(180))
                 speakAndResume(answer)
             }
@@ -227,6 +233,8 @@ class WakeWordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SYSTEM_ASSIST) {
+            stopAfterCurrentReply = false
+            getSharedPreferences(VoiceSessionControlTool.PREFS, MODE_PRIVATE).edit().remove(VoiceSessionControlTool.KEY_STOP_AFTER_REPLY).apply()
             micReleaseInProgress = false
             assistantInvocationActive = true
             externalSessionActive = true
@@ -242,6 +250,26 @@ class WakeWordService : Service() {
                 if (!stopped && assistantInvocationActive) startListening()
             }, 450L)
             return START_STICKY
+        }
+        if (intent?.action == ACTION_SESSION_DISMISS) {
+            assistantInvocationActive = false
+            awaitingFollowUpCommand = false
+            followUpExpiresAt = 0L
+            stopAfterCurrentReply = false
+            backgroundTaskGeneration++
+            backgroundTaskRunning = false
+            backgroundAssistantEngine?.cancelCurrentTask()
+            speechGeneration++
+            stopBackgroundSpeech()
+            stopCurrentListening()
+            listening = false
+            externalSessionActive = false
+            hideExternalSession()
+            startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
+            handler.removeCallbacksAndMessages(null)
+            stopped = true
+            stopSelf()
+            return START_NOT_STICKY
         }
         if (intent?.action == ACTION_ASSISTANT_CANCEL) {
             assistantInvocationActive = false
@@ -504,8 +532,7 @@ class WakeWordService : Service() {
                 override fun onRmsChanged(rmsdB: Float) {
                     if (!externalSessionActive) return
                     val level = ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
-                    VixVoiceInteractionService.update(this@WakeWordService, "Слушаю…", null, level)
-                    VixAssistantOverlayService.update(this@WakeWordService, "Слушаю…", null, level)
+                    updateExternalSession("Слушаю…", level = level)
                 }
                 override fun onError(error: Int) {
                     if (micReleaseInProgress) return
@@ -697,10 +724,10 @@ class WakeWordService : Service() {
         return true
     }
 
-    private fun updateExternalSession(status: String, detail: String? = null) {
+    private fun updateExternalSession(status: String, detail: String? = null, level: Float? = null) {
         if (externalSessionActive) {
-            VixVoiceInteractionService.update(this, status, detail)
-            VixAssistantOverlayService.update(this, status, detail)
+            VixVoiceInteractionService.update(this, status, detail, level)
+            VixAssistantOverlayService.update(this, status, detail, level)
         }
     }
 
@@ -825,6 +852,20 @@ class WakeWordService : Service() {
 
     private fun resumeAfterSpeech(generation: Int) {
         if (generation != speechGeneration || stopped) return
+        if (stopAfterCurrentReply) {
+            stopAfterCurrentReply = false
+            assistantInvocationActive = false
+            awaitingFollowUpCommand = false
+            followUpExpiresAt = 0L
+            stopCurrentListening()
+            listening = false
+            externalSessionActive = false
+            hideExternalSession()
+            startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
+            updateNotification("Голосовой сеанс завершён. Микрофон выключен.")
+            stopSelf()
+            return
+        }
         updateNotification("Ответил. Снова слушаю команду…")
         updateExternalSession("Слушаю…")
         awaitingFollowUpCommand = true
@@ -1005,6 +1046,7 @@ class WakeWordService : Service() {
         const val ACTION_TILE_START = "com.vegspro.vixassistant.action.TILE_START_CONVERSATION"
         const val ACTION_SYSTEM_ASSIST = "com.vegspro.vixassistant.action.SYSTEM_ASSIST_INVOCATION"
         const val ACTION_ASSISTANT_CANCEL = "com.vegspro.vixassistant.action.CANCEL_SYSTEM_ASSIST"
+        const val ACTION_SESSION_DISMISS = "com.vegspro.vixassistant.action.DISMISS_VOICE_SESSION"
         const val ACTION_TILE_STOP = "com.vegspro.vixassistant.action.TILE_STOP_CONVERSATION"
         const val ACTION_QUIET = "com.vegspro.vixassistant.action.QUIET_UNTIL_WAKE_PHRASE"
         const val ACTION_RELEASE_MIC = "com.vegspro.vixassistant.action.RELEASE_WAKE_MIC"
