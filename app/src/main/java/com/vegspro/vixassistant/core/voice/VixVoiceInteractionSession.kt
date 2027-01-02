@@ -34,6 +34,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     private var root: View? = null
     private var statusView: TextView? = null
     private var detailView: TextView? = null
+    private var sphereView: View? = null
     private var pulse: AnimatorSet? = null
     private var receiverRegistered = false
     private var speechRecognizer: SpeechRecognizer? = null
@@ -46,6 +47,13 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
                     val detail = intent.getStringExtra(VixVoiceInteractionService.EXTRA_DETAIL).orEmpty()
                     detailView?.text = detail
                     detailView?.visibility = if (detail.isBlank()) View.GONE else View.VISIBLE
+                    val level = intent.getFloatExtra(VixVoiceInteractionService.EXTRA_LEVEL, -1f)
+                    if (level >= 0f) {
+                        val scale = 1f + level * 0.22f
+                        sphereView?.scaleX = scale
+                        sphereView?.scaleY = 1f + level * 0.15f
+                        sphereView?.alpha = 0.62f + level * 0.38f
+                    }
                 }
                 VixVoiceInteractionService.ACTION_SESSION_HIDE -> finish()
             }
@@ -60,13 +68,17 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         val orb = view.findViewById<ImageView>(R.id.vixSessionOrb)
         val halo = view.findViewById<View>(R.id.vixSessionHalo)
         val ring = view.findViewById<View>(R.id.vixSessionRing)
+        val sphere = view.findViewById<View>(R.id.vixSessionSphere)
+        sphereView = sphere
 
         val scaleX = ObjectAnimator.ofFloat(orb, View.SCALE_X, 1f, 1.055f, 1f).apply { duration = 1500; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
         val scaleY = ObjectAnimator.ofFloat(orb, View.SCALE_Y, 1f, 1.055f, 1f).apply { duration = 1500; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
         val haloAlpha = ObjectAnimator.ofFloat(halo, View.ALPHA, .34f, .72f, .34f).apply { duration = 1900; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
         val ringScale = ObjectAnimator.ofFloat(ring, View.SCALE_X, .94f, 1.13f, .94f).apply { duration = 1900; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
         val ringScaleY = ObjectAnimator.ofFloat(ring, View.SCALE_Y, .94f, 1.13f, .94f).apply { duration = 1900; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
-        pulse = AnimatorSet().apply { playTogether(scaleX, scaleY, haloAlpha, ringScale, ringScaleY) }
+        val spherePulseX = ObjectAnimator.ofFloat(sphere, View.SCALE_X, 0.94f, 1.07f, 0.94f).apply { duration = 1250; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
+        val spherePulseY = ObjectAnimator.ofFloat(sphere, View.SCALE_Y, 0.96f, 1.04f, 0.96f).apply { duration = 1450; repeatCount = ObjectAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator() }
+        pulse = AnimatorSet().apply { playTogether(scaleX, scaleY, haloAlpha, ringScale, ringScaleY, spherePulseX, spherePulseY) }
         return view
     }
 
@@ -87,6 +99,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
     override fun onHide() {
         stopListening()
         pulse?.cancel()
+        sphereView?.apply { scaleX = 1f; scaleY = 1f; alpha = 1f }
         if (receiverRegistered) {
             runCatching { context.unregisterReceiver(stateReceiver) }
             receiverRegistered = false
@@ -175,6 +188,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         if (receiverRegistered) runCatching { context.unregisterReceiver(stateReceiver) }
         receiverRegistered = false
         root = null
+        sphereView = null
         super.onDestroy()
     }
 }
