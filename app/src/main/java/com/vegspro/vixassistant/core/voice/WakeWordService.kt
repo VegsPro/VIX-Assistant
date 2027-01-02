@@ -42,12 +42,12 @@ class WakeWordService : Service() {
         override fun run() {
             if (stopped) return
             val shouldPause = ListeningSuppression.shouldPause(this@WakeWordService)
-            if (shouldPause && !externalSessionActive && !listeningSuppressed) {
+            if (shouldPause && !awaitingFollowUpCommand && !listeningSuppressed) {
                 listeningSuppressed = true
                 stopCurrentListening()
                 listening = false
                 updateNotification("Фоновое прослушивание приостановлено: звук или выбранное приложение")
-            } else if ((!shouldPause || externalSessionActive) && listeningSuppressed) {
+            } else if ((!shouldPause || awaitingFollowUpCommand) && listeningSuppressed) {
                 listeningSuppressed = false
                 updateNotification("Фоновое прослушивание возобновлено")
                 startListening()
@@ -118,10 +118,8 @@ class WakeWordService : Service() {
                         if (micReleaseInProgress) return@post
                         listening = false
                         localSpeechEngine?.stopListening()
-                        if (phrase.isNotBlank()) {
-                            val handled = handleWakePhrase(phrase)
-                        }
-                        if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
+                        val handled = if (phrase.isNotBlank()) handleWakePhrase(phrase) else false
+                        if (!stopped && (awaitingFollowUpCommand || !handled)) handler.postDelayed({ startListening() }, 500)
                     }
                 },
                 onError = { message ->
@@ -247,7 +245,7 @@ class WakeWordService : Service() {
             updateExternalSession("Нет доступа к микрофону", "Разреши VIX использовать микрофон в настройках Android.")
             return
         }
-        if (!externalSessionActive && ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
+        if (!awaitingFollowUpCommand && ListeningSuppression.shouldPause(this)) { listeningSuppressed = true; listening = false; stopCurrentListening(); return }
         VoiceCuePlayer.play(this, VoiceCuePlayer.LISTENING)
         listeningSuppressed = false
         if (micReleaseInProgress || listening || stopped || !WakeListenerSettings(this).enabled || !WakeListenerSettings(this).backgroundAllowed) return
@@ -361,11 +359,24 @@ class WakeWordService : Service() {
         runCatching {
             systemRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             systemRecognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { updateNotification("Микрофон активен • ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»") }
-                override fun onBeginningOfSpeech() { updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Микрофон активен • распознаю речь") }
+                override fun onReadyForSpeech(params: Bundle?) {
+                    val status = "Микрофон активен • ожидаю имя «" + AssistantPreferencesStore(this@WakeWordService).assistantName + "»"
+                    updateNotification(status)
+                    updateExternalSession("Слушаю…")
+                }
+                override fun onBeginningOfSpeech() {
+                    val status = if (WakeListenerSettings(this@WakeWordService).silenced) "Режим тишины • жду фразу пробуждения" else "Микрофон активен • распознаю речь"
+                    updateNotification(status)
+                    updateExternalSession("Слышу тебя…")
+                }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.THINKING); updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…") }
+                override fun onEndOfSpeech() {
+                    VoiceCuePlayer.play(this@WakeWordService, VoiceCuePlayer.THINKING)
+                    updateNotification(if (WakeListenerSettings(this@WakeWordService).silenced) "Проверяю фразу пробуждения…" else "Обрабатываю распознанную фразу…")
+                    updateExternalSession("Думаю…")
+                }
                 override fun onRmsChanged(rmsdB: Float) {
+                    if (!externalSessionActive) return
                     val level = ((rmsdB + 2f) / 14f).coerceIn(0f, 1f)
                     VixVoiceInteractionService.update(this@WakeWordService, "Слушаю…", null, level)
                     VixAssistantOverlayService.update(this@WakeWordService, "Слушаю…", null, level)
@@ -471,15 +482,14 @@ class WakeWordService : Service() {
 
     private fun handleFinalPhrase(phrase: String) {
         listening = false
-        if (phrase.isNotBlank()) {
-            val handled = handleWakePhrase(phrase)
-        }
-        if (!stopped && !awaitingFollowUpCommand) handler.postDelayed({ startListening() }, 500)
+        val handled = if (phrase.isNotBlank()) handleWakePhrase(phrase) else false
+        if (!stopped && (awaitingFollowUpCommand || !handled)) handler.postDelayed({ startListening() }, 500)
     }
 
     private fun handleRecognitionError(message: String) {
         listening = false
         updateNotification("Ошибка распознавания: " + message.take(100))
+        updateExternalSession("Ошибка распознавания", message.take(180))
         if (!stopped) handler.postDelayed({ startListening() }, 1800)
     }
 
