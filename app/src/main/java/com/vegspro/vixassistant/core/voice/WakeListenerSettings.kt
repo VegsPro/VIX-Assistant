@@ -30,6 +30,10 @@ class WakeListenerSettings(context: Context) {
         get() = preferences.getString("wake_response", "Слушаю")?.trim().orEmpty().ifBlank { "Слушаю" }
         set(value) { preferences.edit().putString("wake_response", value.trim().take(80)).apply() }
 
+    var tileSpeakResponse: Boolean
+        get() = preferences.getBoolean("tile_speak_response", false)
+        set(value) { preferences.edit().putBoolean("tile_speak_response", value).apply() }
+
     var wakeMode: String
         get() = preferences.getString("wake_mode", MODE_FAST) ?: MODE_FAST
         set(value) { preferences.edit().putString("wake_mode", if (value == MODE_PRECISE) MODE_PRECISE else MODE_FAST).apply() }
