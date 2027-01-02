@@ -145,7 +145,7 @@ class VixVoiceInteractionSession(context: Context) : VoiceInteractionSession(con
         // foreground microphone service alive and let it finish in background.
         ownsAssistantMic = false
         pulse?.cancel()
-        sphereView?.apply { scaleX = 1f; scaleY = 1f; alpha = 1f }
+        sphereView?.apply { scaleX = 1f; scaleY = 1f; translationY = 0f; alpha = 1f }
         if (receiverRegistered) {
             runCatching { context.unregisterReceiver(stateReceiver) }
             receiverRegistered = false
