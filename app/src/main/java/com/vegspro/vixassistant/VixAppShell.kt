@@ -1007,11 +1007,12 @@ fun AssistantHome(
                             val settingsEntries = listOf(
                                 Triple("Глобальное", Icons.Default.Tune, "Внешний вид, уведомления, приватность и данные"),
                                 Triple("Ассистент", Icons.Default.SmartToy, "Голос, имя, память, модели и автономность"),
+                                Triple("Звуки", Icons.Default.GraphicEq, "Звуковые сигналы и собственные аудио для состояний VIX"),
                                 Triple("О приложении", Icons.Default.Info, "Версия, сведения, разрешения и лицензии"),
                                 Triple("Плагины", Icons.Default.Extension, "Установленные навыки и каталог расширений ИИ")
                             )
                             settingsEntries.forEach { (label, icon, description) ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(when (label) { "Ассистент" -> "Настройки ассистента"; "Глобальное" -> "Глобальные"; "Плагины" -> "Каталог плагинов"; else -> label }) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(20.dp)).background(cardSurface).border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp)).clickable { openSettingsPage(when (label) { "Ассистент" -> "Настройки ассистента"; "Глобальное" -> "Глобальные"; "Плагины" -> "Каталог плагинов"; "Звуки" -> "Звуки"; else -> label }) }.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.075f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = accentColor) }
                                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                         Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -1039,13 +1040,12 @@ fun AssistantHome(
                             "Настройки ассистента" -> {
                                 SectionHeader(title = "Ассистент")
                                 Text("Поведение VIX, память, голосовые функции и инструменты.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
-                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Звуки", "Музыка", "ИИ и автономность", "Сценарии").forEach { label ->
+                                listOf("Параметры ассистента", "Библиотека памяти", "Задачи", "Голос", "Музыка", "ИИ и автономность", "Сценарии").forEach { label ->
                                     SettingsNavigationCard(label = label, description = when (label) {
                                         "Параметры ассистента" -> "Имя, характер, контекст и память диалогов"
                                         "Библиотека памяти" -> "Факты и заметки, доступные VIX"
                                         "Задачи" -> "Список дел, статусы и напоминания"
                                         "Голос" -> "Распознавание, пробуждение и озвучивание"
-                                        "Звуки" -> "Отдельные сигналы для слушания, мышления и речи"
                                         "Музыка" -> "Выбор проигрывателя, который VIX будет открывать и управлять им"
                                         "ИИ и автономность" -> "Модели, инструменты и рабочая область"
                                         else -> "Автоматизация и голосовые сценарии"
@@ -1098,52 +1098,69 @@ fun AssistantHome(
                                 }
                             }
                             "Звуки" -> {
-                                Text("Звуки VIX", color = fg, fontWeight = FontWeight.SemiBold)
-                                Text("Сигналы работают и в обычном приложении, и при фоновой активации плиткой. Для каждого состояния можно выбрать свой MP3 или встроенный сигнал.", color = muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                SectionHeader(title = "Звуки VIX")
+                                Text("Настрой отдельные сигналы для каждого этапа работы ассистента. Изменения применяются сразу, в том числе в фоновом режиме.", color = muted, fontSize = 11.sp, lineHeight = 16.sp)
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp)
+                                        .clip(RoundedCornerShape(20.dp)).background(cardSurface)
+                                        .border(1.dp, accentSoftBorder, RoundedCornerShape(20.dp))
+                                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(accentColor.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.GraphicEq, null, tint = accentColor)
+                                    }
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text("Звуковые сигналы", color = fg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text(if (sounds) "Сигналы включены" else "Сигналы отключены", color = muted, fontSize = 10.sp)
+                                    }
+                                    Switch(checked = sounds, onCheckedChange = { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) })
+                                }
                                 listOf(
-                                    VoiceCuePlayer.LISTENING to "Слушаю",
-                                    VoiceCuePlayer.THINKING to "Думаю",
-                                    VoiceCuePlayer.REASONING to "Размышляю",
-                                    VoiceCuePlayer.SPEAKING to "Говорю"
-                                ).forEach { (key, title) ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(title, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                            Text(if (VoiceCuePlayer.imported(context, key) != null) "Импортированный звук" else "Встроенный сигнал", color = muted, fontSize = 10.sp)
+                                    Triple(VoiceCuePlayer.LISTENING, "Слушаю", "VIX начал слушать тебя", Icons.Default.Mic),
+                                    Triple(VoiceCuePlayer.THINKING, "Думаю", "Ассистент обрабатывает запрос", Icons.Default.Psychology),
+                                    Triple(VoiceCuePlayer.REASONING, "Размышляю", "Ассистент выполняет этап анализа", Icons.Default.AutoAwesome),
+                                    Triple(VoiceCuePlayer.SPEAKING, "Говорю", "Начинается голосовой ответ", Icons.Default.RecordVoiceOver)
+                                ).forEach { (key, title, description, icon) ->
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                                            .clip(RoundedCornerShape(19.dp)).background(cardSurface)
+                                            .border(1.dp, accentSoftBorder, RoundedCornerShape(19.dp))
+                                            .padding(13.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(accentColor.copy(alpha = 0.11f)), contentAlignment = Alignment.Center) {
+                                                Icon(icon, null, tint = accentColor, modifier = Modifier.size(19.dp))
+                                            }
+                                            Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                                                Text(title, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                            }
                                         }
-                                        TextButton(onClick = { VoiceCuePlayer.play(context, key) }) { Text("Тест") }
-                                        TextButton(onClick = { activeCueImportKey = key; voiceCuePicker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Text("Импорт") }
-                                        TextButton(onClick = { VoiceCuePlayer.setImported(context, key, null) }) { Text("Сброс") }
+                                        Row(Modifier.fillMaxWidth().padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            OutlinedButton(
+                                                onClick = { VoiceCuePlayer.play(context, key, force = true) },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)
+                                            ) { Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("Тест", fontSize = 11.sp) }
+                                            OutlinedButton(
+                                                onClick = { activeCueImportKey = key; voiceCuePicker.launch(arrayOf("audio/*")) },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)
+                                            ) { Icon(Icons.Default.FileUpload, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Выбрать", fontSize = 11.sp) }
+                                            IconButton(onClick = { VoiceCuePlayer.setImported(context, key, null) }) {
+                                                Icon(Icons.Default.RestartAlt, "Сбросить звук", tint = muted)
+                                            }
+                                        }
+                                        Text(if (VoiceCuePlayer.imported(context, key) != null) "Используется выбранный аудиофайл" else "Используется встроенный сигнал", color = muted, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
                                     }
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Звуковые сигналы включены", color = fg, modifier = Modifier.weight(1f))
-                                    Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) })
-                                }
+                                Text("Подсказка: тест воспроизводит выбранный звук даже при выключенных сигналах. Само выключение влияет только на автоматические звуки ассистента.", color = muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
                             }
                             "Голос" -> {
                                 Text("Голос ассистента", color = fg, fontWeight = FontWeight.SemiBold)
                                 Text("Используется системный русский голос Android. Дополнительный голос можно подключить через ElevenLabs ниже.", color = muted, fontSize = 12.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Озвучивать ответы", color = fg, modifier = Modifier.weight(1f)); Switch(speech, { speech = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SPEECH, it) }) }
-                                Row(verticalAlignment = Alignment.CenterVertically) { Text("Звуковые сигналы", color = fg, modifier = Modifier.weight(1f)); Switch(sounds, { sounds = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_SOUNDS, it) }) }
-                                Text("Звуки фонового режима", color = fg, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                                Text("Для каждого состояния можно оставить встроенный сигнал или импортировать свой аудиофайл с устройства.", color = muted, fontSize = 10.sp, lineHeight = 14.sp)
-                                listOf(
-                                    VoiceCuePlayer.LISTENING to "Слушаю",
-                                    VoiceCuePlayer.THINKING to "Думаю",
-                                    VoiceCuePlayer.REASONING to "Размышляю",
-                                    VoiceCuePlayer.SPEAKING to "Говорю"
-                                ).forEach { (key, title) ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(title, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                            Text(if (VoiceCuePlayer.imported(context, key) != null) "Свой звук выбран" else "Встроенный сигнал", color = muted, fontSize = 10.sp)
-                                        }
-                                        TextButton(onClick = { VoiceCuePlayer.play(context, key) }) { Text("Тест") }
-                                        TextButton(onClick = { activeCueImportKey = key; voiceCuePicker.launch(arrayOf("audio/mpeg", "audio/*")) }) { Text("MP3") }
-                                        TextButton(onClick = { VoiceCuePlayer.setImported(context, key, null) }) { Text("Сброс") }
-                                    }
-                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Перебивать ассистента", color = fg, modifier = Modifier.weight(1f)); Switch(interrupt, { interrupt = it; onVoiceOptionChange(VoiceInteractionSettings.KEY_INTERRUPT, it) }) }
                                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Непрерывный диалог", color = fg, modifier = Modifier.weight(1f)); Switch(continuous, { continuous = it; onConversationToggle(it) }) }
                                 OutlinedButton(onClick = { context.startActivity(Intent(context, VixLiveActivity::class.java).putExtra("vix_context", messages.takeLast(16).joinToString("\\n") { (if (it.role == "user") "Пользователь: " else "VIX: ") + it.text })) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.GraphicEq, null); Spacer(Modifier.width(7.dp)); Text("VIX Live • Живой разговор") }
