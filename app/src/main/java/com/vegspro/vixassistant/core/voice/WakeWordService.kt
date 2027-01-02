@@ -135,6 +135,11 @@ class WakeWordService : Service() {
             awaitingFollowUpCommand = true
             followUpExpiresAt = Long.MAX_VALUE
             externalSessionActive = true
+            if (android.provider.Settings.canDrawOverlays(this)) {
+                startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_SHOW))
+            } else {
+                showWakeNotification("Разреши VIX отображаться поверх других приложений, чтобы видеть фоновый экран.")
+            }
             VixVoiceInteractionService.show(this, "Слушаю…")
             stopCurrentListening()
             listening = false
@@ -154,6 +159,7 @@ class WakeWordService : Service() {
             awaitingFollowUpCommand = false
             followUpExpiresAt = 0L
             hideExternalSession()
+            startService(Intent(this, VixAssistantOverlayService::class.java).setAction(VixAssistantOverlayService.ACTION_HIDE))
             stopCurrentListening()
             listening = false
             handler.postDelayed({ startListening() }, 250)
